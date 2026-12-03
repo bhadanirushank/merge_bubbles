@@ -1,0 +1,623 @@
+class_name MergeRuleEngine
+extends RefCounted
+
+## Pure word-bubble game rule engine matching observed Android APK behavior:
+## - Drag-merge same-category bubbles: consumes 1 move, advances streak (+1 move at threshold).
+## - Invalid merge (different category): consumes 1 move, resets streak, emits rejected event.
+## - Category completion: enters transforming state (category banner or subcategory), then
+##   auto-pops via resolve_category_pop() to increment cleared/displayed pops and release waves.
+## - Final-move safety: completing the final goal on the last move triggers victory, never fail.
+## - Supports data-driven modifiers (frozen, locked, hidden, scrambled) and boosters
+##   (link, lightbulb, compass).
+
+const DEFAULT_STREAK_NEED := 5
+const DEFAULT_STREAK_BONUS := 1
+
+
+static func new_board(raw_level: Dictionary) -> Dictionary:
+	var level: Dictionary = LevelSchema.normalize_level(raw_level)
+	var sets: Dictionary = {}
+	var word_to_set: Dictionary = {}
+	var held_subcat: Dictionary = {}
+
+	for entry in level["sets"]:
+		var spec: Dictionary = entry
+		var sid: String = str(spec["id"])
+		sets[sid] = spec
+		if str(spec["spawn_word"]) != "":
+			held_subcat[str(spec["spawn_word"])] = true
+		var words: PackedStringArray = spec["words"]
+		for w in words:
+			word_to_set[str(w)] = sid
+
+	var waves: Array = []
+	for w_entry in level["waves"]:
+		var w: Dictionary = w_entry
+		waves.append({
+			"index": int(w["index"]),
+			"trigger_pops": int(w["trigger_pops"]),
+			"words": w["words"],
+			"released": false,
+		})
+
+	var board := {
+		"level_id": int(level["id"]),
+		"level_name": str(level["name"]),
+		"moves": int(level["moves"]),
+		"moves_used": 0,
+		"moves_from_streak": 0,
+		"goal": int(level["goal"]),
+		"cleared": 0,
+		"displayed_pops": 0,
+		"merges_count": 0,
+		"streak": 0,
+		"streak_required": int(level["streak_required"]),
+		"streak_bonus": int(level["streak_bonus"]),
+		"spend_move_on_invalid": bool(level["spend_move_on_invalid"]),
+		"coin_reward": int(level["coin_reward"]),
+		"next_id": 1,
+		"bubbles": [],
+		"sets": sets,
+		"word_to_set": word_to_set,
+		"waves": waves,
+		"modifiers": level["modifiers"].duplicate(true),
+		"hint_charges": int(level["hint_charges"]),
+		"tutorial_id": str(level.get("tutorial_id", "")),
+		"mechanic_intro": str(level.get("mechanic_intro", "")),
+		"lesson": str(level.get("lesson", "")),
+		"status": "playing",
+	}
+
+	# Release wave 0 (and any wave with trigger_pops <= 0) at start.
+	var initial_events: Array = _release_eligible_waves(board)
+	board["initial_events"] = initial_events
+	return board
+
+
+static func merge(board: Dictionary, keep_id: int, drop_id: int) -> Dictionary:
+	var next: Dictionary = _copy_board(board)
+	var events: Array = []
+	if str(next["status"]) != "playing":
+		return {"board": next, "events": [{"type": "ignored", "reason": "level_ended"}]}
+	if keep_id == drop_id:
+		return {"board": next, "events": [{"type": "self_drop"}]}
+
+	var keep_i: int = _index_of(next, keep_id)
+	var drop_i: int = _index_of(next, drop_id)
+	if keep_i < 0 or drop_i < 0:
+		return {"board": next, "events": [{"type": "ignored", "reason": "missing_bubble"}]}
+
+	var keep: Dictionary = next["bubbles"][keep_i]
+	var drop: Dictionary = next["bubbles"][drop_i]
+
+	if not is_interactable(keep) or not is_interactable(drop):
+		return {"board": next, "events": [{"type": "blocked", "keep_id": keep_id, "drop_id": drop_id}]}
+
+	if int(next["moves"]) <= 0:
+		next["status"] = "failed"
+		events.append({"type": "failed"})
+		return {"board": next, "events": events}
+
+	# Check category match
+	if str(keep["set_id"]) != str(drop["set_id"]):
+		if bool(next["spend_move_on_invalid"]):
+			next["moves"] = maxi(int(next["moves"]) - 1, 0)
+			next["moves_used"] = int(next["moves_used"]) + 1
+		next["streak"] = 0
+		events.append({
+			"type": "rejected",
+			"keep_id": keep_id,
+			"drop_id": drop_id,
+			"move_spent": bool(next["spend_move_on_invalid"]),
+			"streak_reset": true,
+		})
+		_evaluate_failure_if_needed(next, events)
+		return {"board": next, "events": events}
+
+	# Valid merge!
+	var merged_words := PackedStringArray()
+	for w in keep["words"]:
+		merged_words.append(str(w))
+	for w in drop["words"]:
+		merged_words.append(str(w))
+
+	keep["words"] = merged_words
+	keep["form"] = "stack"
+	next["bubbles"][keep_i] = keep
+	next["bubbles"].remove_at(drop_i)
+
+	next["moves"] = maxi(int(next["moves"]) - 1, 0)
+	next["moves_used"] = int(next["moves_used"]) + 1
+	next["merges_count"] = int(next["merges_count"]) + 1
+	next["streak"] = int(next["streak"]) + 1
+
+	events.append({
+		"type": "merged",
+		"id": keep_id,
+		"removed_id": drop_id,
+		"words": merged_words,
+	})
+
+	if int(next["streak"]) >= int(next["streak_required"]):
+		var bonus: int = int(next["streak_bonus"])
+		next["streak"] = 0
+		next["moves"] = int(next["moves"]) + bonus
+		next["moves_from_streak"] = int(next["moves_from_streak"]) + bonus
+		events.append({"type": "streak_reward", "bonus": bonus})
+
+	# Check category completion
+	var spec: Dictionary = next["sets"][str(keep["set_id"])]
+	var needed: PackedStringArray = spec["words"]
+	var req_size: int = int(spec["required_size"])
+	if merged_words.size() >= req_size and _covers(merged_words, needed):
+		var cur_i: int = _index_of(next, keep_id)
+		keep = next["bubbles"][cur_i]
+		var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
+		keep["form"] = "subcat_transform" if is_subcat else "category_pop"
+		next["bubbles"][cur_i] = keep
+		events.append({
+			"type": "category_completed",
+			"id": keep_id,
+			"set_id": str(keep["set_id"]),
+			"title": str(spec["title"]),
+			"is_subcategory": is_subcat,
+			"spawn_word": str(spec.get("spawn_word", "")),
+			"spawn_set": str(spec.get("spawn_set", "")),
+		})
+
+	_evaluate_failure_if_needed(next, events)
+	return {"board": next, "events": events}
+
+
+static func resolve_category_pop(board: Dictionary, bubble_id: int) -> Dictionary:
+	## Resolves the auto-pop (or subcategory in-place shrink) after the visual hold completes.
+	var next: Dictionary = _copy_board(board)
+	var events: Array = []
+	var index: int = _index_of(next, bubble_id)
+	if index < 0:
+		return {"board": next, "events": [{"type": "ignored"}]}
+
+	var bubble: Dictionary = next["bubbles"][index]
+	var form: String = str(bubble["form"])
+	if form != "category_pop" and form != "subcat_transform":
+		return {"board": next, "events": [{"type": "ignored"}]}
+
+	var spec: Dictionary = next["sets"][str(bubble["set_id"])]
+	next["cleared"] = int(next["cleared"]) + 1
+	events.append({
+		"type": "cleared",
+		"id": bubble_id,
+		"set_id": str(bubble["set_id"]),
+		"title": str(spec["title"]),
+		"is_subcategory": form == "subcat_transform",
+	})
+
+	if form == "subcat_transform":
+		var spawn_word: String = str(spec.get("spawn_word", ""))
+		var spawn_set: String = str(spec.get("spawn_set", ""))
+		if spawn_word != "" and next["sets"].has(spawn_set):
+			# Subcategory transforms in-place into the new playable word bubble
+			bubble["words"] = PackedStringArray([spawn_word])
+			bubble["set_id"] = spawn_set
+			bubble["form"] = "word"
+			next["bubbles"][index] = bubble
+			events.append({
+				"type": "subcategory_transformed",
+				"id": bubble_id,
+				"word": spawn_word,
+				"set_id": spawn_set,
+			})
+		else:
+			next["bubbles"].remove_at(index)
+	else:
+		next["bubbles"].remove_at(index)
+
+	# Tick modifiers (frozen thaw, locked unlock, hidden reveal) on category pop
+	_tick_modifiers_on_pop(next, events)
+
+	# Release any newly unlocked waves
+	var wave_events: Array = _release_eligible_waves(next)
+	for wev in wave_events:
+		events.append(wev)
+
+	# Check win first (beats out-of-moves if final pop completed on 0 moves!)
+	if int(next["cleared"]) >= int(next["goal"]):
+		next["status"] = "won"
+		events.append({"type": "won"})
+	else:
+		_evaluate_failure_if_needed(next, events)
+
+	return {"board": next, "events": events}
+
+
+static func advance_displayed_pop(board: Dictionary) -> Dictionary:
+	## Mirrors LevelSystem.CatchUpDisplayedPops: advances displayed_pops by 1 toward cleared.
+	var next: Dictionary = _copy_board(board)
+	if int(next["displayed_pops"]) < int(next["cleared"]):
+		next["displayed_pops"] = int(next["displayed_pops"]) + 1
+	return next
+
+
+static func apply_booster_link(board: Dictionary) -> Dictionary:
+	## Link Booster (Directly Observed): selects a completable category currently on board,
+	## merges all its bubbles into 1 completed category for 0 moves!
+	var next: Dictionary = _copy_board(board)
+	var events: Array = []
+	if str(next["status"]) != "playing":
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "not_playing"}]}
+
+	var target_set: String = _pick_link_category(next)
+	if target_set == "":
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "no_completable_set"}]}
+
+	var matching_ids: Array[int] = []
+	var combined := PackedStringArray()
+	for b in next["bubbles"]:
+		var item: Dictionary = b
+		if str(item["set_id"]) == target_set and is_interactable(item):
+			matching_ids.append(int(item["id"]))
+			for w in item["words"]:
+				combined.append(str(w))
+
+	if matching_ids.size() < 2:
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "insufficient_bubbles"}]}
+
+	var keep_id: int = matching_ids[0]
+	var absorbed_ids: Array[int] = []
+	for i in range(1, matching_ids.size()):
+		var rid: int = matching_ids[i]
+		absorbed_ids.append(rid)
+		var ridx: int = _index_of(next, rid)
+		if ridx >= 0:
+			next["bubbles"].remove_at(ridx)
+
+	var keep_idx: int = _index_of(next, keep_id)
+	var keep: Dictionary = next["bubbles"][keep_idx]
+	keep["words"] = combined
+	var spec: Dictionary = next["sets"][target_set]
+	var needed: PackedStringArray = spec["words"]
+	var req_size: int = int(spec["required_size"])
+	var is_complete: bool = combined.size() >= req_size and _covers(combined, needed)
+	var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
+	if is_complete:
+		keep["form"] = "subcat_transform" if is_subcat else "category_pop"
+	else:
+		keep["form"] = "stack"
+	next["bubbles"][keep_idx] = keep
+
+	events.append({
+		"type": "booster_link",
+		"keep_id": keep_id,
+		"absorbed_ids": absorbed_ids,
+		"set_id": target_set,
+		"words": combined,
+	})
+	if is_complete:
+		events.append({
+			"type": "category_completed",
+			"id": keep_id,
+			"set_id": target_set,
+			"title": str(spec["title"]),
+			"is_subcategory": is_subcat,
+			"spawn_word": str(spec.get("spawn_word", "")),
+			"spawn_set": str(spec.get("spawn_set", "")),
+		})
+	return {"board": next, "events": events}
+
+
+static func find_lightbulb_hint(board: Dictionary) -> Dictionary:
+	## Lightbulb Booster (Original Design): returns a matching pair/group of interactable
+	## bubble IDs + category title without spending moves.
+	var by_set: Dictionary = {}
+	for b in board["bubbles"]:
+		var item: Dictionary = b
+		if not is_interactable(item):
+			continue
+		var sid: String = str(item["set_id"])
+		if not by_set.has(sid):
+			by_set[sid] = []
+		var arr: Array = by_set[sid]
+		arr.append(int(item["id"]))
+		by_set[sid] = arr
+
+	# Prefer partially stacked sets first
+	var best_sid: String = ""
+	var best_count: int = 0
+	for sid in by_set.keys():
+		var ids: Array = by_set[sid]
+		if ids.size() >= 2 and ids.size() > best_count:
+			best_sid = str(sid)
+			best_count = ids.size()
+	if best_sid == "":
+		return {}
+	var spec: Dictionary = board["sets"][best_sid]
+	return {
+		"set_id": best_sid,
+		"title": str(spec["title"]),
+		"bubble_ids": by_set[best_sid],
+	}
+
+
+static func apply_booster_compass(board: Dictionary) -> Dictionary:
+	## Compass Booster (Original Design): pulls together and merges one valid matching pair
+	## on the board for 0 moves.
+	var next: Dictionary = _copy_board(board)
+	var events: Array = []
+	if str(next["status"]) != "playing":
+		return {"board": next, "events": [{"type": "booster_failed"}]}
+
+	var hint: Dictionary = find_lightbulb_hint(next)
+	if hint.is_empty():
+		return {"board": next, "events": [{"type": "booster_failed"}]}
+
+	var ids: Array = hint["bubble_ids"]
+	var keep_id: int = int(ids[0])
+	var drop_id: int = int(ids[1])
+	var keep_i: int = _index_of(next, keep_id)
+	var drop_i: int = _index_of(next, drop_id)
+	var keep: Dictionary = next["bubbles"][keep_i]
+	var drop: Dictionary = next["bubbles"][drop_i]
+
+	var combined := PackedStringArray()
+	for w in keep["words"]:
+		combined.append(str(w))
+	for w in drop["words"]:
+		combined.append(str(w))
+	keep["words"] = combined
+	keep["form"] = "stack"
+	next["bubbles"][keep_i] = keep
+	next["bubbles"].remove_at(drop_i)
+
+	events.append({
+		"type": "booster_compass",
+		"keep_id": keep_id,
+		"removed_id": drop_id,
+		"words": combined,
+	})
+
+	var spec: Dictionary = next["sets"][str(keep["set_id"])]
+	var needed: PackedStringArray = spec["words"]
+	if combined.size() >= int(spec["required_size"]) and _covers(combined, needed):
+		var cur_i: int = _index_of(next, keep_id)
+		keep = next["bubbles"][cur_i]
+		var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
+		keep["form"] = "subcat_transform" if is_subcat else "category_pop"
+		next["bubbles"][cur_i] = keep
+		events.append({
+			"type": "category_completed",
+			"id": keep_id,
+			"set_id": str(keep["set_id"]),
+			"title": str(spec["title"]),
+			"is_subcategory": is_subcat,
+			"spawn_word": str(spec.get("spawn_word", "")),
+			"spawn_set": str(spec.get("spawn_set", "")),
+		})
+	return {"board": next, "events": events}
+
+
+static func revive_add_moves(board: Dictionary, extra_moves: int) -> Dictionary:
+	var next: Dictionary = _copy_board(board)
+	next["moves"] = int(next["moves"]) + maxi(extra_moves, 1)
+	next["status"] = "playing"
+	return {"board": next, "events": [{"type": "revived", "added": extra_moves}]}
+
+
+static func unscramble_bubble(board: Dictionary, bubble_id: int) -> Dictionary:
+	var next: Dictionary = _copy_board(board)
+	var idx: int = _index_of(next, bubble_id)
+	if idx < 0:
+		return {"board": next, "events": []}
+	var b: Dictionary = next["bubbles"][idx]
+	if bool(b.get("scrambled", false)):
+		b["scrambled"] = false
+		next["bubbles"][idx] = b
+		return {"board": next, "events": [{"type": "unscrambled", "id": bubble_id}]}
+	return {"board": next, "events": []}
+
+
+static func has_any_valid_move(board: Dictionary) -> bool:
+	var counts: Dictionary = {}
+	for b in board["bubbles"]:
+		var item: Dictionary = b
+		if not is_interactable(item):
+			continue
+		var sid: String = str(item["set_id"])
+		counts[sid] = int(counts.get(sid, 0)) + 1
+		if int(counts[sid]) >= 2:
+			return true
+	return false
+
+
+static func is_interactable(bubble: Dictionary) -> bool:
+	var form: String = str(bubble.get("form", "word"))
+	if form == "category_pop" or form == "subcat_transform":
+		return false
+	if int(bubble.get("frozen_layers", 0)) > 0:
+		return false
+	if bool(bubble.get("locked", false)):
+		return false
+	return true
+
+
+static func _release_eligible_waves(board: Dictionary) -> Array:
+	var events: Array = []
+	var cleared: int = int(board["cleared"])
+	var waves: Array = board["waves"]
+	for i in waves.size():
+		var w: Dictionary = waves[i]
+		if bool(w["released"]):
+			continue
+		# Release if pop trigger met, OR safety fallback if board has <= 1 interactable pair left
+		var trigger: int = int(w["trigger_pops"])
+		if cleared >= trigger or (cleared > 0 and not has_any_valid_move(board) and not _has_pending_pop(board)):
+			w["released"] = true
+			waves[i] = w
+			var spawned_ids: Array[int] = []
+			var words: PackedStringArray = w["words"]
+			for word in words:
+				var word_str: String = str(word)
+				var sid: String = str(board["word_to_set"].get(word_str, ""))
+				if sid == "":
+					continue
+				var bid: int = int(board["next_id"])
+				board["next_id"] = bid + 1
+				var mod: Dictionary = board["modifiers"].get(word_str, {})
+				board["bubbles"].append({
+					"id": bid,
+					"words": PackedStringArray([word_str]),
+					"set_id": sid,
+					"form": "word",
+					"frozen_layers": int(mod.get("frozen_layers", 0)),
+					"locked": bool(mod.get("locked", false)),
+					"hidden": bool(mod.get("hidden", false)),
+					"scrambled": bool(mod.get("scrambled", false)),
+				})
+				spawned_ids.append(bid)
+			events.append({
+				"type": "wave_spawned",
+				"wave_index": int(w["index"]),
+				"bubble_ids": spawned_ids,
+			})
+	board["waves"] = waves
+	return events
+
+
+static func _tick_modifiers_on_pop(board: Dictionary, events: Array) -> void:
+	var bubbles: Array = board["bubbles"]
+	for i in bubbles.size():
+		var b: Dictionary = bubbles[i]
+		var changed := false
+		if int(b.get("frozen_layers", 0)) > 0:
+			b["frozen_layers"] = int(b["frozen_layers"]) - 1
+			changed = true
+		if bool(b.get("locked", false)):
+			b["locked"] = false
+			changed = true
+		if bool(b.get("hidden", false)):
+			b["hidden"] = false
+			changed = true
+		if changed:
+			bubbles[i] = b
+			events.append({"type": "modifier_updated", "id": int(b["id"])})
+	board["bubbles"] = bubbles
+
+
+static func _evaluate_failure_if_needed(board: Dictionary, events: Array) -> void:
+	if int(board["cleared"]) >= int(board["goal"]):
+		return
+	if _has_pending_pop(board):
+		return
+	if int(board["moves"]) <= 0:
+		board["status"] = "failed"
+		events.append({"type": "failed", "cause": "out_of_moves"})
+
+
+static func _has_pending_pop(board: Dictionary) -> bool:
+	for b in board["bubbles"]:
+		var item: Dictionary = b
+		var f: String = str(item["form"])
+		if f == "category_pop" or f == "subcat_transform":
+			return true
+	return false
+
+
+static func _pick_link_category(board: Dictionary) -> String:
+	var counts: Dictionary = {}
+	var word_totals: Dictionary = {}
+	for b in board["bubbles"]:
+		var item: Dictionary = b
+		if not is_interactable(item):
+			continue
+		var sid: String = str(item["set_id"])
+		counts[sid] = int(counts.get(sid, 0)) + 1
+		var words: PackedStringArray = item["words"]
+		word_totals[sid] = int(word_totals.get(sid, 0)) + words.size()
+
+	var full_match: String = ""
+	var partial_match: String = ""
+	for sid in counts.keys():
+		if int(counts[sid]) < 2:
+			continue
+		var spec: Dictionary = board["sets"][sid]
+		if int(word_totals[sid]) >= int(spec["required_size"]):
+			full_match = str(sid)
+			break
+		if partial_match == "":
+			partial_match = str(sid)
+	return full_match if full_match != "" else partial_match
+
+
+static func _covers(have: PackedStringArray, needed: PackedStringArray) -> bool:
+	for word in needed:
+		var found := false
+		for owned in have:
+			if str(owned) == str(word):
+				found = true
+				break
+		if not found:
+			return false
+	return true
+
+
+static func _index_of(board: Dictionary, bubble_id: int) -> int:
+	var bubbles: Array = board["bubbles"]
+	for i in bubbles.size():
+		var item: Dictionary = bubbles[i]
+		if int(item["id"]) == bubble_id:
+			return i
+	return -1
+
+
+static func _copy_board(board: Dictionary) -> Dictionary:
+	var bubbles: Array = []
+	for b in board["bubbles"]:
+		var src: Dictionary = b
+		var words := PackedStringArray()
+		for w in src["words"]:
+			words.append(str(w))
+		bubbles.append({
+			"id": int(src["id"]),
+			"words": words,
+			"set_id": str(src["set_id"]),
+			"form": str(src["form"]),
+			"frozen_layers": int(src.get("frozen_layers", 0)),
+			"locked": bool(src.get("locked", false)),
+			"hidden": bool(src.get("hidden", false)),
+			"scrambled": bool(src.get("scrambled", false)),
+		})
+	var waves_copy: Array = []
+	for w in board["waves"]:
+		var ws: Dictionary = w
+		waves_copy.append({
+			"index": int(ws["index"]),
+			"trigger_pops": int(ws["trigger_pops"]),
+			"words": ws["words"],
+			"released": bool(ws["released"]),
+		})
+	return {
+		"level_id": int(board["level_id"]),
+		"level_name": str(board["level_name"]),
+		"moves": int(board["moves"]),
+		"moves_used": int(board["moves_used"]),
+		"moves_from_streak": int(board["moves_from_streak"]),
+		"goal": int(board["goal"]),
+		"cleared": int(board["cleared"]),
+		"displayed_pops": int(board["displayed_pops"]),
+		"merges_count": int(board["merges_count"]),
+		"streak": int(board["streak"]),
+		"streak_required": int(board["streak_required"]),
+		"streak_bonus": int(board["streak_bonus"]),
+		"spend_move_on_invalid": bool(board["spend_move_on_invalid"]),
+		"coin_reward": int(board["coin_reward"]),
+		"next_id": int(board["next_id"]),
+		"bubbles": bubbles,
+		"sets": board["sets"].duplicate(true),
+		"word_to_set": board["word_to_set"].duplicate(true),
+		"waves": waves_copy,
+		"modifiers": board["modifiers"].duplicate(true),
+		"hint_charges": int(board["hint_charges"]),
+		"tutorial_id": str(board.get("tutorial_id", "")),
+		"mechanic_intro": str(board.get("mechanic_intro", "")),
+		"lesson": str(board.get("lesson", "")),
+		"status": str(board["status"]),
+	}

@@ -1,0 +1,364 @@
+extends Node2D
+
+## Root application coordinator & scene router for Cohere (Merge Bubbles).
+## Orchestrates Background Shader, BoardController, SplashView, HomeView, GameHUD, and Modals.
+
+signal screen_changed(screen_name: String)
+
+var current_screen: String = "splash"
+
+var _bg_layer: CanvasLayer
+var _starfield: ColorRect
+var _star_mat: ShaderMaterial
+
+var _board_layer: Node2D
+var _board_controller: BoardController
+
+var _ui_layer: CanvasLayer
+var _splash_view: SplashView
+var _home_view: HomeView
+var _game_hud: GameHUD
+var _modals: Modals
+var _fx_overlay: ParticleManager
+
+var _gm: Node
+var _am: Node
+var _level_active := false
+var _win_flow_busy := false
+
+
+func _ready() -> void:
+	_gm = get_node_or_null("/root/GameManager")
+	_am = get_node_or_null("/root/AudioManager")
+
+	_build_layers()
+	_connect_signals()
+	_apply_theme(str(_gm.call("get_selected_theme")) if _gm != null else "space")
+	_on_viewport_resized()
+	get_viewport().size_changed.connect(_on_viewport_resized)
+
+	if _am != null:
+		_am.call("start_music")
+
+	show_splash()
+
+
+func _build_layers() -> void:
+	# 1. Cosmic Nebula + Starfield background
+	_bg_layer = CanvasLayer.new()
+	_bg_layer.layer = -10
+	_bg_layer.name = "BackgroundLayer"
+	add_child(_bg_layer)
+
+	_starfield = ColorRect.new()
+	_starfield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_starfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_mat = ShaderMaterial.new()
+	_star_mat.shader = load("res://shaders/starfield_bg.gdshader")
+	_starfield.material = _star_mat
+	_bg_layer.add_child(_starfield)
+
+	# 2. World gameplay board
+	_board_layer = Node2D.new()
+	_board_layer.name = "BoardLayer"
+	add_child(_board_layer)
+
+	_board_controller = BoardController.new()
+	_board_controller.name = "BoardController"
+	_board_layer.add_child(_board_controller)
+
+	# 3. Screen & modal UI layer
+	_ui_layer = CanvasLayer.new()
+	_ui_layer.layer = 10
+	_ui_layer.name = "UILayer"
+	add_child(_ui_layer)
+
+	_splash_view = SplashView.new()
+	_splash_view.name = "SplashView"
+	_ui_layer.add_child(_splash_view)
+
+	_home_view = HomeView.new()
+	_home_view.name = "HomeView"
+	_home_view.visible = false
+	_ui_layer.add_child(_home_view)
+
+	_game_hud = GameHUD.new()
+	_game_hud.name = "GameHUD"
+	_game_hud.visible = false
+	_game_hud.bind_board(_board_controller)
+	_ui_layer.add_child(_game_hud)
+
+	_modals = Modals.new()
+	_modals.name = "Modals"
+	_ui_layer.add_child(_modals)
+
+	# Overlay particle canvas above HUD for Coin / Streak arcs
+	_fx_overlay = ParticleManager.new()
+	_fx_overlay.name = "OverlayParticles"
+	_fx_overlay.z_index = 80
+	_ui_layer.add_child(_fx_overlay)
+
+
+func _connect_signals() -> void:
+	_splash_view.finished.connect(show_home)
+
+	_home_view.play_pressed.connect(_on_home_play_pressed)
+	_home_view.settings_pressed.connect(func() -> void: _modals.show_menu_settings())
+	_home_view.gallery_pressed.connect(func() -> void: _modals.show_gallery_modal())
+	_home_view.lives_pressed.connect(func() -> void: _modals.show_lives_modal())
+	_home_view.shop_pressed.connect(func() -> void: _modals.show_shop_modal())
+	_home_view.daily_spin_pressed.connect(func() -> void: _modals.show_daily_spin_modal())
+	_home_view.profile_pressed.connect(func() -> void: _modals.show_profile_modal())
+	_home_view.leaderboard_pressed.connect(_on_leaderboard_pressed)
+
+	_game_hud.settings_pressed.connect(_on_in_game_settings)
+	_game_hud.coins_pressed.connect(func() -> void: _modals.show_shop_modal())
+	_game_hud.booster_pressed.connect(_on_booster_pressed)
+
+	_board_controller.board_changed.connect(_on_board_changed)
+	_board_controller.streak_reward_triggered.connect(_on_streak_reward)
+	_board_controller.level_failed.connect(_on_level_failed)
+	_board_controller.level_won.connect(_on_level_won)
+
+	_modals.modal_count_changed.connect(_on_modal_count_changed)
+
+	if _gm != null:
+		_gm.connect("theme_changed", Callable(self, "_apply_theme"))
+		_gm.connect("coins_changed", Callable(self, "_on_economy_changed"))
+		_gm.connect("boosters_changed", Callable(self, "_on_economy_changed"))
+
+
+func _on_viewport_resized() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	if _star_mat != null:
+		_star_mat.set_shader_parameter("viewport_size", vis)
+	if _home_view != null:
+		_home_view.apply_safe_area(get_viewport())
+	if _game_hud != null:
+		_game_hud.apply_safe_area(get_viewport())
+		_board_controller.configure_bounds(_game_hud.get_board_play_rect())
+
+
+func _apply_theme(theme_id: String) -> void:
+	var t: Dictionary = ThemeCatalog.get_theme(theme_id)
+	if _star_mat == null:
+		return
+	_star_mat.set_shader_parameter("top_color", t["top"])
+	_star_mat.set_shader_parameter("mid_color", t["mid"])
+	_star_mat.set_shader_parameter("glow_color", t["glow"])
+	_star_mat.set_shader_parameter("star_tint", t["stars"])
+
+
+func _on_economy_changed(_arg: Variant = null) -> void:
+	if _game_hud != null and _game_hud.visible:
+		_game_hud.update_economy()
+
+
+func _on_modal_count_changed(count: int) -> void:
+	_board_controller.lock_input(count > 0 or current_screen != "game")
+
+
+func show_splash(duration_sec: float = 1.35) -> void:
+	current_screen = "splash"
+	_level_active = false
+	_modals.close_all()
+	_splash_view.start(duration_sec)
+	_home_view.visible = false
+	_game_hud.visible = false
+	_board_layer.visible = false
+	_board_controller.lock_input(true)
+	screen_changed.emit(current_screen)
+
+
+func show_home() -> void:
+	current_screen = "home"
+	_level_active = false
+	_win_flow_busy = false
+	_modals.close_all()
+	_splash_view.visible = false
+	_home_view.visible = true
+	_home_view.refresh()
+	_game_hud.visible = false
+	_board_layer.visible = false
+	_board_controller.lock_input(true)
+	screen_changed.emit(current_screen)
+
+
+func start_level(index: int) -> void:
+	current_screen = "game"
+	_level_active = true
+	_win_flow_busy = false
+	_modals.close_all()
+	_splash_view.visible = false
+	_home_view.visible = false
+	_game_hud.visible = true
+	_board_layer.visible = true
+
+	_game_hud.apply_safe_area(get_viewport())
+	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
+	_board_controller.start_level(index)
+	_board_controller.lock_input(false)
+	_game_hud.update_economy()
+
+	var level: Dictionary = LevelRepository.get_level(index)
+	var tut_tag: String = str(level.get("mechanic_intro", ""))
+	if tut_tag == "":
+		tut_tag = str(level.get("tutorial_id", ""))
+	if tut_tag in ["subcategories", "frozen", "locked", "hidden", "scrambled"]:
+		if _gm != null and not bool(_gm.call("is_tutorial_seen", tut_tag)):
+			_gm.call("mark_tutorial_seen", tut_tag)
+			_modals.show_mechanic_intro_modal(tut_tag)
+
+	screen_changed.emit(current_screen)
+
+
+func _on_home_play_pressed() -> void:
+	if _gm == null:
+		start_level(0)
+		return
+	if int(_gm.call("get_hearts")) <= 0:
+		_modals.show_lives_modal()
+		return
+	start_level(int(_gm.call("get_current_level_index")))
+
+
+func _on_leaderboard_pressed() -> void:
+	var lvl: int = int(_gm.call("get_current_level_number")) if _gm != null else 1
+	if lvl < 21:
+		_modals.show_toast("Leaderboard unlocks at Level 21!")
+	else:
+		_modals.show_profile_modal()
+
+
+func _on_in_game_settings() -> void:
+	if _win_flow_busy:
+		return
+	_modals.show_in_game_settings(
+		func() -> void: _modals.show_themes_modal(),
+		func() -> void:
+			_modals.show_quit_confirm_modal(
+				func() -> void: _quit_current_level(),
+				func() -> void: pass
+			)
+	)
+
+
+func _quit_current_level() -> void:
+	if _gm != null:
+		_gm.call("spend_heart")
+	show_home()
+
+
+func _on_booster_pressed(kind: String) -> void:
+	if _win_flow_busy or current_screen != "game":
+		return
+	if _gm == null:
+		return
+	if not bool(_gm.call("is_booster_unlocked", kind)):
+		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else 8)
+		_modals.show_toast("%s Booster unlocks after Level %d!" % [kind.capitalize(), req - 1])
+		return
+
+	var has_charge: bool = int(_gm.call("get_booster_charges", kind)) > 0
+	var booster_cost: int = int(_gm.get("BOOSTER_COIN_COST"))
+	if not has_charge and int(_gm.call("get_coins")) < booster_cost:
+		_modals.show_shop_modal()
+		return
+
+	var executed := false
+	match kind:
+		"link":
+			executed = await _board_controller.execute_booster_link()
+		"lightbulb":
+			executed = _board_controller.execute_booster_lightbulb()
+		"compass":
+			executed = await _board_controller.execute_booster_compass()
+
+	if not executed:
+		_modals.show_toast("No matching move available for %s right now!" % kind.capitalize())
+		return
+
+	if has_charge:
+		_gm.call("consume_booster", kind)
+	else:
+		_gm.call("buy_and_consume_booster", kind)
+	_game_hud.update_economy()
+
+
+func _on_board_changed(b: Dictionary) -> void:
+	if _game_hud != null:
+		_game_hud.update_board(b)
+
+
+func _on_streak_reward(bonus: int) -> void:
+	var start_pos := Vector2(get_viewport().get_visible_rect().size.x - 76.0, 96.0)
+	var end_pos := _game_hud.get_moves_anchor()
+	_fx_overlay.spawn_streak_fly(start_pos, end_pos, bonus)
+
+
+func _on_level_failed() -> void:
+	if not _level_active or _win_flow_busy:
+		return
+	if _am != null:
+		_am.call("play_sfx", "fail")
+	_modals.show_out_of_moves_modal(
+		func(extra_moves: int) -> void:
+			_board_controller.revive_with_moves(extra_moves)
+			_game_hud.update_economy(),
+		func() -> void:
+			_modals.close_top()
+			_modals.show_quit_confirm_modal(
+				func() -> void:
+					if _gm != null:
+						_gm.call("spend_heart")
+					_modals.show_level_failed_modal(
+						func() -> void:
+							if _gm != null and int(_gm.call("get_hearts")) <= 0:
+								show_home()
+								_modals.show_lives_modal()
+							else:
+								start_level(_board_controller.level_index),
+						func() -> void:
+							show_home()
+					),
+				func() -> void:
+					_on_level_failed()
+			)
+	)
+
+
+func _on_level_won(coin_reward: int) -> void:
+	if not _level_active or _win_flow_busy:
+		return
+	_win_flow_busy = true
+	_board_controller.lock_input(true)
+	if _am != null:
+		_am.call("play_sfx", "win")
+
+	var lvl_idx: int = _board_controller.level_index
+	var lvl_num: int = lvl_idx + 1
+	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num}
+
+	var show_win := func() -> void:
+		_modals.show_perfect_win_modal(lvl_num, win_res, func(from_pos: Vector2) -> void:
+			var amt: int = int(win_res.get("coin_reward", 50))
+			if _gm != null:
+				_gm.call("add_coins", amt)
+			if _am != null:
+				_am.call("play_sfx", "coin")
+			var target_pos: Vector2 = _game_hud.get_coins_anchor()
+			_fx_overlay.spawn_coin_fly(from_pos, target_pos, 6)
+			await get_tree().create_timer(0.45).timeout
+			if not is_instance_valid(self):
+				return
+			var next_idx: int = int(_gm.call("get_current_level_index")) if _gm != null else mini(lvl_idx + 1, LevelRepository.count() - 1)
+			start_level(next_idx)
+		)
+
+	var unlocked_booster: Dictionary = win_res.get("unlocked_booster", {})
+	if not unlocked_booster.is_empty():
+		_modals.show_reward_unlock_modal(unlocked_booster, func() -> void:
+			show_win.call()
+		)
+	else:
+		show_win.call()

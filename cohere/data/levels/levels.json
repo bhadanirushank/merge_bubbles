@@ -1,0 +1,8362 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "id": 1,
+      "name": "First Orbits",
+      "moves": 50,
+      "goal": 6,
+      "tutorial_id": "first_merge",
+      "sets": [
+        {
+          "id": "seasons",
+          "title": "Seasons",
+          "words": [
+            "Spring",
+            "Summer",
+            "Autumn",
+            "Winter"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean",
+          "title": "Ocean Life",
+          "words": [
+            "Whale",
+            "Dolphin",
+            "Coral",
+            "Kelp"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery",
+          "title": "Bakery",
+          "words": [
+            "Bread",
+            "Muffin",
+            "Bagel",
+            "Scone"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sky",
+          "title": "Night Sky",
+          "words": [
+            "Cloud",
+            "Star",
+            "Comet",
+            "Moon"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools",
+          "title": "Workshop",
+          "words": [
+            "Hammer",
+            "Wrench",
+            "Pliers",
+            "Saw"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bugs",
+          "title": "Insects",
+          "words": [
+            "Beetle",
+            "Firefly",
+            "Cricket",
+            "Moth"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Spring",
+            "Summer",
+            "Autumn",
+            "Winter"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Whale",
+            "Dolphin",
+            "Coral",
+            "Kelp",
+            "Bread",
+            "Muffin",
+            "Bagel",
+            "Scone",
+            "Cloud",
+            "Star",
+            "Comet",
+            "Moon"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 2,
+          "words": [
+            "Hammer",
+            "Wrench",
+            "Pliers",
+            "Saw",
+            "Beetle",
+            "Firefly",
+            "Cricket",
+            "Moth"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Double Wave",
+      "moves": 35,
+      "goal": 9,
+      "sets": [
+        {
+          "id": "metals",
+          "title": "Metals",
+          "words": [
+            "Copper",
+            "Bronze",
+            "Silver",
+            "Gold"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "citrus",
+          "title": "Citrus",
+          "words": [
+            "Lemon",
+            "Lime",
+            "Pomelo",
+            "Yuzu"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance",
+          "title": "Dances",
+          "words": [
+            "Salsa",
+            "Tango",
+            "Waltz",
+            "Ballet"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "camping",
+          "title": "Camping",
+          "words": [
+            "Tent",
+            "Lantern",
+            "Compass",
+            "Trail"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems",
+          "title": "Gemstones",
+          "words": [
+            "Ruby",
+            "Sapphire",
+            "Emerald",
+            "Opal"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather",
+          "title": "Storms",
+          "words": [
+            "Thunder",
+            "Drizzle",
+            "Hail",
+            "Breeze"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "strings",
+          "title": "Strings",
+          "words": [
+            "Violin",
+            "Cello",
+            "Harp",
+            "Banjo"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "rivers",
+          "title": "Rivers",
+          "words": [
+            "Amazon",
+            "Danube",
+            "Nile",
+            "Thames"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese",
+          "title": "Dairy",
+          "words": [
+            "Cheddar",
+            "Brie",
+            "Gouda",
+            "Feta"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Copper",
+            "Bronze",
+            "Silver",
+            "Gold",
+            "Lemon",
+            "Lime",
+            "Pomelo",
+            "Yuzu",
+            "Salsa",
+            "Tango",
+            "Waltz",
+            "Ballet",
+            "Tent",
+            "Lantern",
+            "Compass",
+            "Trail",
+            "Ruby",
+            "Sapphire",
+            "Emerald",
+            "Opal"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Thunder",
+            "Drizzle",
+            "Hail",
+            "Breeze"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 2,
+          "words": [
+            "Violin",
+            "Cello",
+            "Harp",
+            "Banjo"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 3,
+          "words": [
+            "Amazon",
+            "Danube",
+            "Nile",
+            "Thames"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 4,
+          "words": [
+            "Cheddar",
+            "Brie",
+            "Gouda",
+            "Feta"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Nested Meanings",
+      "moves": 38,
+      "goal": 10,
+      "tutorial_id": "subcategories",
+      "mechanic_intro": "subcategories",
+      "sets": [
+        {
+          "id": "baking_sub",
+          "title": "Pastry",
+          "words": [
+            "Flour",
+            "Sugar",
+            "Butter",
+            "Yeast"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Brioche",
+          "spawn_set": "breakfast",
+          "is_subcategory": true
+        },
+        {
+          "id": "breakfast",
+          "title": "Breakfast",
+          "words": [
+            "Brioche",
+            "Oatmeal",
+            "Pancake",
+            "Waffle"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic",
+          "title": "Polar",
+          "words": [
+            "Glacier",
+            "Tundra",
+            "Walrus",
+            "Penguin"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fabrics",
+          "title": "Textiles",
+          "words": [
+            "Velvet",
+            "Linen",
+            "Denim",
+            "Silk"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trees",
+          "title": "Trees",
+          "words": [
+            "Willow",
+            "Cedar",
+            "Birch",
+            "Maple"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "spices",
+          "title": "Spices",
+          "words": [
+            "Cinnamon",
+            "Nutmeg",
+            "Paprika",
+            "Saffron"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets",
+          "title": "Planets",
+          "words": [
+            "Mercury",
+            "Venus",
+            "Saturn",
+            "Neptune"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds_sub",
+          "title": "Raptors",
+          "words": [
+            "Falcon",
+            "Hawk",
+            "Osprey",
+            "Eagle"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "Raptor",
+          "spawn_set": "wildlife",
+          "is_subcategory": true
+        },
+        {
+          "id": "wildlife",
+          "title": "Wildlife",
+          "words": [
+            "Raptor",
+            "Fox",
+            "Badger",
+            "Otter"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pasta",
+          "title": "Pasta",
+          "words": [
+            "Penne",
+            "Ravioli",
+            "Fusilli",
+            "Gnocchi"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Flour",
+            "Sugar",
+            "Butter",
+            "Yeast",
+            "Oatmeal",
+            "Pancake",
+            "Waffle",
+            "Glacier",
+            "Tundra",
+            "Walrus",
+            "Penguin",
+            "Velvet",
+            "Linen",
+            "Denim",
+            "Silk",
+            "Willow",
+            "Cedar",
+            "Birch",
+            "Maple"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Cinnamon",
+            "Nutmeg",
+            "Paprika",
+            "Saffron"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 2,
+          "words": [
+            "Mercury",
+            "Venus",
+            "Saturn",
+            "Neptune",
+            "Falcon",
+            "Hawk",
+            "Osprey",
+            "Eagle"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 3,
+          "words": [
+            "Fox",
+            "Badger",
+            "Otter"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 5,
+          "words": [
+            "Penne",
+            "Ravioli",
+            "Fusilli",
+            "Gnocchi"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Crossroads",
+      "moves": 36,
+      "goal": 10,
+      "sets": [
+        {
+          "id": "jazz_sub",
+          "title": "Brass",
+          "words": [
+            "Trumpet",
+            "Trombone",
+            "Cornet",
+            "Tuba"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Horn",
+          "spawn_set": "orchestra",
+          "is_subcategory": true
+        },
+        {
+          "id": "orchestra",
+          "title": "Orchestra",
+          "words": [
+            "Horn",
+            "Flute",
+            "Oboe",
+            "Timpani"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "desert",
+          "title": "Desert",
+          "words": [
+            "Dune",
+            "Cactus",
+            "Oasis",
+            "Mirage"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "footwear",
+          "title": "Footwear",
+          "words": [
+            "Sandal",
+            "Boot",
+            "Loafer",
+            "Sneaker"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "shapes",
+          "title": "Geometry",
+          "words": [
+            "Circle",
+            "Hexagon",
+            "Prism",
+            "Sphere"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tea",
+          "title": "Tea Bar",
+          "words": [
+            "Matcha",
+            "Oolong",
+            "Chai",
+            "Jasmine"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sports",
+          "title": "Court",
+          "words": [
+            "Tennis",
+            "Squash",
+            "Badminton"
+          ],
+          "required_size": 3,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "seaside",
+          "title": "Coastline",
+          "words": [
+            "Harbor",
+            "Pier",
+            "Lighthouse",
+            "Jetty"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "berries",
+          "title": "Berries",
+          "words": [
+            "Blueberry",
+            "Raspberry",
+            "Blackberry",
+            "Cranberry"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "time",
+          "title": "Timepieces",
+          "words": [
+            "Sundial",
+            "Hourglass",
+            "Pendulum"
+          ],
+          "required_size": 3,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Rising Tide",
+      "moves": 38,
+      "goal": 10,
+      "tutorial_id": "lightbulb_booster",
+      "sets": [
+        {
+          "id": "space_sub",
+          "title": "Moonlight",
+          "words": [
+            "Crater",
+            "Eclipse",
+            "Orbit",
+            "Lunar"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Moon",
+          "spawn_set": "cosmos",
+          "is_subcategory": true
+        },
+        {
+          "id": "cosmos",
+          "title": "Cosmos",
+          "words": [
+            "Moon",
+            "Nebula",
+            "Quasar",
+            "Galaxy"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "coffee",
+          "title": "Cafe",
+          "words": [
+            "Espresso",
+            "Latte",
+            "Mocha",
+            "Cortado"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flowers",
+          "title": "Garden",
+          "words": [
+            "Tulip",
+            "Dahlia",
+            "Orchid",
+            "Peony"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "chess",
+          "title": "Chess",
+          "words": [
+            "Knight",
+            "Bishop",
+            "Rook",
+            "Pawn"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "hats",
+          "title": "Headwear",
+          "words": [
+            "Beret",
+            "Fedora",
+            "Beanie",
+            "Visor"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clouds",
+          "title": "Clouds",
+          "words": [
+            "Cumulus",
+            "Cirrus",
+            "Stratus"
+          ],
+          "required_size": 3,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "kitchen",
+          "title": "Cookware",
+          "words": [
+            "Skillet",
+            "Kettle",
+            "Ladle",
+            "Grater"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cardio",
+          "title": "Exercise",
+          "words": [
+            "Cycling",
+            "Rowing",
+            "Jogging",
+            "Swimming"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "writing",
+          "title": "Stationery",
+          "words": [
+            "Fountain",
+            "Ledger",
+            "Envelope",
+            "Stamp"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Starlight Bazaar",
+      "moves": 40,
+      "goal": 11,
+      "sets": [
+        {
+          "id": "reef",
+          "title": "Coral Reef",
+          "words": [
+            "Anemone",
+            "Clownfish",
+            "Starfish",
+            "Urchin"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cinema",
+          "title": "Cinema",
+          "words": [
+            "Director",
+            "Script",
+            "Projector",
+            "Encore"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bread_sub",
+          "title": "Dough",
+          "words": [
+            "Knead",
+            "Crumb",
+            "Crust",
+            "Loaf"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Sourdough",
+          "spawn_set": "deli",
+          "is_subcategory": true
+        },
+        {
+          "id": "deli",
+          "title": "Deli",
+          "words": [
+            "Sourdough",
+            "Pickles",
+            "Mustard",
+            "Pretzel"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems2",
+          "title": "Minerals",
+          "words": [
+            "Quartz",
+            "Granite",
+            "Basalt",
+            "Marble"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "winter",
+          "title": "Winter",
+          "words": [
+            "Snowflake",
+            "Mitten",
+            "Icicle",
+            "Sled"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs",
+          "title": "Breeds",
+          "words": [
+            "Beagle",
+            "Collie",
+            "Terrier",
+            "Poodle"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "knots",
+          "title": "Sailing",
+          "words": [
+            "Anchor",
+            "Rudder",
+            "Mast",
+            "Sail"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "poetry",
+          "title": "Verse",
+          "words": [
+            "Sonnet",
+            "Haiku",
+            "Ballad"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tropical",
+          "title": "Tropics",
+          "words": [
+            "Mango",
+            "Papaya",
+            "Guava",
+            "Lychee"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sleep",
+          "title": "Bedtime",
+          "words": [
+            "Pillow",
+            "Blanket",
+            "Lullaby",
+            "Dream"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Compass Rose",
+      "moves": 40,
+      "goal": 11,
+      "sets": [
+        {
+          "id": "herb_sub",
+          "title": "Aromatics",
+          "words": [
+            "Basil",
+            "Thyme",
+            "Rosemary",
+            "Oregano"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Herbs",
+          "spawn_set": "pantry",
+          "is_subcategory": true
+        },
+        {
+          "id": "pantry",
+          "title": "Pantry",
+          "words": [
+            "Herbs",
+            "Olive Oil",
+            "Vinegar",
+            "Sea Salt"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "volcano",
+          "title": "Geology",
+          "words": [
+            "Magma",
+            "Crater",
+            "Geyser",
+            "Tectonic"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "carnival",
+          "title": "Fairground",
+          "words": [
+            "Carousel",
+            "Ferris",
+            "Balloon",
+            "Popcorn"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "math",
+          "title": "Math",
+          "words": [
+            "Algebra",
+            "Calculus",
+            "Fraction",
+            "Vector"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "reptiles",
+          "title": "Reptiles",
+          "words": [
+            "Iguana",
+            "Gecko",
+            "Tortoise",
+            "Chameleon"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "train",
+          "title": "Railway",
+          "words": [
+            "Locomotive",
+            "Caboose",
+            "Station",
+            "Ticket"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "art",
+          "title": "Studio",
+          "words": [
+            "Easel",
+            "Palette",
+            "Canvas",
+            "Charcoal"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese2",
+          "title": "Appetizer",
+          "words": [
+            "Olive",
+            "Crackers",
+            "Hummus"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "lights",
+          "title": "Illumination",
+          "words": [
+            "Candle",
+            "Beacon",
+            "Chandelier",
+            "Torch"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "autumn",
+          "title": "Harvest",
+          "words": [
+            "Acorn",
+            "Pumpkin",
+            "Haystack",
+            "Cider"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "True North",
+      "moves": 42,
+      "goal": 12,
+      "tutorial_id": "compass_booster",
+      "sets": [
+        {
+          "id": "ocean_sub",
+          "title": "Tides",
+          "words": [
+            "Current",
+            "Surf",
+            "Breaker",
+            "Lagoon"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Tide",
+          "spawn_set": "marine",
+          "is_subcategory": true
+        },
+        {
+          "id": "marine",
+          "title": "Navigation",
+          "words": [
+            "Tide",
+            "Chart",
+            "Sextant",
+            "Buoy"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "percussion",
+          "title": "Percussion",
+          "words": [
+            "Snare",
+            "Cymbal",
+            "Marimba",
+            "Bongo"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "salad",
+          "title": "Salad Bar",
+          "words": [
+            "Spinach",
+            "Arugula",
+            "Radish",
+            "Crouton"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "mountain",
+          "title": "Alpine",
+          "words": [
+            "Summit",
+            "Ridge",
+            "Canyon",
+            "Meadow"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fabric2",
+          "title": "Sewing",
+          "words": [
+            "Thimble",
+            "Bobbin",
+            "Needle",
+            "Seam"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets2",
+          "title": "Moons",
+          "words": [
+            "Titan",
+            "Europa",
+            "Phobos",
+            "Io"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "drinks",
+          "title": "Refreshers",
+          "words": [
+            "Lemonade",
+            "Iced Tea",
+            "Sparkler"
+          ],
+          "required_size": 3,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cat_family",
+          "title": "Felines",
+          "words": [
+            "Lynx",
+            "Cougar",
+            "Ocelot",
+            "Cheetah"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "books",
+          "title": "Library",
+          "words": [
+            "Chapter",
+            "Index",
+            "Bookmark",
+            "Novel"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "castle",
+          "title": "Fortress",
+          "words": [
+            "Moat",
+            "Drawbridge",
+            "Turret",
+            "Banner"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "nuts",
+          "title": "Orchard",
+          "words": [
+            "Almond",
+            "Walnut",
+            "Pecan",
+            "Cashew"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Nebula Drift",
+      "moves": 40,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "citrus_sub",
+          "title": "Zest",
+          "words": [
+            "Tangerine",
+            "Clementine",
+            "Mandarin"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Citrus",
+          "spawn_set": "juicer",
+          "is_subcategory": true
+        },
+        {
+          "id": "juicer",
+          "title": "Smoothie",
+          "words": [
+            "Citrus",
+            "Banana",
+            "Yogurt",
+            "Honey"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arch",
+          "title": "Architecture",
+          "words": [
+            "Archway",
+            "Column",
+            "Dome",
+            "Facade"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "forest",
+          "title": "Woodland",
+          "words": [
+            "Fern",
+            "Moss",
+            "Pinecone",
+            "Sapling"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sky_phen",
+          "title": "Aurora",
+          "words": [
+            "Solar Wind",
+            "Horizon",
+            "Twilight",
+            "Zenith"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery2",
+          "title": "Patisserie",
+          "words": [
+            "Eclair",
+            "Macaron",
+            "Tart",
+            "Brioche"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "games",
+          "title": "Board Games",
+          "words": [
+            "Dice",
+            "Domino",
+            "Checker",
+            "Token"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insect2",
+          "title": "Pollinators",
+          "words": [
+            "Honeybee",
+            "Monarch",
+            "Bumblebee"
+          ],
+          "required_size": 3,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools2",
+          "title": "Carpentry",
+          "words": [
+            "Chisel",
+            "Mallet",
+            "Plane",
+            "Lathe"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "post",
+          "title": "Mailroom",
+          "words": [
+            "Parcel",
+            "Postcard",
+            "Courier",
+            "Mailbox"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean_deep",
+          "title": "Abyss",
+          "words": [
+            "Trench",
+            "Submarine",
+            "Sonar",
+            "Plankton"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance2",
+          "title": "Theater",
+          "words": [
+            "Balcony",
+            "Curtain",
+            "Spotlight",
+            "Stage"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Cloud Threshold",
+      "moves": 42,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "roast_sub",
+          "title": "Beans",
+          "words": [
+            "Arabica",
+            "Robusta",
+            "Grinder",
+            "Roast"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Coffee",
+          "spawn_set": "brunch",
+          "is_subcategory": true
+        },
+        {
+          "id": "brunch",
+          "title": "Brunch",
+          "words": [
+            "Coffee",
+            "Avocado",
+            "Poached",
+            "Toast"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems3",
+          "title": "Jewelry",
+          "words": [
+            "Locket",
+            "Brooch",
+            "Bangle",
+            "Pendant"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather2",
+          "title": "Forecast",
+          "words": [
+            "Barometer",
+            "Isobar",
+            "Cyclone",
+            "Front"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_read",
+          "title": "Notation",
+          "words": [
+            "Treble",
+            "Tempo",
+            "Staccato",
+            "Chord"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic2",
+          "title": "Icefield",
+          "words": [
+            "Iceberg",
+            "Narwhal",
+            "Aurora",
+            "Blizzard"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pottery",
+          "title": "Ceramics",
+          "words": [
+            "Kiln",
+            "Glaze",
+            "Clay",
+            "Wheel"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trains2",
+          "title": "Subway",
+          "words": [
+            "Turnstile",
+            "Platform",
+            "Commuter",
+            "Tunnel"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "soup",
+          "title": "Soup Pot",
+          "words": [
+            "Broth",
+            "Simmer",
+            "Croutons",
+            "Noodle"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "animals_aus",
+          "title": "Outback",
+          "words": [
+            "Koala",
+            "Wombat",
+            "Platypus"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flags",
+          "title": "Heraldry",
+          "words": [
+            "Crest",
+            "Shield",
+            "Emblem",
+            "Motto"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space_gear",
+          "title": "Astronaut",
+          "words": [
+            "Visor",
+            "Thruster",
+            "Capsule",
+            "Tether"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Frosty Orbit",
+      "moves": 40,
+      "goal": 10,
+      "tutorial_id": "frozen_bubbles",
+      "mechanic_intro": "frozen",
+      "sets": [
+        {
+          "id": "warm_drinks",
+          "title": "Warmth",
+          "words": [
+            "Cocoa",
+            "Cider",
+            "Chamomile",
+            "Toddy"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fireplace",
+          "title": "Hearth",
+          "words": [
+            "Ember",
+            "Kindling",
+            "Chimney",
+            "Poker"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gloves",
+          "title": "Winter Wear",
+          "words": [
+            "Parka",
+            "Scarf",
+            "Earflap",
+            "Thermal"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "snow_sport",
+          "title": "Slopes",
+          "words": [
+            "Slalom",
+            "Goggles",
+            "Chairlift",
+            "Mogul"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery3",
+          "title": "Pie Shop",
+          "words": [
+            "Apple",
+            "Pecan",
+            "Cherry",
+            "Pumpkin"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "constell",
+          "title": "Stars",
+          "words": [
+            "Orion",
+            "Lyra",
+            "Cassiopeia",
+            "Polaris"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "woods",
+          "title": "Timber",
+          "words": [
+            "Oak",
+            "Spruce",
+            "Redwood",
+            "Ash"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_wind",
+          "title": "Woodwinds",
+          "words": [
+            "Clarinet",
+            "Bassoon",
+            "Piccolo"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean_ice",
+          "title": "Sea Ice",
+          "words": [
+            "Floe",
+            "Fjord",
+            "Permafrost",
+            "Frost"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "citrus2",
+          "title": "Jam Jar",
+          "words": [
+            "Marmalade",
+            "Apricot",
+            "Peach",
+            "Plum"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Slalom": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Goggles": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Orion": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        }
+      }
+    },
+    {
+      "id": 12,
+      "name": "Glacial Melt",
+      "moves": 40,
+      "goal": 11,
+      "sets": [
+        {
+          "id": "ice_sub",
+          "title": "Crystals",
+          "words": [
+            "Frostbite",
+            "Sleet",
+            "Rime",
+            "Snowdrift"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Frost",
+          "spawn_set": "seasons2",
+          "is_subcategory": true
+        },
+        {
+          "id": "seasons2",
+          "title": "Climate",
+          "words": [
+            "Frost",
+            "Monsoon",
+            "Drought",
+            "Equinox"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "kitchen2",
+          "title": "Baking",
+          "words": [
+            "Whisk",
+            "Spatula",
+            "Rolling Pin",
+            "Apron"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "garden2",
+          "title": "Lawn",
+          "words": [
+            "Trowel",
+            "Compost",
+            "Sprinkler",
+            "Mulch"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "maps",
+          "title": "Cartography",
+          "words": [
+            "Atlas",
+            "Longitude",
+            "Meridian",
+            "Scale"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cats2",
+          "title": "House Cats",
+          "words": [
+            "Siamese",
+            "Tabby",
+            "Calico",
+            "Persian"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruit_trop",
+          "title": "Smoothie",
+          "words": [
+            "Pineapple",
+            "Coconut",
+            "Kiwi",
+            "Lime"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bridge",
+          "title": "Crossings",
+          "words": [
+            "Viaduct",
+            "Overpass",
+            "Footbridge"
+          ],
+          "required_size": 3,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "office",
+          "title": "Desk",
+          "words": [
+            "Stapler",
+            "Binder",
+            "Highlighter",
+            "Folder"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space3",
+          "title": "Telescope",
+          "words": [
+            "Lens",
+            "Aperture",
+            "Tripod",
+            "Eyepiece"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean3",
+          "title": "Tidepool",
+          "words": [
+            "Barnacle",
+            "Hermit",
+            "Mussel",
+            "Limpet"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Atlas": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Longitude": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Lens": {
+          "kind": "frozen",
+          "frozen_layers": 2
+        }
+      }
+    },
+    {
+      "id": 13,
+      "name": "Crystal Cluster",
+      "moves": 40,
+      "goal": 11,
+      "sets": [
+        {
+          "id": "med_food",
+          "title": "Mezze",
+          "words": [
+            "Falafel",
+            "Tzatziki",
+            "Pita",
+            "Dolma"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "greek",
+          "title": "Mythology",
+          "words": [
+            "Apollo",
+            "Athena",
+            "Hermes",
+            "Artemis"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds2",
+          "title": "Songbirds",
+          "words": [
+            "Robin",
+            "Sparrow",
+            "Wren",
+            "Finch"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "paint",
+          "title": "Pigments",
+          "words": [
+            "Crimson",
+            "Cobalt",
+            "Ochre",
+            "Teal"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clock",
+          "title": "Clockwork",
+          "words": [
+            "Gear",
+            "Mainspring",
+            "Escapement",
+            "Dial"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "swim",
+          "title": "Poolside",
+          "words": [
+            "Snorkel",
+            "Flippers",
+            "Kickboard",
+            "Lane"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trail",
+          "title": "Hiking",
+          "words": [
+            "Canteen",
+            "Trekking",
+            "Switchback",
+            "Summit"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "jazz",
+          "title": "Jazz",
+          "words": [
+            "Saxophone",
+            "Improvisation",
+            "Swing",
+            "Bebop"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bread2",
+          "title": "Sandwiches",
+          "words": [
+            "Panini",
+            "Bagel",
+            "Focaccia"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems4",
+          "title": "Birthstones",
+          "words": [
+            "Garnet",
+            "Amethyst",
+            "Topaz",
+            "Peridot"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clouds2",
+          "title": "Atmosphere",
+          "words": [
+            "Ozone",
+            "Nitrogen",
+            "Troposphere",
+            "Stratosphere"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Crimson": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Gear": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Snorkel": {
+          "kind": "frozen",
+          "frozen_layers": 2
+        }
+      }
+    },
+    {
+      "id": 14,
+      "name": "Vaulted Stars",
+      "moves": 42,
+      "goal": 11,
+      "tutorial_id": "locked_bubbles",
+      "mechanic_intro": "locked",
+      "sets": [
+        {
+          "id": "keys",
+          "title": "Locksmith",
+          "words": [
+            "Padlock",
+            "Latch",
+            "Deadbolt",
+            "Keyhole"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bank",
+          "title": "Treasury",
+          "words": [
+            "Vault",
+            "Bullion",
+            "Ledger",
+            "Safe"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sweets",
+          "title": "Confectionery",
+          "words": [
+            "Truffle",
+            "Nougat",
+            "Caramel",
+            "Fudge"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "harbor2",
+          "title": "Dockyard",
+          "words": [
+            "Barge",
+            "Tugboat",
+            "Cargo",
+            "Crane"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "school",
+          "title": "Classroom",
+          "words": [
+            "Chalk",
+            "Syllabus",
+            "Protractor",
+            "Eraser"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "farm",
+          "title": "Barnyard",
+          "words": [
+            "Tractor",
+            "Silo",
+            "Pasture",
+            "Plow"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "spices2",
+          "title": "Curry",
+          "words": [
+            "Turmeric",
+            "Cumin",
+            "Coriander",
+            "Cardamom"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fabric3",
+          "title": "Knitting",
+          "words": [
+            "Skein",
+            "Crochet",
+            "Stitch",
+            "Spool"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "desert2",
+          "title": "Canyon",
+          "words": [
+            "Mesa",
+            "Butte",
+            "Arroyo"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "photo",
+          "title": "Camera",
+          "words": [
+            "Shutter",
+            "ISO",
+            "Tripod",
+            "Flash"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets3",
+          "title": "Comets",
+          "words": [
+            "Tail",
+            "Nucleus",
+            "Orbit",
+            "Perihelion"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Shutter": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Turmeric": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Skein": {
+          "kind": "locked",
+          "locked": true
+        }
+      }
+    },
+    {
+      "id": 15,
+      "name": "Starlit Key",
+      "moves": 42,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "tea_sub",
+          "title": "Leaves",
+          "words": [
+            "Sencha",
+            "Darjeeling",
+            "Earl Grey"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Tea",
+          "spawn_set": "parlor",
+          "is_subcategory": true
+        },
+        {
+          "id": "parlor",
+          "title": "Teatime",
+          "words": [
+            "Tea",
+            "Scone",
+            "Teapot",
+            "Saucer"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "nautical",
+          "title": "Deck",
+          "words": [
+            "Bow",
+            "Stern",
+            "Port",
+            "Starboard"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "forest2",
+          "title": "Mushrooms",
+          "words": [
+            "Morel",
+            "Chanterelle",
+            "Shiitake",
+            "Porcini"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "circus",
+          "title": "Acrobatics",
+          "words": [
+            "Trapeze",
+            "Tightrope",
+            "Juggler",
+            "Tumble"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "winter2",
+          "title": "Ski Lodge",
+          "words": [
+            "Chalet",
+            "Fireside",
+            "Snowshoe",
+            "Lift"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "colors2",
+          "title": "Pastels",
+          "words": [
+            "Lavender",
+            "Mint",
+            "Peach",
+            "Lilac"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "science",
+          "title": "Lab",
+          "words": [
+            "Beaker",
+            "Pipette",
+            "Microscope",
+            "Bunsen"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_keys",
+          "title": "Keyboard",
+          "words": [
+            "Piano",
+            "Harpsichord",
+            "Organ",
+            "Synth"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "rivers2",
+          "title": "Waterfalls",
+          "words": [
+            "Niagara",
+            "Iguazu",
+            "Victoria"
+          ],
+          "required_size": 3,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruit2",
+          "title": "Melons",
+          "words": [
+            "Watermelon",
+            "Cantaloupe",
+            "Honeydew"
+          ],
+          "required_size": 3,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arch2",
+          "title": "Roofing",
+          "words": [
+            "Gable",
+            "Shingle",
+            "Eaves",
+            "Rafter"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Beaker": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Piano": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Lavender": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        }
+      }
+    },
+    {
+      "id": 16,
+      "name": "Twin Locks",
+      "moves": 42,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "bakery4",
+          "title": "Croissant",
+          "words": [
+            "Flaky",
+            "Glazed",
+            "Golden",
+            "Warm"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "mountain2",
+          "title": "Climbing",
+          "words": [
+            "Carabiner",
+            "Harness",
+            "Belay",
+            "Crampon"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean4",
+          "title": "Whales",
+          "words": [
+            "Humpback",
+            "Beluga",
+            "Orca",
+            "Narwhal"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space4",
+          "title": "Launch",
+          "words": [
+            "Rocket",
+            "Countdown",
+            "Booster",
+            "Liftoff"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pizza",
+          "title": "Pizzeria",
+          "words": [
+            "Marinara",
+            "Mozzarella",
+            "Basil",
+            "Crust"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance3",
+          "title": "Ballroom",
+          "words": [
+            "Foxtrot",
+            "Quickstep",
+            "Rumba",
+            "Paso"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "desert3",
+          "title": "Savanna",
+          "words": [
+            "Acacia",
+            "Giraffe",
+            "Zebra",
+            "Gazelle"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems5",
+          "title": "Quartz",
+          "words": [
+            "Citrine",
+            "Smoky",
+            "Rose",
+            "Agate"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools3",
+          "title": "Garden Shed",
+          "words": [
+            "Rake",
+            "Wheelbarrow",
+            "Shears",
+            "Spade"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather3",
+          "title": "Wind",
+          "words": [
+            "Zephyr",
+            "Gale",
+            "Squall",
+            "Gust"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "print",
+          "title": "Bookcraft",
+          "words": [
+            "Binding",
+            "Spine",
+            "Folio",
+            "Gutter"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "herbs2",
+          "title": "Minty",
+          "words": [
+            "Spearmint",
+            "Peppermint",
+            "Wintergreen"
+          ],
+          "required_size": 3,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Rocket": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Marinara": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Foxtrot": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Rake": {
+          "kind": "frozen",
+          "frozen_layers": 2
+        }
+      }
+    },
+    {
+      "id": 17,
+      "name": "Nebula Veil",
+      "moves": 42,
+      "goal": 12,
+      "tutorial_id": "hidden_bubbles",
+      "mechanic_intro": "hidden",
+      "sets": [
+        {
+          "id": "detective",
+          "title": "Mystery",
+          "words": [
+            "Clue",
+            "Alibi",
+            "Magnifier",
+            "Suspect"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "night",
+          "title": "Midnight",
+          "words": [
+            "Owl",
+            "Firefly",
+            "Lantern",
+            "Shadow"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tacos",
+          "title": "Taqueria",
+          "words": [
+            "Salsa",
+            "Guacamole",
+            "Tortilla",
+            "Cilantro"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "camping2",
+          "title": "Bonfire",
+          "words": [
+            "Kindling",
+            "Marshmallow",
+            "Embers",
+            "Skewer"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trains3",
+          "title": "Luggage",
+          "words": [
+            "Suitcase",
+            "Duffel",
+            "Satchel",
+            "Trunk"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "colors3",
+          "title": "Earth Tones",
+          "words": [
+            "Terracotta",
+            "Sienna",
+            "Umber",
+            "Khaki"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean5",
+          "title": "Shipwreck",
+          "words": [
+            "Compass",
+            "Doubloon",
+            "Coral",
+            "Anchor"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_folk",
+          "title": "Folk",
+          "words": [
+            "Mandolin",
+            "Fiddle",
+            "Accordion",
+            "Dulcimer"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs2",
+          "title": "Working Dogs",
+          "words": [
+            "Husky",
+            "Boxer",
+            "Mastiff",
+            "Retriever"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather4",
+          "title": "Mist",
+          "words": [
+            "Fog",
+            "Haze",
+            "Dew",
+            "Vapor"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery5",
+          "title": "Cookies",
+          "words": [
+            "Macaroon",
+            "Biscotti",
+            "Shortbread",
+            "Gingersnap"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "astron",
+          "title": "Observatory",
+          "words": [
+            "Dome",
+            "Spectrum",
+            "Parallax",
+            "Transit"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Kindling": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Suitcase": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Terracotta": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 18,
+      "name": "Veiled Constellation",
+      "moves": 42,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "bean_sub",
+          "title": "Legumes",
+          "words": [
+            "Chickpea",
+            "Lentil",
+            "Black Bean"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Hummus",
+          "spawn_set": "dip_platter",
+          "is_subcategory": true
+        },
+        {
+          "id": "dip_platter",
+          "title": "Platter",
+          "words": [
+            "Hummus",
+            "Baba Ganoush",
+            "Tapenade",
+            "Pita"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trees2",
+          "title": "Conifers",
+          "words": [
+            "Fir",
+            "Cypress",
+            "Juniper",
+            "Larch"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sport2",
+          "title": "Track",
+          "words": [
+            "Hurdle",
+            "Relay",
+            "Javelin",
+            "Discus"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "art2",
+          "title": "Sculpture",
+          "words": [
+            "Chisel",
+            "Armature",
+            "Bronze",
+            "Plinth"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sea_birds",
+          "title": "Seabirds",
+          "words": [
+            "Puffin",
+            "Albatross",
+            "Pelican",
+            "Gull"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems6",
+          "title": "Pearls",
+          "words": [
+            "Oyster",
+            "Nacre",
+            "Luster",
+            "Baroque"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "coffee2",
+          "title": "Brewing",
+          "words": [
+            "French Press",
+            "Pour Over",
+            "Moka",
+            "Aeropress"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cards",
+          "title": "Card Games",
+          "words": [
+            "Spade",
+            "Diamond",
+            "Club",
+            "Heart"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets4",
+          "title": "Asteroids",
+          "words": [
+            "Ceres",
+            "Vesta",
+            "Pallas",
+            "Juno"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cloth",
+          "title": "Winter Gear",
+          "words": [
+            "Fleece",
+            "Flannel",
+            "Cashmere",
+            "Wool"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "math2",
+          "title": "Geometry",
+          "words": [
+            "Tangent",
+            "Secant",
+            "Radius",
+            "Chord"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Chisel": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Puffin": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Oyster": {
+          "kind": "locked",
+          "locked": true
+        }
+      }
+    },
+    {
+      "id": 19,
+      "name": "Anagrams in Space",
+      "moves": 42,
+      "goal": 12,
+      "tutorial_id": "scrambled_bubbles",
+      "mechanic_intro": "scrambled",
+      "sets": [
+        {
+          "id": "puzzles",
+          "title": "Wordplay",
+          "words": [
+            "Riddle",
+            "Cipher",
+            "Anagram",
+            "Rebus"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruits3",
+          "title": "Orchard",
+          "words": [
+            "Quince",
+            "Persimmon",
+            "Nectarine",
+            "Fig"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "physics",
+          "title": "Motion",
+          "words": [
+            "Velocity",
+            "Momentum",
+            "Inertia",
+            "Torque"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_jazz",
+          "title": "Blues",
+          "words": [
+            "Harmonica",
+            "Slide",
+            "Shuffle",
+            "Riff"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "kitchen3",
+          "title": "Pantry",
+          "words": [
+            "Paprika",
+            "Saffron",
+            "Vanilla",
+            "Clove"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic3",
+          "title": "Glaciers",
+          "words": [
+            "Crevasse",
+            "Moraine",
+            "Cirque",
+            "Icecap"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "boats",
+          "title": "Vessels",
+          "words": [
+            "Catamaran",
+            "Schooner",
+            "Kayak",
+            "Gondola"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flowers2",
+          "title": "Meadow",
+          "words": [
+            "Buttercup",
+            "Clover",
+            "Daisy",
+            "Poppy"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese3",
+          "title": "Cheeseboard",
+          "words": [
+            "Manchego",
+            "Gruyere",
+            "Roquefort",
+            "Havarti"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space5",
+          "title": "Satellites",
+          "words": [
+            "Voyager",
+            "Hubble",
+            "Cassini",
+            "Galileo"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "theater2",
+          "title": "Props",
+          "words": [
+            "Mask",
+            "Goblet",
+            "Quill",
+            "Scroll"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clouds3",
+          "title": "Skyline",
+          "words": [
+            "Horizon",
+            "Silhouette",
+            "Spire",
+            "Vista"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Riddle": {
+          "kind": "scrambled",
+          "scrambled": true
+        },
+        "Quince": {
+          "kind": "scrambled",
+          "scrambled": true
+        },
+        "Velocity": {
+          "kind": "scrambled",
+          "scrambled": true
+        },
+        "Harmonica": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 20,
+      "name": "Golden Coastline",
+      "moves": 44,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "beach_sub",
+          "title": "Shells",
+          "words": [
+            "Conch",
+            "Scallop",
+            "Cowrie",
+            "Nautilus"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "Seashell",
+          "spawn_set": "coast",
+          "is_subcategory": true
+        },
+        {
+          "id": "coast",
+          "title": "Shoreline",
+          "words": [
+            "Seashell",
+            "Driftwood",
+            "Dunes",
+            "Seafoam"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sunset",
+          "title": "Dusk",
+          "words": [
+            "Amber",
+            "Horizon",
+            "Silhouette",
+            "Afterglow"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "salad2",
+          "title": "Bistro",
+          "words": [
+            "Baguette",
+            "Brie",
+            "Cornichon",
+            "Terrine"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insects3",
+          "title": "Beetles",
+          "words": [
+            "Scarab",
+            "Ladybug",
+            "Weevil",
+            "Stag"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "instruments",
+          "title": "World Music",
+          "words": [
+            "Sitar",
+            "Koto",
+            "Balalaika",
+            "Oud"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems7",
+          "title": "Metals",
+          "words": [
+            "Platinum",
+            "Titanium",
+            "Cobalt",
+            "Nickel"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs3",
+          "title": "Sighthounds",
+          "words": [
+            "Greyhound",
+            "Whippet",
+            "Saluki",
+            "Borzoi"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tea2",
+          "title": "Herbal",
+          "words": [
+            "Hibiscus",
+            "Peppermint",
+            "Rooibos",
+            "Verbena"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space6",
+          "title": "Exoplanets",
+          "words": [
+            "Kepler",
+            "Trappist",
+            "Proxima",
+            "Gliese"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "craft",
+          "title": "Woodcraft",
+          "words": [
+            "Dovetail",
+            "Mortise",
+            "Tenon",
+            "Veneer"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pasta2",
+          "title": "Sauces",
+          "words": [
+            "Pesto",
+            "Alfredo",
+            "Arrabbiata",
+            "Carbonara"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "modifiers": {
+        "Scarab": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Sitar": {
+          "kind": "scrambled",
+          "scrambled": true
+        },
+        "Kepler": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 21,
+      "name": "Zenith Gate",
+      "moves": 44,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "zen",
+          "title": "Zen Garden",
+          "words": [
+            "Bonsai",
+            "Koi",
+            "Pagoda",
+            "Raked Sand"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bamboo_sub",
+          "title": "Shoots",
+          "words": [
+            "Bamboo",
+            "Lotus",
+            "Fern"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Flora",
+          "spawn_set": "botany",
+          "is_subcategory": true
+        },
+        {
+          "id": "botany",
+          "title": "Conservatory",
+          "words": [
+            "Flora",
+            "Orchid",
+            "Palm",
+            "Moss"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "noodles",
+          "title": "Ramen",
+          "words": [
+            "Broth",
+            "Miso",
+            "Nori",
+            "Scallion"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "stars2",
+          "title": "Giants",
+          "words": [
+            "Betelgeuse",
+            "Rigel",
+            "Aldebaran",
+            "Antares"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "winds",
+          "title": "Brass",
+          "words": [
+            "Horn",
+            "Euphonium",
+            "Flugelhorn",
+            "Bugle"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fabrics4",
+          "title": "Weaves",
+          "words": [
+            "Tweed",
+            "Herringbone",
+            "Satin",
+            "Chiffon"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "peaks",
+          "title": "Summits",
+          "words": [
+            "Everest",
+            "Denali",
+            "Matterhorn",
+            "Fuji"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "berries2",
+          "title": "Orchard",
+          "words": [
+            "Mulberry",
+            "Gooseberry",
+            "Currant",
+            "Elderberry"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools4",
+          "title": "Survey",
+          "words": [
+            "Theodolite",
+            "Plumb",
+            "Transit",
+            "Level"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fish",
+          "title": "Freshwater",
+          "words": [
+            "Trout",
+            "Salmon",
+            "Perch",
+            "Pike"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "lighting",
+          "title": "Stagecraft",
+          "words": [
+            "Gobo",
+            "Fresnel",
+            "Dimmer",
+            "Gel"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Bonsai",
+            "Koi",
+            "Pagoda",
+            "Raked Sand",
+            "Bamboo",
+            "Lotus",
+            "Fern",
+            "Orchid",
+            "Palm",
+            "Moss",
+            "Broth",
+            "Miso",
+            "Nori",
+            "Scallion"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Betelgeuse",
+            "Rigel",
+            "Aldebaran",
+            "Antares",
+            "Horn",
+            "Euphonium",
+            "Flugelhorn",
+            "Bugle",
+            "Tweed",
+            "Herringbone",
+            "Satin",
+            "Chiffon"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Everest",
+            "Denali",
+            "Matterhorn",
+            "Fuji",
+            "Mulberry",
+            "Gooseberry",
+            "Currant",
+            "Elderberry",
+            "Theodolite",
+            "Plumb",
+            "Transit",
+            "Level"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Trout",
+            "Salmon",
+            "Perch",
+            "Pike",
+            "Gobo",
+            "Fresnel",
+            "Dimmer",
+            "Gel"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Betelgeuse": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Aldebaran": {
+          "kind": "locked",
+          "locked": true
+        }
+      }
+    },
+    {
+      "id": 22,
+      "name": "Twilight Relay",
+      "moves": 44,
+      "goal": 12,
+      "sets": [
+        {
+          "id": "relay_sub",
+          "title": "Baton",
+          "words": [
+            "Sprint",
+            "Handoff",
+            "Anchor"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Track",
+          "spawn_set": "athletics",
+          "is_subcategory": true
+        },
+        {
+          "id": "athletics",
+          "title": "Stadium",
+          "words": [
+            "Track",
+            "Pole Vault",
+            "Shot Put",
+            "Steeple"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "spices3",
+          "title": "Baking Spice",
+          "words": [
+            "Allspice",
+            "Ginger",
+            "Cardamom",
+            "Anise"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gem8",
+          "title": "Crystals",
+          "words": [
+            "Tourmaline",
+            "Fluorite",
+            "Malachite",
+            "Kyanite"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean6",
+          "title": "Currents",
+          "words": [
+            "Gulf Stream",
+            "Kuroshio",
+            "Humboldt",
+            "Benguela"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clouds4",
+          "title": "Storm",
+          "words": [
+            "Anvil",
+            "Shelf",
+            "Mammatus",
+            "Funnel"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese4",
+          "title": "Italian",
+          "words": [
+            "Parmesan",
+            "Pecorino",
+            "Ricotta",
+            "Burrata"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "paint2",
+          "title": "Watercolor",
+          "words": [
+            "Wash",
+            "Gouache",
+            "Mop Brush",
+            "Cold Press"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds3",
+          "title": "Owls",
+          "words": [
+            "Barn Owl",
+            "Snowy Owl",
+            "Screech",
+            "Tawny"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance4",
+          "title": "Swing",
+          "words": [
+            "Lindy",
+            "Charleston",
+            "Balboa",
+            "Shag"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space7",
+          "title": "Missions",
+          "words": [
+            "Apollo",
+            "Gemini",
+            "Artemis",
+            "Mercury"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trees3",
+          "title": "Fruit Trees",
+          "words": [
+            "Fig",
+            "Olive",
+            "Almond",
+            "Cherry"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Sprint",
+            "Handoff",
+            "Anchor",
+            "Pole Vault",
+            "Shot Put",
+            "Steeple",
+            "Allspice",
+            "Ginger",
+            "Cardamom",
+            "Anise",
+            "Tourmaline",
+            "Fluorite",
+            "Malachite",
+            "Kyanite"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Gulf Stream",
+            "Kuroshio",
+            "Humboldt",
+            "Benguela",
+            "Anvil",
+            "Shelf",
+            "Mammatus",
+            "Funnel",
+            "Parmesan",
+            "Pecorino",
+            "Ricotta",
+            "Burrata"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Wash",
+            "Gouache",
+            "Mop Brush",
+            "Cold Press",
+            "Barn Owl",
+            "Snowy Owl",
+            "Screech",
+            "Tawny",
+            "Lindy",
+            "Charleston",
+            "Balboa",
+            "Shag"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Apollo",
+            "Gemini",
+            "Artemis",
+            "Mercury",
+            "Fig",
+            "Olive",
+            "Almond",
+            "Cherry"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Gulf Stream": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Humboldt": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 23,
+      "name": "Astral Forge",
+      "moves": 45,
+      "goal": 13,
+      "sets": [
+        {
+          "id": "forge_sub",
+          "title": "Smithing",
+          "words": [
+            "Anvil",
+            "Bellows",
+            "Tongs"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Forge",
+          "spawn_set": "craft2",
+          "is_subcategory": true
+        },
+        {
+          "id": "craft2",
+          "title": "Metalwork",
+          "words": [
+            "Forge",
+            "Rivet",
+            "Solder",
+            "Ingot"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets5",
+          "title": "Dwarfs",
+          "words": [
+            "Pluto",
+            "Eris",
+            "Haumea",
+            "Makemake"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "soup2",
+          "title": "Stew",
+          "words": [
+            "Bouillon",
+            "Ragout",
+            "Goulash",
+            "Bisque"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cats3",
+          "title": "Wildcats",
+          "words": [
+            "Serval",
+            "Caracal",
+            "Margay",
+            "Bobcat"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_op",
+          "title": "Opera",
+          "words": [
+            "Aria",
+            "Libretto",
+            "Soprano",
+            "Overture"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "maps2",
+          "title": "Projections",
+          "words": [
+            "Mercator",
+            "Robinson",
+            "Mollweide",
+            "Polar"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "coffee3",
+          "title": "Origins",
+          "words": [
+            "Ethiopia",
+            "Colombia",
+            "Sumatra",
+            "Kenya"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insect4",
+          "title": "Moths",
+          "words": [
+            "Luna",
+            "Cecropia",
+            "Atlas",
+            "Sphinx"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "winter3",
+          "title": "Arctic Fox",
+          "words": [
+            "Den",
+            "Burrow",
+            "Tundra",
+            "Snowpack"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bread3",
+          "title": "Flatbread",
+          "words": [
+            "Naan",
+            "Lavash",
+            "Roti",
+            "Chapati"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "games2",
+          "title": "Puzzles",
+          "words": [
+            "Crossword",
+            "Sudoku",
+            "Tangram",
+            "Jigsaw"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "rivers3",
+          "title": "Deltas",
+          "words": [
+            "Mekong",
+            "Ganges",
+            "Mississippi",
+            "Orinoco"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Anvil",
+            "Bellows",
+            "Tongs",
+            "Rivet",
+            "Solder",
+            "Ingot",
+            "Pluto",
+            "Eris",
+            "Haumea",
+            "Makemake",
+            "Bouillon",
+            "Ragout",
+            "Goulash",
+            "Bisque"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Serval",
+            "Caracal",
+            "Margay",
+            "Bobcat",
+            "Aria",
+            "Libretto",
+            "Soprano",
+            "Overture",
+            "Mercator",
+            "Robinson",
+            "Mollweide",
+            "Polar"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Ethiopia",
+            "Colombia",
+            "Sumatra",
+            "Kenya",
+            "Luna",
+            "Cecropia",
+            "Atlas",
+            "Sphinx",
+            "Den",
+            "Burrow",
+            "Tundra",
+            "Snowpack"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Naan",
+            "Lavash",
+            "Roti",
+            "Chapati",
+            "Crossword",
+            "Sudoku",
+            "Tangram",
+            "Jigsaw"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Mekong",
+            "Ganges",
+            "Mississippi",
+            "Orinoco"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Serval": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Margay": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 24,
+      "name": "Comet Trail",
+      "moves": 46,
+      "goal": 13,
+      "sets": [
+        {
+          "id": "comet_sub",
+          "title": "Ice Core",
+          "words": [
+            "Coma",
+            "Ion Tail",
+            "Dust Tail"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Comet",
+          "spawn_set": "sky3",
+          "is_subcategory": true
+        },
+        {
+          "id": "sky3",
+          "title": "Meteors",
+          "words": [
+            "Comet",
+            "Perseid",
+            "Bolide",
+            "Radiant"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tapas",
+          "title": "Tapas",
+          "words": [
+            "Patatas",
+            "Croqueta",
+            "Jamón",
+            "Gambas"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools5",
+          "title": "Watchmaker",
+          "words": [
+            "Loupe",
+            "Tweezers",
+            "Mainspring",
+            "Pinion"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "woods2",
+          "title": "Hardwoods",
+          "words": [
+            "Mahogany",
+            "Teak",
+            "Walnut",
+            "Ebony"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "boats2",
+          "title": "Rigging",
+          "words": [
+            "Halyard",
+            "Shroud",
+            "Cleat",
+            "Winch"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "colors4",
+          "title": "Jewel Tones",
+          "words": [
+            "Ruby",
+            "Amethyst",
+            "Sapphire",
+            "Jade"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs4",
+          "title": "Herding",
+          "words": [
+            "Corgi",
+            "Sheltie",
+            "Aussie",
+            "Kelpie"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruits4",
+          "title": "Stone Fruit",
+          "words": [
+            "Peach",
+            "Nectarine",
+            "Apricot",
+            "Plum"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "poetry2",
+          "title": "Meter",
+          "words": [
+            "Iamb",
+            "Trochee",
+            "Anapest",
+            "Dactyl"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic4",
+          "title": "Seals",
+          "words": [
+            "Leopard",
+            "Weddell",
+            "Harp",
+            "Crabeater"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pottery2",
+          "title": "Vessels",
+          "words": [
+            "Amphora",
+            "Carafe",
+            "Pitcher",
+            "Urn"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather5",
+          "title": "Optics",
+          "words": [
+            "Rainbow",
+            "Halo",
+            "Sundog",
+            "Corona"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Coma",
+            "Ion Tail",
+            "Dust Tail",
+            "Perseid",
+            "Bolide",
+            "Radiant",
+            "Patatas",
+            "Croqueta",
+            "Jamón",
+            "Gambas",
+            "Loupe",
+            "Tweezers",
+            "Mainspring",
+            "Pinion"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Mahogany",
+            "Teak",
+            "Walnut",
+            "Ebony",
+            "Halyard",
+            "Shroud",
+            "Cleat",
+            "Winch",
+            "Ruby",
+            "Amethyst",
+            "Sapphire",
+            "Jade"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Corgi",
+            "Sheltie",
+            "Aussie",
+            "Kelpie",
+            "Peach",
+            "Nectarine",
+            "Apricot",
+            "Plum",
+            "Iamb",
+            "Trochee",
+            "Anapest",
+            "Dactyl"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Leopard",
+            "Weddell",
+            "Harp",
+            "Crabeater",
+            "Amphora",
+            "Carafe",
+            "Pitcher",
+            "Urn"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Rainbow",
+            "Halo",
+            "Sundog",
+            "Corona"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Mahogany": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Walnut": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 25,
+      "name": "Prism Harbor",
+      "moves": 46,
+      "goal": 13,
+      "sets": [
+        {
+          "id": "light_sub",
+          "title": "Refraction",
+          "words": [
+            "Prism",
+            "Spectrum",
+            "Dispersion"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Optics",
+          "spawn_set": "science2",
+          "is_subcategory": true
+        },
+        {
+          "id": "science2",
+          "title": "Physics",
+          "words": [
+            "Optics",
+            "Quantum",
+            "Entropy",
+            "Photon"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "harbor3",
+          "title": "Mooring",
+          "words": [
+            "Bollard",
+            "Pier",
+            "Capstan",
+            "Fender"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery6",
+          "title": "Tarts",
+          "words": [
+            "Custard",
+            "Ganache",
+            "Meringue",
+            "Frangipane"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_bar",
+          "title": "Baroque",
+          "words": [
+            "Fugue",
+            "Cantata",
+            "Sonata",
+            "Concerto"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cactus",
+          "title": "Succulents",
+          "words": [
+            "Aloe",
+            "Agave",
+            "Jade Plant",
+            "Echeveria"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese5",
+          "title": "French",
+          "words": [
+            "Camembert",
+            "Comté",
+            "Boursin",
+            "Roquefort"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds4",
+          "title": "Waders",
+          "words": [
+            "Heron",
+            "Egret",
+            "Ibis",
+            "Flamingo"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cloth2",
+          "title": "Prints",
+          "words": [
+            "Paisley",
+            "Gingham",
+            "Tartan",
+            "Houndstooth"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space8",
+          "title": "Nebulae",
+          "words": [
+            "Eagle",
+            "Carina",
+            "Crab",
+            "Orion"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trail2",
+          "title": "Gear",
+          "words": [
+            "Bivouac",
+            "Trekking Pole",
+            "Headlamp",
+            "Gaiter"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "card_game2",
+          "title": "Tricks",
+          "words": [
+            "Trump",
+            "Bid",
+            "Meld",
+            "Discard"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "nuts2",
+          "title": "Seeds",
+          "words": [
+            "Pumpkin",
+            "Sunflower",
+            "Sesame",
+            "Flax"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Prism",
+            "Spectrum",
+            "Dispersion",
+            "Quantum",
+            "Entropy",
+            "Photon",
+            "Bollard",
+            "Pier",
+            "Capstan",
+            "Fender",
+            "Custard",
+            "Ganache",
+            "Meringue",
+            "Frangipane"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Fugue",
+            "Cantata",
+            "Sonata",
+            "Concerto",
+            "Aloe",
+            "Agave",
+            "Jade Plant",
+            "Echeveria",
+            "Camembert",
+            "Comté",
+            "Boursin",
+            "Roquefort"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Heron",
+            "Egret",
+            "Ibis",
+            "Flamingo",
+            "Paisley",
+            "Gingham",
+            "Tartan",
+            "Houndstooth",
+            "Eagle",
+            "Carina",
+            "Crab",
+            "Orion"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Bivouac",
+            "Trekking Pole",
+            "Headlamp",
+            "Gaiter",
+            "Trump",
+            "Bid",
+            "Meld",
+            "Discard"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Pumpkin",
+            "Sunflower",
+            "Sesame",
+            "Flax"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Fugue": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Sonata": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Aloe": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 26,
+      "name": "Solar Wind",
+      "moves": 47,
+      "goal": 13,
+      "sets": [
+        {
+          "id": "sun_sub",
+          "title": "Corona",
+          "words": [
+            "Flare",
+            "Sunspot",
+            "Prominence"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Solar",
+          "spawn_set": "astron2",
+          "is_subcategory": true
+        },
+        {
+          "id": "astron2",
+          "title": "Starlight",
+          "words": [
+            "Solar",
+            "Pulsar",
+            "Supernova",
+            "Red Giant"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dim_sum",
+          "title": "Dim Sum",
+          "words": [
+            "Bao",
+            "Shumai",
+            "Har Gow",
+            "Spring Roll"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arch3",
+          "title": "Classical",
+          "words": [
+            "Doric",
+            "Ionic",
+            "Corinthian",
+            "Pediment"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "reptiles2",
+          "title": "Turtles",
+          "words": [
+            "Loggerhead",
+            "Leatherback",
+            "Terrapin",
+            "Box"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "strings2",
+          "title": "Plucked",
+          "words": [
+            "Lute",
+            "Ukulele",
+            "Zither",
+            "Balalaika"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems9",
+          "title": "Lapidary",
+          "words": [
+            "Cabochon",
+            "Facet",
+            "Bezel",
+            "Prong"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather6",
+          "title": "Rain",
+          "words": [
+            "Monsoon",
+            "Downpour",
+            "Cloudburst",
+            "Squall"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "office2",
+          "title": "Drafting",
+          "words": [
+            "Compass",
+            "T-Square",
+            "Vellum",
+            "Scale"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flowers3",
+          "title": "Bulbs",
+          "words": [
+            "Daffodil",
+            "Hyacinth",
+            "Crocus",
+            "Iris"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trains4",
+          "title": "Signals",
+          "words": [
+            "Semaphore",
+            "Switch",
+            "Block",
+            "Siding"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fish2",
+          "title": "Reef",
+          "words": [
+            "Tang",
+            "Grouper",
+            "Damselfish",
+            "Wrasse"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sleep2",
+          "title": "Night",
+          "words": [
+            "Slumber",
+            "Siesta",
+            "Doze",
+            "Reverie"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Flare",
+            "Sunspot",
+            "Prominence",
+            "Pulsar",
+            "Supernova",
+            "Red Giant",
+            "Bao",
+            "Shumai",
+            "Har Gow",
+            "Spring Roll",
+            "Doric",
+            "Ionic",
+            "Corinthian",
+            "Pediment"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Loggerhead",
+            "Leatherback",
+            "Terrapin",
+            "Box",
+            "Lute",
+            "Ukulele",
+            "Zither",
+            "Balalaika",
+            "Cabochon",
+            "Facet",
+            "Bezel",
+            "Prong"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Monsoon",
+            "Downpour",
+            "Cloudburst",
+            "Squall",
+            "Compass",
+            "T-Square",
+            "Vellum",
+            "Scale",
+            "Daffodil",
+            "Hyacinth",
+            "Crocus",
+            "Iris"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Semaphore",
+            "Switch",
+            "Block",
+            "Siding",
+            "Tang",
+            "Grouper",
+            "Damselfish",
+            "Wrasse"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Slumber",
+            "Siesta",
+            "Doze",
+            "Reverie"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Loggerhead": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Terrapin": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 27,
+      "name": "Emerald Lagoon",
+      "moves": 48,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "lagoon_sub",
+          "title": "Shallows",
+          "words": [
+            "Sandbar",
+            "Atoll",
+            "Estuary"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Lagoon",
+          "spawn_set": "coast2",
+          "is_subcategory": true
+        },
+        {
+          "id": "coast2",
+          "title": "Marine",
+          "words": [
+            "Lagoon",
+            "Kelp Forest",
+            "Seagrass",
+            "Mangrove"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "spice4",
+          "title": "Chilies",
+          "words": [
+            "Jalapeno",
+            "Poblano",
+            "Habanero",
+            "Serrano"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems10",
+          "title": "Green",
+          "words": [
+            "Peridot",
+            "Malachite",
+            "Jade",
+            "Emerald"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_lat",
+          "title": "Latin",
+          "words": [
+            "Bossa",
+            "Samba",
+            "Cumbia",
+            "Merengue"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "forest3",
+          "title": "Canopy",
+          "words": [
+            "Liana",
+            "Bromeliad",
+            "Orchid",
+            "Epiphyte"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bread4",
+          "title": "Rolls",
+          "words": [
+            "Challah",
+            "Pretzel",
+            "Ciabatta",
+            "Kaiser"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "science3",
+          "title": "Chemistry",
+          "words": [
+            "Catalyst",
+            "Isotope",
+            "Valence",
+            "Titration"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds5",
+          "title": "Parrots",
+          "words": [
+            "Macaw",
+            "Cockatoo",
+            "Lorikeet",
+            "Conure"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sports3",
+          "title": "Water",
+          "words": [
+            "Kayaking",
+            "Surfing",
+            "Paddleboard",
+            "Snorkeling"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "books2",
+          "title": "Genres",
+          "words": [
+            "Mystery",
+            "Biography",
+            "Anthology",
+            "Memoir"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "clock2",
+          "title": "Calendars",
+          "words": [
+            "Leap Year",
+            "Solstice",
+            "Equinox",
+            "Almanac"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cloth3",
+          "title": "Hats",
+          "words": [
+            "Sombrero",
+            "Panama",
+            "Trilby",
+            "Bowler"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dessert",
+          "title": "Gelato",
+          "words": [
+            "Pistachio",
+            "Stracciatella",
+            "Tiramisu",
+            "Sorbet"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Sandbar",
+            "Atoll",
+            "Estuary",
+            "Kelp Forest",
+            "Seagrass",
+            "Mangrove",
+            "Jalapeno",
+            "Poblano",
+            "Habanero",
+            "Serrano",
+            "Peridot",
+            "Malachite",
+            "Jade",
+            "Emerald"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Bossa",
+            "Samba",
+            "Cumbia",
+            "Merengue",
+            "Liana",
+            "Bromeliad",
+            "Orchid",
+            "Epiphyte",
+            "Challah",
+            "Pretzel",
+            "Ciabatta",
+            "Kaiser"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Catalyst",
+            "Isotope",
+            "Valence",
+            "Titration",
+            "Macaw",
+            "Cockatoo",
+            "Lorikeet",
+            "Conure",
+            "Kayaking",
+            "Surfing",
+            "Paddleboard",
+            "Snorkeling"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Mystery",
+            "Biography",
+            "Anthology",
+            "Memoir",
+            "Leap Year",
+            "Solstice",
+            "Equinox",
+            "Almanac"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Sombrero",
+            "Panama",
+            "Trilby",
+            "Bowler",
+            "Pistachio",
+            "Stracciatella",
+            "Tiramisu",
+            "Sorbet"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Bossa": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Cumbia": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 28,
+      "name": "Aurora Ridge",
+      "moves": 48,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "ridge_sub",
+          "title": "Peaks",
+          "words": [
+            "Arete",
+            "Col",
+            "Couloir"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Ridge",
+          "spawn_set": "alpine2",
+          "is_subcategory": true
+        },
+        {
+          "id": "alpine2",
+          "title": "Mountains",
+          "words": [
+            "Ridge",
+            "Timberline",
+            "Scree",
+            "Cirque"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "aurora2",
+          "title": "Skyglow",
+          "words": [
+            "Curtain",
+            "Magnetosphere",
+            "Ion",
+            "Corona"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tea3",
+          "title": "Oolong",
+          "words": [
+            "Tieguanyin",
+            "Da Hong Pao",
+            "Dong Ding",
+            "Pouchong"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cats4",
+          "title": "Big Cats",
+          "words": [
+            "Jaguar",
+            "Snow Leopard",
+            "Tiger",
+            "Lion"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools6",
+          "title": "Printmaking",
+          "words": [
+            "Brayer",
+            "Burin",
+            "Etching",
+            "Woodcut"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pasta3",
+          "title": "Filled",
+          "words": [
+            "Tortellini",
+            "Agnolotti",
+            "Cannelloni",
+            "Manicotti"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "planets6",
+          "title": "Orbits",
+          "words": [
+            "Apogee",
+            "Perigee",
+            "Inclination",
+            "Eccentricity"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance5",
+          "title": "Tap",
+          "words": [
+            "Shuffle",
+            "Flap",
+            "Time Step",
+            "Wings"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather7",
+          "title": "Frost",
+          "words": [
+            "Hoarfrost",
+            "Glaze",
+            "Black Ice",
+            "Graupel"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "games3",
+          "title": "Dice",
+          "words": [
+            "Yahtzee",
+            "Backgammon",
+            "Farkle",
+            "Craps"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "garden3",
+          "title": "Vines",
+          "words": [
+            "Clematis",
+            "Wisteria",
+            "Ivy",
+            "Honeysuckle"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fish3",
+          "title": "Deep Sea",
+          "words": [
+            "Angler",
+            "Oarfish",
+            "Coelacanth",
+            "Viperfish"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery7",
+          "title": "Cakes",
+          "words": [
+            "Chiffon",
+            "Genoise",
+            "Pound",
+            "Sponge"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Arete",
+            "Col",
+            "Couloir",
+            "Timberline",
+            "Scree",
+            "Cirque",
+            "Curtain",
+            "Magnetosphere",
+            "Ion",
+            "Corona",
+            "Tieguanyin",
+            "Da Hong Pao",
+            "Dong Ding",
+            "Pouchong"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Jaguar",
+            "Snow Leopard",
+            "Tiger",
+            "Lion",
+            "Brayer",
+            "Burin",
+            "Etching",
+            "Woodcut",
+            "Tortellini",
+            "Agnolotti",
+            "Cannelloni",
+            "Manicotti"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Apogee",
+            "Perigee",
+            "Inclination",
+            "Eccentricity",
+            "Shuffle",
+            "Flap",
+            "Time Step",
+            "Wings",
+            "Hoarfrost",
+            "Glaze",
+            "Black Ice",
+            "Graupel"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Yahtzee",
+            "Backgammon",
+            "Farkle",
+            "Craps",
+            "Clematis",
+            "Wisteria",
+            "Ivy",
+            "Honeysuckle"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Angler",
+            "Oarfish",
+            "Coelacanth",
+            "Viperfish",
+            "Chiffon",
+            "Genoise",
+            "Pound",
+            "Sponge"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Jaguar": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Tiger": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Brayer": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 29,
+      "name": "Vortex Spire",
+      "moves": 50,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "spire_sub",
+          "title": "Towers",
+          "words": [
+            "Belfry",
+            "Campanile",
+            "Minaret"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Spire",
+          "spawn_set": "arch4",
+          "is_subcategory": true
+        },
+        {
+          "id": "arch4",
+          "title": "Landmarks",
+          "words": [
+            "Spire",
+            "Rotunda",
+            "Colonnade",
+            "Obelisk"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "wind_sub",
+          "title": "Gusts",
+          "words": [
+            "Mistral",
+            "Chinook",
+            "Sirocco"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Winds",
+          "spawn_set": "climate2",
+          "is_subcategory": true
+        },
+        {
+          "id": "climate2",
+          "title": "Weather",
+          "words": [
+            "Winds",
+            "Jet Stream",
+            "Trade Wind",
+            "Monsoon"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese6",
+          "title": "Alpine",
+          "words": [
+            "Emmental",
+            "Appenzeller",
+            "Raclette",
+            "Tilsit"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_sym",
+          "title": "Symphony",
+          "words": [
+            "Adagio",
+            "Allegro",
+            "Scherzo",
+            "Finale"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems11",
+          "title": "Blue",
+          "words": [
+            "Lapis",
+            "Turquoise",
+            "Azurite",
+            "Tanzanite"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insect5",
+          "title": "Dragonflies",
+          "words": [
+            "Darner",
+            "Skimmer",
+            "Clubtail",
+            "Damselfly"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruit5",
+          "title": "Tropical",
+          "words": [
+            "Starfruit",
+            "Dragonfruit",
+            "Rambutan",
+            "Passionfruit"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "math3",
+          "title": "Calculus",
+          "words": [
+            "Integral",
+            "Derivative",
+            "Limit",
+            "Gradient"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "boats3",
+          "title": "Rowing",
+          "words": [
+            "Scull",
+            "Oarlock",
+            "Coxswain",
+            "Outrigger"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cloth4",
+          "title": "Dyes",
+          "words": [
+            "Indigo",
+            "Madder",
+            "Cochineal",
+            "Safflower"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs5",
+          "title": "Scenthounds",
+          "words": [
+            "Bloodhound",
+            "Basset",
+            "Foxhound",
+            "Harrier"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space9",
+          "title": "Probes",
+          "words": [
+            "Juno",
+            "New Horizons",
+            "Rosetta",
+            "OSIRIS"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Belfry",
+            "Campanile",
+            "Minaret",
+            "Rotunda",
+            "Colonnade",
+            "Obelisk",
+            "Mistral",
+            "Chinook",
+            "Sirocco",
+            "Jet Stream",
+            "Trade Wind",
+            "Monsoon"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Emmental",
+            "Appenzeller",
+            "Raclette",
+            "Tilsit",
+            "Adagio",
+            "Allegro",
+            "Scherzo",
+            "Finale",
+            "Lapis",
+            "Turquoise",
+            "Azurite",
+            "Tanzanite"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Darner",
+            "Skimmer",
+            "Clubtail",
+            "Damselfly",
+            "Starfruit",
+            "Dragonfruit",
+            "Rambutan",
+            "Passionfruit",
+            "Integral",
+            "Derivative",
+            "Limit",
+            "Gradient"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Scull",
+            "Oarlock",
+            "Coxswain",
+            "Outrigger",
+            "Indigo",
+            "Madder",
+            "Cochineal",
+            "Safflower"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Bloodhound",
+            "Basset",
+            "Foxhound",
+            "Harrier",
+            "Juno",
+            "New Horizons",
+            "Rosetta",
+            "OSIRIS"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Emmental": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Raclette": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Adagio": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 30,
+      "name": "Celestial Crown",
+      "moves": 50,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "crown_sub",
+          "title": "Regalia",
+          "words": [
+            "Scepter",
+            "Orb",
+            "Diadem"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Crown",
+          "spawn_set": "history",
+          "is_subcategory": true
+        },
+        {
+          "id": "history",
+          "title": "Monarchy",
+          "words": [
+            "Crown",
+            "Throne",
+            "Charter",
+            "Coronation"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "nebula2",
+          "title": "Deep Sky",
+          "words": [
+            "Globular",
+            "Quasar",
+            "Blazar",
+            "Pulsar"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "coffee4",
+          "title": "Roasts",
+          "words": [
+            "Blonde",
+            "Medium",
+            "Vienna",
+            "Espresso"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds6",
+          "title": "Corvids",
+          "words": [
+            "Raven",
+            "Crow",
+            "Magpie",
+            "Jay"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "herb3",
+          "title": "Tea Herbs",
+          "words": [
+            "Lemon Balm",
+            "Nettle",
+            "Lavender",
+            "Hibiscus"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trains5",
+          "title": "Freight",
+          "words": [
+            "Boxcar",
+            "Hopper",
+            "Gondola",
+            "Flatcar"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "colors5",
+          "title": "Warm",
+          "words": [
+            "Coral",
+            "Marigold",
+            "Vermilion",
+            "Rust"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "art3",
+          "title": "Drawing",
+          "words": [
+            "Graphite",
+            "Pastel",
+            "Conté",
+            "Ink"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean7",
+          "title": "Tides",
+          "words": [
+            "Neap",
+            "Spring",
+            "Ebb",
+            "Flood"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "kitchen4",
+          "title": "Knives",
+          "words": [
+            "Cleaver",
+            "Paring",
+            "Santoku",
+            "Serrated"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trees4",
+          "title": "Tropical",
+          "words": [
+            "Banyan",
+            "Baobab",
+            "Kapok",
+            "Teak"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "math4",
+          "title": "Stats",
+          "words": [
+            "Median",
+            "Variance",
+            "Quartile",
+            "Mode"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sweets2",
+          "title": "Pastry",
+          "words": [
+            "Cannoli",
+            "Baklava",
+            "Churro",
+            "Beignet"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Scepter",
+            "Orb",
+            "Diadem",
+            "Throne",
+            "Charter",
+            "Coronation",
+            "Globular",
+            "Quasar",
+            "Blazar",
+            "Pulsar",
+            "Blonde",
+            "Medium",
+            "Vienna",
+            "Espresso"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Raven",
+            "Crow",
+            "Magpie",
+            "Jay",
+            "Lemon Balm",
+            "Nettle",
+            "Lavender",
+            "Hibiscus",
+            "Boxcar",
+            "Hopper",
+            "Gondola",
+            "Flatcar"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Coral",
+            "Marigold",
+            "Vermilion",
+            "Rust",
+            "Graphite",
+            "Pastel",
+            "Conté",
+            "Ink",
+            "Neap",
+            "Spring",
+            "Ebb",
+            "Flood"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Cleaver",
+            "Paring",
+            "Santoku",
+            "Serrated",
+            "Banyan",
+            "Baobab",
+            "Kapok",
+            "Teak"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Median",
+            "Variance",
+            "Quartile",
+            "Mode",
+            "Cannoli",
+            "Baklava",
+            "Churro",
+            "Beignet"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Raven": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Magpie": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Lemon Balm": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 31,
+      "name": "Violet Horizon",
+      "moves": 50,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "violet_sub",
+          "title": "Shades",
+          "words": [
+            "Amethyst",
+            "Orchid",
+            "Plum"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Violet",
+          "spawn_set": "spectrum",
+          "is_subcategory": true
+        },
+        {
+          "id": "spectrum",
+          "title": "Light",
+          "words": [
+            "Violet",
+            "Indigo",
+            "Cyan",
+            "Crimson"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "volcano2",
+          "title": "Eruption",
+          "words": [
+            "Caldera",
+            "Pyroclast",
+            "Lahar",
+            "Fumarole"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "pasta4",
+          "title": "Long",
+          "words": [
+            "Spaghetti",
+            "Linguine",
+            "Bucatini",
+            "Tagliatelle"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_elec",
+          "title": "Synth",
+          "words": [
+            "Oscillator",
+            "Filter",
+            "Envelope",
+            "Arpeggio"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic5",
+          "title": "Aurora",
+          "words": [
+            "Borealis",
+            "Australis",
+            "Solar",
+            "Zenith"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools7",
+          "title": "Pottery",
+          "words": [
+            "Rib",
+            "Loop Tool",
+            "Wire Cutter",
+            "Sponge"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cats5",
+          "title": "Small Wild",
+          "words": [
+            "Margay",
+            "Oncilla",
+            "Kodkod",
+            "Pallas"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fish4",
+          "title": "Pelagic",
+          "words": [
+            "Tuna",
+            "Marlin",
+            "Mackerel",
+            "Dorado"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "books3",
+          "title": "Typography",
+          "words": [
+            "Serif",
+            "Kerning",
+            "Leading",
+            "Ligature"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "desert4",
+          "title": "Sand",
+          "words": [
+            "Barchan",
+            "Erg",
+            "Reg",
+            "Playa"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dance6",
+          "title": "Folk",
+          "words": [
+            "Polka",
+            "Mazurka",
+            "Reel",
+            "Jig"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "nuts3",
+          "title": "Roasted",
+          "words": [
+            "Pistachio",
+            "Hazelnut",
+            "Macadamia",
+            "Pine Nut"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather8",
+          "title": "Pressure",
+          "words": [
+            "Isobar",
+            "Trough",
+            "Ridge",
+            "Anticyclone"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Amethyst",
+            "Orchid",
+            "Plum",
+            "Indigo",
+            "Cyan",
+            "Crimson",
+            "Caldera",
+            "Pyroclast",
+            "Lahar",
+            "Fumarole",
+            "Spaghetti",
+            "Linguine",
+            "Bucatini",
+            "Tagliatelle"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Oscillator",
+            "Filter",
+            "Envelope",
+            "Arpeggio",
+            "Borealis",
+            "Australis",
+            "Solar",
+            "Zenith",
+            "Rib",
+            "Loop Tool",
+            "Wire Cutter",
+            "Sponge"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Margay",
+            "Oncilla",
+            "Kodkod",
+            "Pallas",
+            "Tuna",
+            "Marlin",
+            "Mackerel",
+            "Dorado",
+            "Serif",
+            "Kerning",
+            "Leading",
+            "Ligature"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Barchan",
+            "Erg",
+            "Reg",
+            "Playa",
+            "Polka",
+            "Mazurka",
+            "Reel",
+            "Jig"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Pistachio",
+            "Hazelnut",
+            "Macadamia",
+            "Pine Nut",
+            "Isobar",
+            "Trough",
+            "Ridge",
+            "Anticyclone"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Oscillator": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Envelope": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Borealis": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Solar": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 32,
+      "name": "Starlight Archive",
+      "moves": 52,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "arch_sub",
+          "title": "Vaults",
+          "words": [
+            "Codex",
+            "Papyrus",
+            "Parchment"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Manuscript",
+          "spawn_set": "archive",
+          "is_subcategory": true
+        },
+        {
+          "id": "archive",
+          "title": "Library",
+          "words": [
+            "Manuscript",
+            "Folio",
+            "Catalog",
+            "Microfilm"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tea4",
+          "title": "Matcha",
+          "words": [
+            "Chasen",
+            "Chawan",
+            "Tencha",
+            "Umami"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems12",
+          "title": "Opals",
+          "words": [
+            "Fire Opal",
+            "Boulder",
+            "Black Opal",
+            "Matrix"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "space10",
+          "title": "Cosmology",
+          "words": [
+            "Redshift",
+            "Hubble",
+            "Dark Matter",
+            "Inflation"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds7",
+          "title": "Shorebirds",
+          "words": [
+            "Sandpiper",
+            "Plover",
+            "Curlew",
+            "Avocet"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese7",
+          "title": "Blue",
+          "words": [
+            "Stilton",
+            "Gorgonzola",
+            "Cabrales",
+            "Danablu"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sports4",
+          "title": "Winter",
+          "words": [
+            "Biathlon",
+            "Curling",
+            "Bobsled",
+            "Luge"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flowers4",
+          "title": "Wild",
+          "words": [
+            "Lupine",
+            "Columbine",
+            "Foxglove",
+            "Yarrow"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trains6",
+          "title": "High Speed",
+          "words": [
+            "Shinkansen",
+            "TGV",
+            "Eurostar",
+            "Maglev"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery8",
+          "title": "Sourdough",
+          "words": [
+            "Starter",
+            "Levain",
+            "Autolyse",
+            "Scoring"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "boats4",
+          "title": "Navigation",
+          "words": [
+            "Astrolabe",
+            "Binnacle",
+            "Logbook",
+            "Chronometer"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insect6",
+          "title": "Ants",
+          "words": [
+            "Leafcutter",
+            "Weaver",
+            "Carpenter",
+            "Harvester"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "physics2",
+          "title": "Waves",
+          "words": [
+            "Amplitude",
+            "Wavelength",
+            "Phase",
+            "Resonance"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Codex",
+            "Papyrus",
+            "Parchment",
+            "Folio",
+            "Catalog",
+            "Microfilm",
+            "Chasen",
+            "Chawan",
+            "Tencha",
+            "Umami",
+            "Fire Opal",
+            "Boulder",
+            "Black Opal",
+            "Matrix"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Redshift",
+            "Hubble",
+            "Dark Matter",
+            "Inflation",
+            "Sandpiper",
+            "Plover",
+            "Curlew",
+            "Avocet",
+            "Stilton",
+            "Gorgonzola",
+            "Cabrales",
+            "Danablu"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Biathlon",
+            "Curling",
+            "Bobsled",
+            "Luge",
+            "Lupine",
+            "Columbine",
+            "Foxglove",
+            "Yarrow",
+            "Shinkansen",
+            "TGV",
+            "Eurostar",
+            "Maglev"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Starter",
+            "Levain",
+            "Autolyse",
+            "Scoring",
+            "Astrolabe",
+            "Binnacle",
+            "Logbook",
+            "Chronometer"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Leafcutter",
+            "Weaver",
+            "Carpenter",
+            "Harvester",
+            "Amplitude",
+            "Wavelength",
+            "Phase",
+            "Resonance"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Redshift": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Dark Matter": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Sandpiper": {
+          "kind": "hidden",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "id": 33,
+      "name": "Gravity Well",
+      "moves": 52,
+      "goal": 14,
+      "sets": [
+        {
+          "id": "grav_sub",
+          "title": "Relativity",
+          "words": [
+            "Geodesic",
+            "Spacetime",
+            "Curvature"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Gravity",
+          "spawn_set": "cosmos2",
+          "is_subcategory": true
+        },
+        {
+          "id": "cosmos2",
+          "title": "Black Hole",
+          "words": [
+            "Gravity",
+            "Event Horizon",
+            "Singularity",
+            "Accretion"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "curry_sub",
+          "title": "Base",
+          "words": [
+            "Shallot",
+            "Garlic",
+            "Ginger"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Aromatics",
+          "spawn_set": "wok",
+          "is_subcategory": true
+        },
+        {
+          "id": "wok",
+          "title": "Stir Fry",
+          "words": [
+            "Aromatics",
+            "Bok Choy",
+            "Sesame Oil",
+            "Tamari"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_choir",
+          "title": "Choir",
+          "words": [
+            "Soprano",
+            "Alto",
+            "Tenor",
+            "Bass"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "mountain3",
+          "title": "Glacial",
+          "words": [
+            "Serac",
+            "Bergschrund",
+            "Nunatak",
+            "Tarn"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "reptiles3",
+          "title": "Snakes",
+          "words": [
+            "Viper",
+            "Python",
+            "Mamba",
+            "Boa"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cloth5",
+          "title": "Tailoring",
+          "words": [
+            "Lapel",
+            "Gusset",
+            "Placket",
+            "Cuff"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "colors6",
+          "title": "Metallic",
+          "words": [
+            "Pewter",
+            "Champagne",
+            "Brass",
+            "Copper"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cards2",
+          "title": "Tarot",
+          "words": [
+            "Chariot",
+            "Hermit",
+            "Star",
+            "Sun"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "fruits6",
+          "title": "Berries",
+          "words": [
+            "Boysenberry",
+            "Cloudberry",
+            "Lingonberry",
+            "Bilberry"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "art4",
+          "title": "Print",
+          "words": [
+            "Lithograph",
+            "Serigraph",
+            "Monotype",
+            "Aquatint"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "dogs6",
+          "title": "Spitz",
+          "words": [
+            "Samoyed",
+            "Akita",
+            "Shiba",
+            "Keeshond"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "tools8",
+          "title": "Navigation",
+          "words": [
+            "Altimeter",
+            "Gyroscope",
+            "Compass",
+            "Barograph"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Geodesic",
+            "Spacetime",
+            "Curvature",
+            "Event Horizon",
+            "Singularity",
+            "Accretion",
+            "Shallot",
+            "Garlic",
+            "Ginger",
+            "Bok Choy",
+            "Sesame Oil",
+            "Tamari"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Soprano",
+            "Alto",
+            "Tenor",
+            "Bass",
+            "Serac",
+            "Bergschrund",
+            "Nunatak",
+            "Tarn",
+            "Viper",
+            "Python",
+            "Mamba",
+            "Boa"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Lapel",
+            "Gusset",
+            "Placket",
+            "Cuff",
+            "Pewter",
+            "Champagne",
+            "Brass",
+            "Copper",
+            "Chariot",
+            "Hermit",
+            "Star",
+            "Sun"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Boysenberry",
+            "Cloudberry",
+            "Lingonberry",
+            "Bilberry",
+            "Lithograph",
+            "Serigraph",
+            "Monotype",
+            "Aquatint"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Samoyed",
+            "Akita",
+            "Shiba",
+            "Keeshond",
+            "Altimeter",
+            "Gyroscope",
+            "Compass",
+            "Barograph"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Soprano": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Tenor": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Serac": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 34,
+      "name": "Supernova Core",
+      "moves": 54,
+      "goal": 15,
+      "sets": [
+        {
+          "id": "core_sub",
+          "title": "Fusion",
+          "words": [
+            "Hydrogen",
+            "Helium",
+            "Plasma"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Fusion",
+          "spawn_set": "stellar",
+          "is_subcategory": true
+        },
+        {
+          "id": "stellar",
+          "title": "Star Life",
+          "words": [
+            "Fusion",
+            "Protostar",
+            "Main Sequence",
+            "Nebula"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "spice_sub",
+          "title": "Rub",
+          "words": [
+            "Smoked Paprika",
+            "Brown Sugar",
+            "Cayenne"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Dry Rub",
+          "spawn_set": "grill",
+          "is_subcategory": true
+        },
+        {
+          "id": "grill",
+          "title": "Barbecue",
+          "words": [
+            "Dry Rub",
+            "Brisket",
+            "Hickory",
+            "Charcoal"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean8",
+          "title": "Trenches",
+          "words": [
+            "Mariana",
+            "Tonga",
+            "Kermadec",
+            "Kuril"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "instruments2",
+          "title": "Percussion",
+          "words": [
+            "Timpani",
+            "Celesta",
+            "Glockenspiel",
+            "Vibraphone"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems13",
+          "title": "Corundum",
+          "words": [
+            "Ruby",
+            "Padparadscha",
+            "Star Sapphire",
+            "Spinel"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "birds8",
+          "title": "Hummingbirds",
+          "words": [
+            "Rufous",
+            "Anna",
+            "Bee",
+            "Violetear"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "bakery9",
+          "title": "Laminated",
+          "words": [
+            "Croissant",
+            "Kouign",
+            "Danish",
+            "Palmier"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "science4",
+          "title": "Genetics",
+          "words": [
+            "Allele",
+            "Codon",
+            "Helix",
+            "Genome"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "weather9",
+          "title": "Clouds",
+          "words": [
+            "Lenticular",
+            "Nimbostratus",
+            "Altocumulus",
+            "Pileus"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "trees5",
+          "title": "Rainforest",
+          "words": [
+            "Mahogany",
+            "Cecropia",
+            "Strangler",
+            "Kapok"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arch5",
+          "title": "Bridges",
+          "words": [
+            "Cantilever",
+            "Suspension",
+            "Truss",
+            "Cable-Stayed"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "games4",
+          "title": "Abstract",
+          "words": [
+            "Go",
+            "Hex",
+            "Othello",
+            "Tak"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "sleep3",
+          "title": "Dreams",
+          "words": [
+            "REM",
+            "Lucid",
+            "Reverie",
+            "Daydream"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Hydrogen",
+            "Helium",
+            "Plasma",
+            "Protostar",
+            "Main Sequence",
+            "Nebula",
+            "Smoked Paprika",
+            "Brown Sugar",
+            "Cayenne",
+            "Brisket",
+            "Hickory",
+            "Charcoal"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Mariana",
+            "Tonga",
+            "Kermadec",
+            "Kuril",
+            "Timpani",
+            "Celesta",
+            "Glockenspiel",
+            "Vibraphone",
+            "Ruby",
+            "Padparadscha",
+            "Star Sapphire",
+            "Spinel"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Rufous",
+            "Anna",
+            "Bee",
+            "Violetear",
+            "Croissant",
+            "Kouign",
+            "Danish",
+            "Palmier",
+            "Allele",
+            "Codon",
+            "Helix",
+            "Genome"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Lenticular",
+            "Nimbostratus",
+            "Altocumulus",
+            "Pileus",
+            "Mahogany",
+            "Cecropia",
+            "Strangler",
+            "Kapok"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Cantilever",
+            "Suspension",
+            "Truss",
+            "Cable-Stayed",
+            "Go",
+            "Hex",
+            "Othello",
+            "Tak",
+            "REM",
+            "Lucid",
+            "Reverie",
+            "Daydream"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Mariana": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Kermadec": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Timpani": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Glockenspiel": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    },
+    {
+      "id": 35,
+      "name": "Grand Cosmic Finale",
+      "moves": 56,
+      "goal": 15,
+      "sets": [
+        {
+          "id": "orbit_sub",
+          "title": "Kepler",
+          "words": [
+            "Focus",
+            "Periapsis",
+            "Apoapsis"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Ellipse",
+          "spawn_set": "astrophysics",
+          "is_subcategory": true
+        },
+        {
+          "id": "astrophysics",
+          "title": "Astrophysics",
+          "words": [
+            "Ellipse",
+            "Roche Limit",
+            "Lagrange",
+            "Albedo"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "brew_sub",
+          "title": "Grind",
+          "words": [
+            "Burr",
+            "Extraction",
+            "Crema"
+          ],
+          "required_size": 3,
+          "wave": 0,
+          "spawn_word": "Espresso",
+          "spawn_set": "cafeteria",
+          "is_subcategory": true
+        },
+        {
+          "id": "cafeteria",
+          "title": "Coffeehouse",
+          "words": [
+            "Espresso",
+            "Macchiato",
+            "Affogato",
+            "Ristretto"
+          ],
+          "required_size": 4,
+          "wave": 0,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "flora_sub",
+          "title": "Petals",
+          "words": [
+            "Sepal",
+            "Stamen",
+            "Pistil"
+          ],
+          "required_size": 3,
+          "wave": 1,
+          "spawn_word": "Blossom",
+          "spawn_set": "botanist",
+          "is_subcategory": true
+        },
+        {
+          "id": "botanist",
+          "title": "Botany",
+          "words": [
+            "Blossom",
+            "Photosynthesis",
+            "Xylem",
+            "Phloem"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "music_orch",
+          "title": "Symposium",
+          "words": [
+            "Overture",
+            "Cadenza",
+            "Coda",
+            "Encore"
+          ],
+          "required_size": 4,
+          "wave": 1,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "ocean9",
+          "title": "Abyssal",
+          "words": [
+            "Hydrothermal",
+            "Bioluminescent",
+            "Bathypelagic",
+            "Hadal"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "art5",
+          "title": "Fresco",
+          "words": [
+            "Intonaco",
+            "Cartoon",
+            "Buon Fresco",
+            "Secco"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "cheese8",
+          "title": "Artisan",
+          "words": [
+            "Epoisses",
+            "Taleggio",
+            "Morbier",
+            "Reblochon"
+          ],
+          "required_size": 4,
+          "wave": 2,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "arctic6",
+          "title": "Expedition",
+          "words": [
+            "Sextant",
+            "Dog Sled",
+            "Icebreaker",
+            "Basecamp"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "gems14",
+          "title": "Rare",
+          "words": [
+            "Alexandrite",
+            "Benitoite",
+            "Painite",
+            "Taaffeite"
+          ],
+          "required_size": 4,
+          "wave": 3,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "insect7",
+          "title": "Butterflies",
+          "words": [
+            "Morpho",
+            "Swallowtail",
+            "Fritillary",
+            "Skipper"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "math5",
+          "title": "Topology",
+          "words": [
+            "Torus",
+            "Mobius",
+            "Manifold",
+            "Knot"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        },
+        {
+          "id": "theater3",
+          "title": "Stage",
+          "words": [
+            "Proscenium",
+            "Wings",
+            "Fly Loft",
+            "Apron"
+          ],
+          "required_size": 4,
+          "wave": 4,
+          "spawn_word": "",
+          "spawn_set": "",
+          "is_subcategory": false
+        }
+      ],
+      "waves": [
+        {
+          "index": 0,
+          "trigger_pops": 0,
+          "words": [
+            "Focus",
+            "Periapsis",
+            "Apoapsis",
+            "Roche Limit",
+            "Lagrange",
+            "Albedo",
+            "Burr",
+            "Extraction",
+            "Crema",
+            "Macchiato",
+            "Affogato",
+            "Ristretto"
+          ]
+        },
+        {
+          "index": 1,
+          "trigger_pops": 1,
+          "words": [
+            "Sepal",
+            "Stamen",
+            "Pistil",
+            "Photosynthesis",
+            "Xylem",
+            "Phloem",
+            "Overture",
+            "Cadenza",
+            "Coda",
+            "Encore"
+          ]
+        },
+        {
+          "index": 2,
+          "trigger_pops": 3,
+          "words": [
+            "Hydrothermal",
+            "Bioluminescent",
+            "Bathypelagic",
+            "Hadal",
+            "Intonaco",
+            "Cartoon",
+            "Buon Fresco",
+            "Secco",
+            "Epoisses",
+            "Taleggio",
+            "Morbier",
+            "Reblochon"
+          ]
+        },
+        {
+          "index": 3,
+          "trigger_pops": 5,
+          "words": [
+            "Sextant",
+            "Dog Sled",
+            "Icebreaker",
+            "Basecamp",
+            "Alexandrite",
+            "Benitoite",
+            "Painite",
+            "Taaffeite"
+          ]
+        },
+        {
+          "index": 4,
+          "trigger_pops": 7,
+          "words": [
+            "Morpho",
+            "Swallowtail",
+            "Fritillary",
+            "Skipper",
+            "Torus",
+            "Mobius",
+            "Manifold",
+            "Knot",
+            "Proscenium",
+            "Wings",
+            "Fly Loft",
+            "Apron"
+          ]
+        }
+      ],
+      "modifiers": {
+        "Sepal": {
+          "kind": "frozen",
+          "frozen_layers": 1
+        },
+        "Pistil": {
+          "kind": "locked",
+          "locked": true
+        },
+        "Xylem": {
+          "kind": "hidden",
+          "hidden": true
+        },
+        "Overture": {
+          "kind": "scrambled",
+          "scrambled": true
+        }
+      }
+    }
+  ]
+}

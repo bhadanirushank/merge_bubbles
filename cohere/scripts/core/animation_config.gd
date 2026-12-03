@@ -1,0 +1,50 @@
+class_name AnimationConfig
+extends RefCounted
+
+## Centralized animation and physics tuning parameters.
+## Measured timings come from 10fps Android recording analysis;
+## unmeasured transitions are marked [Provisional].
+
+# Physics tuning
+const GRAVITY := 1480.0
+const PHYSICS_SUBSTEPS := 4
+const WALL_BOUNCE := 0.30
+const FLOOR_BOUNCE := 0.20
+const AIR_DAMPING := 0.992
+const CONTACT_DAMPING := 0.92
+const SLEEP_SPEED_THRESHOLD := 6.0
+const SOFT_OVERLAP_FACTOR := 0.94
+
+# Interaction & drag
+const DRAG_PICKUP_SCALE := 1.08
+const DRAG_PICKUP_TIME := 0.08
+const DRAG_ALPHA := 0.90
+const DRAG_FOLLOW_SPEED := 28.0
+const DRAG_MIN_DISTANCE := 10.0
+
+# Merge & error timings (Measured)
+const MERGE_CONVERGE_TIME := 0.14
+const MERGE_PUNCH_SCALE := Vector2(1.20, 0.84)
+const MERGE_PUNCH_TIME := 0.22
+const STACK_RIM_FADE_TIME := 0.85
+const INVALID_FLASH_HOLD := 0.20
+const INVALID_FLASH_FADE := 0.50
+const INVALID_REBOUND_IMPULSE := 260.0
+
+# Category & subcategory timings (Measured)
+const CAT_WORDS_FADE_TIME := 0.50
+const CAT_HOLD_TIME := 1.15
+const CAT_POP_SHRINK_TIME := 0.16
+const SUBCAT_HOLD_TIME := 0.75
+const SUBCAT_SHRINK_TIME := 0.25
+
+# Wave spawning & HUD (Measured)
+const WAVE_STAGGER_TIME := 0.045
+const STREAK_FLY_TIME := 0.60
+const LINK_HIGHLIGHT_TIME := 0.50
+const LINK_SWOOP_TIME := 0.20
+const COIN_FLY_TIME := 0.70
+
+# Modals [Provisional]
+const MODAL_OPEN_TIME := 0.22
+const MODAL_CLOSE_TIME := 0.15

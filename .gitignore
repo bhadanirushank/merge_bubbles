@@ -1,0 +1,19 @@
+# Godot 4.x local cache & exports
+cohere/.godot/
+cohere/.import/
+cohere/export_presets.cfg
+*.tmp
+*.bak
+user://
+
+# Reference / third-party binaries & recordings (excluded from source repo)
+com.games.mergebubbles/
+rea-apk/
+*.apk
+*.aab
+*.mp4
+*.zip
+
+# OS files
+.DS_Store
+Thumbs.db

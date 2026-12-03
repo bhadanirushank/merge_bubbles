@@ -1,0 +1,139 @@
+extends Node
+
+## Atomic, versioned JSON persistence with backup fallback and schema migration.
+
+const SAVE_VERSION := 1
+const DEFAULT_SAVE_PATH := "user://cohere_save.json"
+
+var save_path: String = DEFAULT_SAVE_PATH
+
+
+static func default_data(now_unix: int = 0) -> Dictionary:
+	return {
+		"version": SAVE_VERSION,
+		"current_level_index": 0,
+		"highest_unlocked_index": 0,
+		"completed_levels": {},
+		"coins": 1500,
+		"hearts": 5,
+		"last_heart_refill_unix": now_unix,
+		"boosters": {
+			"link": 0,
+			"lightbulb": 0,
+			"compass": 0,
+		},
+		"unlocked_boosters": {
+			"link": false,
+			"lightbulb": false,
+			"compass": false,
+		},
+		"tutorials_seen": {},
+		"unlocked_themes": ["space"],
+		"selected_theme": "space",
+		"discovered_categories": [],
+		"settings": {
+			"music": true,
+			"sfx": true,
+			"haptics": true,
+			"language": "English",
+			"tap_assist": false,
+		},
+		"last_daily_spin_unix": 0,
+		"user_id": "COH-10042",
+	}
+
+
+func save_atomic(data: Dictionary, path: String = "") -> Error:
+	var target: String = path if path != "" else save_path
+	var payload: Dictionary = validate_and_sanitize(data)
+	var tmp: String = target + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	if not f.store_string(JSON.stringify(payload, "\t")):
+		f.close()
+		return ERR_FILE_CANT_WRITE
+	f.close()
+
+	var abs_target: String = ProjectSettings.globalize_path(target)
+	var abs_tmp: String = ProjectSettings.globalize_path(tmp)
+	var abs_bak: String = abs_target + ".bak"
+	if FileAccess.file_exists(target):
+		if FileAccess.file_exists(target + ".bak"):
+			DirAccess.remove_absolute(abs_bak)
+		DirAccess.rename_absolute(abs_target, abs_bak)
+	return DirAccess.rename_absolute(abs_tmp, abs_target)
+
+
+func load_save(path: String = "", now_unix: int = 0) -> Dictionary:
+	var target: String = path if path != "" else save_path
+	for candidate in [target, target + ".bak"]:
+		if not FileAccess.file_exists(candidate):
+			continue
+		var raw: String = FileAccess.get_file_as_string(candidate)
+		var json := JSON.new()
+		if json.parse(raw) != OK:
+			continue
+		if not (json.data is Dictionary):
+			continue
+		var parsed: Dictionary = json.data
+		var ver: int = int(parsed.get("version", 0))
+		if ver <= 0 or ver > SAVE_VERSION:
+			continue
+		return validate_and_sanitize(parsed, now_unix)
+	return default_data(now_unix)
+
+
+static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Dictionary:
+	var out: Dictionary = default_data(now_unix)
+	out["version"] = SAVE_VERSION
+	out["current_level_index"] = maxi(int(raw.get("current_level_index", 0)), 0)
+	out["highest_unlocked_index"] = maxi(int(raw.get("highest_unlocked_index", out["current_level_index"])), 0)
+	if raw.get("completed_levels") is Dictionary:
+		out["completed_levels"] = (raw["completed_levels"] as Dictionary).duplicate(true)
+	out["coins"] = maxi(int(raw.get("coins", 1500)), 0)
+	out["hearts"] = clampi(int(raw.get("hearts", 5)), 0, HeartRules.DEFAULT_MAX_HEARTS)
+	out["last_heart_refill_unix"] = int(raw.get("last_heart_refill_unix", now_unix))
+
+	var raw_boosters: Variant = raw.get("boosters", {})
+	if raw_boosters is Dictionary:
+		for k in ["link", "lightbulb", "compass"]:
+			out["boosters"][k] = maxi(int((raw_boosters as Dictionary).get(k, 0)), 0)
+
+	var raw_unlocked: Variant = raw.get("unlocked_boosters", {})
+	if raw_unlocked is Dictionary:
+		for k in ["link", "lightbulb", "compass"]:
+			out["unlocked_boosters"][k] = bool((raw_unlocked as Dictionary).get(k, false))
+
+	if raw.get("tutorials_seen") is Dictionary:
+		out["tutorials_seen"] = (raw["tutorials_seen"] as Dictionary).duplicate(true)
+
+	if raw.get("unlocked_themes") is Array:
+		var themes: Array = []
+		for t in raw["unlocked_themes"]:
+			var ts: String = str(t)
+			if ts != "" and not themes.has(ts):
+				themes.append(ts)
+		if not themes.has("space"):
+			themes.insert(0, "space")
+		out["unlocked_themes"] = themes
+
+	out["selected_theme"] = str(raw.get("selected_theme", "space"))
+	if not (out["unlocked_themes"] as Array).has(out["selected_theme"]):
+		out["selected_theme"] = "space"
+
+	if raw.get("discovered_categories") is Array:
+		out["discovered_categories"] = (raw["discovered_categories"] as Array).duplicate()
+
+	if raw.get("settings") is Dictionary:
+		var s: Dictionary = raw["settings"]
+		out["settings"]["music"] = bool(s.get("music", true))
+		out["settings"]["sfx"] = bool(s.get("sfx", true))
+		out["settings"]["haptics"] = bool(s.get("haptics", true))
+		out["settings"]["language"] = str(s.get("language", "English"))
+		out["settings"]["tap_assist"] = bool(s.get("tap_assist", false))
+
+	out["last_daily_spin_unix"] = maxi(int(raw.get("last_daily_spin_unix", 0)), 0)
+	var uid: String = str(raw.get("user_id", "COH-10042"))
+	out["user_id"] = uid if uid != "" else "COH-10042"
+	return out

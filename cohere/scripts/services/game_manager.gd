@@ -1,0 +1,377 @@
+extends Node
+
+## Central progression, economy, hearts, boosters, themes, and settings coordinator.
+
+signal coins_changed(coins: int)
+signal hearts_changed(hearts: int, max_hearts: int, seconds_until_next: int)
+signal boosters_changed
+signal theme_changed(theme_id: String)
+signal settings_changed
+signal progression_changed
+
+const REVIVE_COIN_COST := 1500
+const BOOSTER_COIN_COST := 1200
+const REWARD_MILESTONES := [
+	{"level_num": 2, "booster": "link", "amount": 1, "label": "Link"},
+	{"level_num": 4, "booster": "lightbulb", "amount": 1, "label": "Lightbulb"},
+	{"level_num": 7, "booster": "compass", "amount": 1, "label": "Compass"},
+]
+
+var state: Dictionary = {}
+var _heart_state: Dictionary = {}
+var _tick_accum := 0.0
+
+
+func _ready() -> void:
+	load_from_disk()
+
+
+func _process(delta: float) -> void:
+	if _heart_state.is_empty():
+		return
+	_tick_accum += delta
+	if _tick_accum >= 1.0:
+		_tick_accum = 0.0
+		_sync_hearts()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if not state.is_empty():
+			_sync_hearts()
+			flush_save()
+
+
+func _get_save_manager() -> Node:
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null:
+		return sm
+	return null
+
+
+func load_from_disk() -> void:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("load_save"):
+		state = sm.call("load_save", "", now_unix)
+	else:
+		var save_cls := load("res://scripts/services/save_manager.gd") as GDScript
+		state = save_cls.call("default_data", now_unix)
+	_heart_state = HeartRules.init_with_data(
+		int(state["hearts"]),
+		int(state["last_heart_refill_unix"]),
+		now_unix
+	)
+	state["hearts"] = int(_heart_state["hearts"])
+	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
+	_apply_audio_settings()
+	emit_all()
+
+
+func flush_save() -> void:
+	if state.is_empty():
+		return
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("save_atomic"):
+		sm.call("save_atomic", state)
+
+
+func emit_all() -> void:
+	coins_changed.emit(get_coins())
+	hearts_changed.emit(get_hearts(), get_max_hearts(), get_seconds_to_next_heart())
+	boosters_changed.emit()
+	theme_changed.emit(get_selected_theme())
+	settings_changed.emit()
+	progression_changed.emit()
+
+
+func get_current_level_index() -> int:
+	return clampi(int(state.get("current_level_index", 0)), 0, maxi(LevelRepository.count() - 1, 0))
+
+
+func get_current_level_number() -> int:
+	return get_current_level_index() + 1
+
+
+func get_completed_count() -> int:
+	var completed: Dictionary = state.get("completed_levels", {})
+	return completed.size()
+
+
+func get_coins() -> int:
+	return int(state.get("coins", 0))
+
+
+func add_coins(amount: int) -> void:
+	if amount <= 0:
+		return
+	state["coins"] = int(state["coins"]) + amount
+	coins_changed.emit(get_coins())
+	flush_save()
+
+
+func spend_coins(amount: int) -> bool:
+	if amount <= 0 or get_coins() < amount:
+		return false
+	state["coins"] = get_coins() - amount
+	coins_changed.emit(get_coins())
+	flush_save()
+	return true
+
+
+func get_hearts() -> int:
+	return int(_heart_state.get("hearts", 5))
+
+
+func get_max_hearts() -> int:
+	return int(_heart_state.get("max_hearts", 5))
+
+
+func get_seconds_to_next_heart() -> int:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	return HeartRules.seconds_until_next(_heart_state, now_unix)
+
+
+func spend_heart() -> bool:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	_sync_hearts()
+	if get_hearts() <= 0:
+		return false
+	_heart_state = HeartRules.spend_heart(_heart_state, now_unix)
+	state["hearts"] = int(_heart_state["hearts"])
+	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
+	hearts_changed.emit(get_hearts(), get_max_hearts(), get_seconds_to_next_heart())
+	flush_save()
+	return true
+
+
+func refill_hearts_with_coins() -> bool:
+	if get_hearts() >= get_max_hearts():
+		return false
+	if not spend_coins(HeartRules.DEFAULT_REFILL_COIN_COST):
+		return false
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	_heart_state = HeartRules.refill_full(_heart_state, now_unix)
+	state["hearts"] = int(_heart_state["hearts"])
+	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
+	hearts_changed.emit(get_hearts(), get_max_hearts(), 0)
+	flush_save()
+	return true
+
+
+func grant_free_heart() -> void:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	_heart_state = HeartRules.add_hearts(_heart_state, 1, now_unix)
+	state["hearts"] = int(_heart_state["hearts"])
+	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
+	hearts_changed.emit(get_hearts(), get_max_hearts(), get_seconds_to_next_heart())
+	flush_save()
+
+
+func is_booster_unlocked(kind: String) -> bool:
+	var unlocked: Dictionary = state.get("unlocked_boosters", {})
+	return bool(unlocked.get(kind, false))
+
+
+func get_booster_charges(kind: String) -> int:
+	var boosters: Dictionary = state.get("boosters", {})
+	return int(boosters.get(kind, 0))
+
+
+func consume_booster(kind: String) -> bool:
+	if not is_booster_unlocked(kind):
+		return false
+	var charges: int = get_booster_charges(kind)
+	if charges > 0:
+		state["boosters"][kind] = charges - 1
+		boosters_changed.emit()
+		flush_save()
+		return true
+	return false
+
+
+func buy_and_consume_booster(kind: String) -> bool:
+	if not is_booster_unlocked(kind):
+		return false
+	if spend_coins(BOOSTER_COIN_COST):
+		return true
+	return false
+
+
+func add_booster_charges(kind: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	state["unlocked_boosters"][kind] = true
+	state["boosters"][kind] = get_booster_charges(kind) + amount
+	boosters_changed.emit()
+	flush_save()
+
+
+func get_discovered_categories() -> Array:
+	return state.get("discovered_categories", []).duplicate()
+
+
+func get_user_id() -> String:
+	return str(state.get("user_id", "COH-10042"))
+
+
+func record_discovered_category(title: String) -> void:
+	if title == "":
+		return
+	var arr: Array = state.get("discovered_categories", [])
+	if not arr.has(title):
+		arr.append(title)
+		state["discovered_categories"] = arr
+
+
+func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
+	var level_num: int = level_index + 1
+	var completed: Dictionary = state.get("completed_levels", {})
+	var first_time: bool = not completed.has(str(level_num))
+	completed[str(level_num)] = true
+	state["completed_levels"] = completed
+
+	var total_levels: int = LevelRepository.count()
+	if level_index + 1 < total_levels:
+		state["current_level_index"] = level_index + 1
+	else:
+		state["current_level_index"] = total_levels - 1
+	state["highest_unlocked_index"] = maxi(int(state["highest_unlocked_index"]), int(state["current_level_index"]))
+
+	# Check booster unlock milestones
+	var unlocked_reward: Dictionary = {}
+	if first_time:
+		for m in REWARD_MILESTONES:
+			if int(m["level_num"]) == level_num:
+				var bk: String = str(m["booster"])
+				if not is_booster_unlocked(bk):
+					state["unlocked_boosters"][bk] = true
+					state["boosters"][bk] = get_booster_charges(bk) + int(m["amount"])
+					unlocked_reward = m.duplicate(true)
+
+	# Check theme unlocks
+	var unlocked_themes: Array = state.get("unlocked_themes", ["space"])
+	var done_count: int = completed.size()
+	var newly_unlocked_theme: Dictionary = {}
+	for t in ThemeCatalog.all_themes():
+		var tid: String = str(t["id"])
+		if done_count >= int(t["unlock_levels"]) and not unlocked_themes.has(tid):
+			unlocked_themes.append(tid)
+			newly_unlocked_theme = t
+	state["unlocked_themes"] = unlocked_themes
+
+	flush_save()
+	boosters_changed.emit()
+	progression_changed.emit()
+
+	return {
+		"coin_reward": coin_reward,
+		"unlocked_booster": unlocked_reward,
+		"unlocked_theme": newly_unlocked_theme,
+		"completed_count": done_count,
+	}
+
+
+func get_reward_progress(level_num: int) -> Dictionary:
+	for m in REWARD_MILESTONES:
+		var target: int = int(m["level_num"])
+		if level_num <= target:
+			var prev: int = 0
+			for p in REWARD_MILESTONES:
+				if int(p["level_num"]) < target:
+					prev = int(p["level_num"])
+			return {
+				"current": level_num - prev,
+				"target": target - prev,
+				"booster": str(m["booster"]),
+				"label": str(m["label"]),
+			}
+	return {"current": 1, "target": 1, "booster": "compass", "label": "All Unlocked"}
+
+
+func is_tutorial_seen(tut_id: String) -> bool:
+	var seen: Dictionary = state.get("tutorials_seen", {})
+	return bool(seen.get(tut_id, false))
+
+
+func mark_tutorial_seen(tut_id: String) -> void:
+	if tut_id == "":
+		return
+	var seen: Dictionary = state.get("tutorials_seen", {})
+	seen[tut_id] = true
+	state["tutorials_seen"] = seen
+	flush_save()
+
+
+func get_selected_theme() -> String:
+	return str(state.get("selected_theme", "space"))
+
+
+func is_theme_unlocked(theme_id: String) -> bool:
+	var arr: Array = state.get("unlocked_themes", ["space"])
+	return arr.has(theme_id)
+
+
+func select_theme(theme_id: String) -> bool:
+	if not is_theme_unlocked(theme_id):
+		return false
+	state["selected_theme"] = theme_id
+	theme_changed.emit(theme_id)
+	flush_save()
+	return true
+
+
+func get_setting(key: String, fallback: Variant = true) -> Variant:
+	var s: Dictionary = state.get("settings", {})
+	return s.get(key, fallback)
+
+
+func set_setting(key: String, value: Variant) -> void:
+	state["settings"][key] = value
+	_apply_audio_settings()
+	settings_changed.emit()
+	flush_save()
+
+
+func is_daily_spin_ready() -> bool:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	return DailySpinRules.is_spin_available(int(state.get("last_daily_spin_unix", 0)), now_unix)
+
+
+func perform_daily_spin(seed_override: int = -1) -> Dictionary:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	var table: Array[Dictionary] = DailySpinRules.default_table()
+	var s: int = seed_override if seed_override >= 0 else now_unix
+	var idx: int = DailySpinRules.select_weighted_index(table, s)
+	if idx < 0:
+		return {}
+	var reward: Dictionary = table[idx].duplicate(true)
+	state["last_daily_spin_unix"] = now_unix
+	if str(reward["kind"]) == "coins":
+		add_coins(int(reward["amount"]))
+	elif str(reward["kind"]) == "booster":
+		add_booster_charges(str(reward["booster"]), int(reward["amount"]))
+	reward["index"] = idx
+	flush_save()
+	return reward
+
+
+func _sync_hearts() -> void:
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	var before: int = get_hearts()
+	_heart_state = HeartRules.sync_time(_heart_state, now_unix)
+	var after: int = get_hearts()
+	state["hearts"] = after
+	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
+	if after != before or after < get_max_hearts():
+		hearts_changed.emit(after, get_max_hearts(), get_seconds_to_next_heart())
+	if after != before:
+		flush_save()
+
+
+func _apply_audio_settings() -> void:
+	if Engine.has_singleton("AudioManager"):
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("apply_settings", bool(get_setting("music", true)), bool(get_setting("sfx", true)))

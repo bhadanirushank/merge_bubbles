@@ -1,0 +1,117 @@
+class_name LevelSchema
+extends RefCounted
+
+## Data-driven level specification schema & normalizer.
+## Supports categories, waves, subcategory spawns, bubble modifiers,
+## streak config, booster unlocks, and tutorial flags.
+
+const VALID_MODIFIERS: Array[String] = ["normal", "frozen", "locked", "hidden", "scrambled"]
+
+
+static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary:
+	var level_id: int = int(raw.get("id", fallback_id))
+	var sets_out: Array[Dictionary] = []
+	var raw_sets: Array = raw.get("sets", [])
+	for entry in raw_sets:
+		var s: Dictionary = entry
+		var packed := PackedStringArray()
+		var raw_words: Array = s.get("words", [])
+		for w in raw_words:
+			packed.append(str(w))
+		var required_size: int = int(s.get("required_size", packed.size()))
+		if required_size <= 0:
+			required_size = packed.size()
+		var spawn_word: String = str(s.get("spawn_word", ""))
+		var spawn_set: String = str(s.get("spawn_set", ""))
+		var is_subcat: bool = bool(s.get("is_subcategory", spawn_word != ""))
+		sets_out.append({
+			"id": str(s.get("id", "")),
+			"title": str(s.get("title", "")),
+			"words": packed,
+			"required_size": required_size,
+			"spawn_word": spawn_word,
+			"spawn_set": spawn_set,
+			"is_subcategory": is_subcat,
+			"wave": int(s.get("wave", 0)),
+		})
+
+	var waves_out: Array[Dictionary] = []
+	var raw_waves: Array = raw.get("waves", [])
+	for w_entry in raw_waves:
+		var w: Dictionary = w_entry
+		var w_words := PackedStringArray()
+		for ww in w.get("words", []):
+			w_words.append(str(ww))
+		waves_out.append({
+			"index": int(w.get("index", waves_out.size())),
+			"trigger_pops": int(w.get("trigger_pops", 0)),
+			"words": w_words,
+		})
+
+	if waves_out.is_empty():
+		waves_out = _derive_waves_from_sets(sets_out)
+
+	var modifiers_out: Dictionary = {}
+	var raw_mods: Dictionary = raw.get("modifiers", {})
+	for key in raw_mods.keys():
+		var m: Dictionary = raw_mods[key]
+		modifiers_out[str(key)] = {
+			"kind": str(m.get("kind", "normal")),
+			"frozen_layers": int(m.get("frozen_layers", 0)),
+			"locked": bool(m.get("locked", false)),
+			"hidden": bool(m.get("hidden", false)),
+			"scrambled": bool(m.get("scrambled", false)),
+		}
+
+	var goal: int = int(raw.get("goal", sets_out.size()))
+	if goal <= 0:
+		goal = sets_out.size()
+
+	return {
+		"id": level_id,
+		"name": str(raw.get("name", "Level %d" % level_id)),
+		"moves": int(raw.get("moves", 30)),
+		"goal": goal,
+		"streak_required": int(raw.get("streak_required", 5)),
+		"streak_bonus": int(raw.get("streak_bonus", 1)),
+		"spend_move_on_invalid": bool(raw.get("spend_move_on_invalid", true)),
+		"coin_reward": int(raw.get("coin_reward", 50)),
+		"seed": int(raw.get("seed", level_id * 97 + 13)),
+		"tutorial_id": str(raw.get("tutorial_id", "")),
+		"lesson": str(raw.get("lesson", "")),
+		"mechanic_intro": str(raw.get("mechanic_intro", "")),
+		"hint_charges": int(raw.get("hint_charges", 0)),
+		"sets": sets_out,
+		"waves": waves_out,
+		"modifiers": modifiers_out,
+	}
+
+
+static func _derive_waves_from_sets(sets_out: Array[Dictionary]) -> Array[Dictionary]:
+	var by_wave: Dictionary = {}
+	var held_subcat_words: Dictionary = {}
+	for spec in sets_out:
+		if str(spec["spawn_word"]) != "":
+			held_subcat_words[str(spec["spawn_word"])] = true
+	for spec in sets_out:
+		var w_idx: int = int(spec["wave"])
+		if not by_wave.has(w_idx):
+			by_wave[w_idx] = PackedStringArray()
+		var arr: PackedStringArray = by_wave[w_idx]
+		for word in spec["words"]:
+			if held_subcat_words.has(str(word)):
+				continue
+			arr.append(str(word))
+		by_wave[w_idx] = arr
+
+	var keys: Array = by_wave.keys()
+	keys.sort()
+	var waves: Array[Dictionary] = []
+	for i in keys.size():
+		var k: int = int(keys[i])
+		waves.append({
+			"index": k,
+			"trigger_pops": k,
+			"words": by_wave[k],
+		})
+	return waves

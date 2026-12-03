@@ -20,6 +20,8 @@ var _home_view: HomeView
 var _game_hud: GameHUD
 var _modals: Modals
 var _fx_overlay: ParticleManager
+var _curtain: ColorRect
+var _curtain_tween: Tween
 
 var _gm: Node
 var _am: Node
@@ -98,6 +100,15 @@ func _build_layers() -> void:
 	_fx_overlay.z_index = 80
 	_ui_layer.add_child(_fx_overlay)
 
+	# Smooth fade-from-black screen transition curtain
+	_curtain = ColorRect.new()
+	_curtain.name = "TransitionCurtain"
+	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain.color = Color(0.0, 0.0, 0.0, 0.0)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.z_index = 120
+	_ui_layer.add_child(_curtain)
+
 
 func _connect_signals() -> void:
 	_splash_view.finished.connect(show_home)
@@ -168,6 +179,12 @@ func show_splash(duration_sec: float = 1.35) -> void:
 	_board_layer.visible = false
 	_board_controller.lock_input(true)
 	screen_changed.emit(current_screen)
+	if _curtain != null:
+		if _curtain_tween != null and _curtain_tween.is_valid():
+			_curtain_tween.kill()
+		_curtain.color.a = 0.85
+		_curtain_tween = create_tween()
+		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func show_home() -> void:
@@ -182,6 +199,12 @@ func show_home() -> void:
 	_board_layer.visible = false
 	_board_controller.lock_input(true)
 	screen_changed.emit(current_screen)
+	if _curtain != null:
+		if _curtain_tween != null and _curtain_tween.is_valid():
+			_curtain_tween.kill()
+		_curtain.color.a = 0.85
+		_curtain_tween = create_tween()
+		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func start_level(index: int) -> void:
@@ -210,6 +233,12 @@ func start_level(index: int) -> void:
 			_modals.show_mechanic_intro_modal(tut_tag)
 
 	screen_changed.emit(current_screen)
+	if _curtain != null:
+		if _curtain_tween != null and _curtain_tween.is_valid():
+			_curtain_tween.kill()
+		_curtain.color.a = 0.85
+		_curtain_tween = create_tween()
+		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _on_home_play_pressed() -> void:
@@ -319,7 +348,8 @@ func _on_level_failed() -> void:
 							else:
 								start_level(_board_controller.level_index),
 						func() -> void:
-							show_home()
+							show_home(),
+						_board_controller.level_index + 1
 					),
 				func() -> void:
 					_on_level_failed()

@@ -15,21 +15,20 @@ const CONTACT_DAMPING := 0.92
 const SLEEP_SPEED_THRESHOLD := 6.0
 const SOFT_OVERLAP_FACTOR := 0.94
 
-# Interaction & drag
-const DRAG_PICKUP_SCALE := 1.08
-const DRAG_PICKUP_TIME := 0.08
-const DRAG_ALPHA := 0.90
-const DRAG_FOLLOW_SPEED := 28.0
+# Interaction & drag (Measured 60fps: 17-40-41 MP4)
+const DRAG_PICKUP_SCALE := 1.07
+const DRAG_PICKUP_TIME := 0.065
+const DRAG_ALPHA := 0.92
+const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
 
-# Merge & error timings (Measured)
-const MERGE_CONVERGE_TIME := 0.14
-const MERGE_PUNCH_SCALE := Vector2(1.20, 0.84)
-const MERGE_PUNCH_TIME := 0.22
-const STACK_RIM_FADE_TIME := 0.85
+# Merge & error timings (Measured 60fps: Butter+Flour ~11 frames, Invalid ~48 frames)
+const MERGE_CONVERGE_TIME := 0.085
+const MERGE_PUNCH_SCALE := Vector2(1.16, 0.88)
+const MERGE_PUNCH_TIME := 0.20
 const INVALID_FLASH_HOLD := 0.20
-const INVALID_FLASH_FADE := 0.50
-const INVALID_REBOUND_IMPULSE := 260.0
+const INVALID_FLASH_FADE := 0.60
+const INVALID_REBOUND_IMPULSE := 340.0
 
 # Category & subcategory timings (Measured)
 const CAT_WORDS_FADE_TIME := 0.50

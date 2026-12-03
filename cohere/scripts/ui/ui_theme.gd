@@ -4,12 +4,13 @@ extends RefCounted
 ## Reusable Cosmic Glass & Tactile 3D Pill UI builders for Cohere.
 
 const COL_MODAL_VIOLET := Color("#5741D9")
-const COL_MODAL_BORDER := Color("#8D7CF5")
-const COL_TRAY_DEEP := Color("#3B299C")
-const COL_PILL_HUD := Color("#2B1F63")
-const COL_PILL_BORDER := Color("#5F4EB5")
-const COL_DOCK_VIOLET := Color("#5A42DB")
-const COL_DOCK_BORDER := Color("#8774F2")
+const COL_MODAL_BORDER := Color("#917FF7")
+const COL_TRAY_DEEP := Color("#3D28A3")
+const COL_PILL_HUD := Color("#5B42D8")
+const COL_PILL_BORDER := Color("#8B76F7")
+const COL_TRACK_DEEP := Color("#3B259E")
+const COL_DOCK_VIOLET := Color("#5F44E0")
+const COL_DOCK_BORDER := Color("#8E7AF8")
 
 const COL_GREEN := Color("#2CC95A")
 const COL_GREEN_LIP := Color("#1B873A")
@@ -103,11 +104,19 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 			lip = Color("#3D2B9E")
 		"pill":
 			base = COL_PILL_HUD
-			lip = Color("#1B1245")
+			lip = Color("#3A239E")
 		"light_circle":
-			base = Color("#F4F2FF")
+			base = Color("#EFEAFF")
 			lip = Color("#B5ACEB")
 			txt_col = COL_INDIGO_TEXT
+		"squircle_unlocked":
+			base = Color("#EFEAFF")
+			lip = Color("#ABA0E8")
+			txt_col = COL_INDIGO_TEXT
+		"squircle_locked":
+			base = Color("#4B33B8")
+			lip = Color("#34208F")
+			txt_col = COL_LAVENDER
 		_:
 			pass
 

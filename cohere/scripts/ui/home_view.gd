@@ -167,6 +167,20 @@ func _build_ui() -> void:
 	gear_btn.add_child(gear_center)
 	gear_center.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(24, 24)))
 
+	# Compact Daily Spin bar neatly tucked below top bar
+	var spin_sub := MarginContainer.new()
+	spin_sub.add_theme_constant_override("margin_left", 14)
+	spin_sub.add_theme_constant_override("margin_right", 14)
+	spin_sub.add_theme_constant_override("margin_top", 6)
+	root_vbox.add_child(spin_sub)
+	var spin_row := HBoxContainer.new()
+	spin_row.alignment = BoxContainer.ALIGNMENT_END
+	spin_sub.add_child(spin_row)
+	_spin_btn = UITheme.make_button("Daily Spin", "gold", Vector2(138, 34), 13, 17)
+	_spin_btn.name = "DailySpinButton"
+	_spin_btn.pressed.connect(func() -> void: daily_spin_pressed.emit())
+	spin_row.add_child(_spin_btn)
+
 	# Middle Hero Section
 	var hero_center := CenterContainer.new()
 	hero_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -177,50 +191,36 @@ func _build_ui() -> void:
 	hero_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	hero_center.add_child(hero_col)
 
-	var logo_lbl := UITheme.make_label("MERGE BUBBLES", 32, Color.WHITE, 5)
-	hero_col.add_child(logo_lbl)
-
 	var mascot_stage := CenterContainer.new()
-	mascot_stage.custom_minimum_size = Vector2(250, 250)
+	mascot_stage.custom_minimum_size = Vector2(256, 256)
 	hero_col.add_child(mascot_stage)
 
 	var ring_panel := Panel.new()
-	ring_panel.custom_minimum_size = Vector2(215, 215)
+	ring_panel.custom_minimum_size = Vector2(220, 220)
 	ring_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.28, 0.45, 0.85, 0.14), Color(0.68, 0.84, 1.0, 0.35), 108, 3))
+	ring_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.28, 0.45, 0.85, 0.12), Color(0.68, 0.84, 1.0, 0.32), 110, 3))
 	mascot_stage.add_child(ring_panel)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(220, 220))
+	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(228, 228))
 	mascot_stage.add_child(_mascot)
 
 	_progress_sub_lbl = UITheme.make_label("Next Theme (Cloudy Blue): 0/10", 14, UITheme.COL_MUTED, 2)
 	hero_col.add_child(_progress_sub_lbl)
 
-	# Bottom Controls
+	# Bottom Controls (matching Gallery | Play Frame | Rank symmetry)
 	_bottom_margin = MarginContainer.new()
 	_bottom_margin.add_theme_constant_override("margin_left", 12)
 	_bottom_margin.add_theme_constant_override("margin_right", 12)
-	_bottom_margin.add_theme_constant_override("margin_bottom", 20)
+	_bottom_margin.add_theme_constant_override("margin_bottom", 22)
 	root_vbox.add_child(_bottom_margin)
-
-	var bottom_col := VBoxContainer.new()
-	bottom_col.add_theme_constant_override("separation", 12)
-	_bottom_margin.add_child(bottom_col)
-
-	var spin_center := CenterContainer.new()
-	bottom_col.add_child(spin_center)
-	_spin_btn = UITheme.make_button("Daily Spin", "gold", Vector2(170, 40), 15, 20)
-	_spin_btn.name = "DailySpinButton"
-	_spin_btn.pressed.connect(func() -> void: daily_spin_pressed.emit())
-	spin_center.add_child(_spin_btn)
 
 	var action_row := HBoxContainer.new()
 	action_row.add_theme_constant_override("separation", 10)
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_col.add_child(action_row)
+	_bottom_margin.add_child(action_row)
 
 	# Gallery tile
-	var gal_btn := UITheme.make_button("", "violet", Vector2(70, 68), 12, 20)
+	var gal_btn := UITheme.make_button("", "violet", Vector2(72, 70), 12, 22)
 	gal_btn.name = "GalleryButton"
 	gal_btn.pressed.connect(func() -> void: gallery_pressed.emit())
 	action_row.add_child(gal_btn)
@@ -232,19 +232,30 @@ func _build_ui() -> void:
 	gal_btn.add_child(gal_col)
 	var gal_ic_wrap := CenterContainer.new()
 	gal_ic_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gal_ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(26, 26)))
+	gal_ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(28, 28)))
 	gal_col.add_child(gal_ic_wrap)
-	gal_col.add_child(UITheme.make_label("Gallery", 11, Color.WHITE, 2))
+	gal_col.add_child(UITheme.make_label("Gallery", 12, Color.WHITE, 2))
 
-	# Primary Play Level N button
-	_play_btn = UITheme.make_button("Level 1", "green", Vector2(156, 68), 26, 24)
+	# Primary Play Level N button framed by reference lavender-white bevel
+	var play_frame := PanelContainer.new()
+	play_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#D8D0FF"), Color("#7B6AE0"), 28, 2, 8))
+	action_row.add_child(play_frame)
+	var pf_pad := MarginContainer.new()
+	pf_pad.add_theme_constant_override("margin_left", 4)
+	pf_pad.add_theme_constant_override("margin_right", 4)
+	pf_pad.add_theme_constant_override("margin_top", 4)
+	pf_pad.add_theme_constant_override("margin_bottom", 4)
+	play_frame.add_child(pf_pad)
+
+	_play_btn = UITheme.make_button("Level 1", "green", Vector2(150, 62), 26, 24)
 	_play_btn.name = "PlayLevelButton"
 	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
-	action_row.add_child(_play_btn)
+	pf_pad.add_child(_play_btn)
 
 	# Leaderboard / Trophy tile
-	var lb_btn := UITheme.make_button("", "violet", Vector2(70, 68), 12, 20)
+	var lb_btn := UITheme.make_button("", "violet", Vector2(72, 70), 12, 22)
 	lb_btn.name = "LeaderboardButton"
 	lb_btn.pressed.connect(func() -> void: leaderboard_pressed.emit())
 	action_row.add_child(lb_btn)

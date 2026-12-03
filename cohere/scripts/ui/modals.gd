@@ -582,28 +582,67 @@ func show_out_of_moves_modal(on_revive: Callable, on_give_up: Callable) -> void:
 	var dlg := _push_card("Out of Moves!", 348.0, false, on_give_up)
 	var body: VBoxContainer = dlg["body"]
 
-	var sub := UITheme.make_label("Keep this puzzle going with extra moves!", 15, UITheme.COL_OFFWHITE, 1)
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(sub)
+	var tray := PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4A34C4"), UITheme.COL_PILL_BORDER, 22, 2))
+	body.add_child(tray)
+	var tray_pad := MarginContainer.new()
+	tray_pad.add_theme_constant_override("margin_top", 18)
+	tray_pad.add_theme_constant_override("margin_bottom", 14)
+	tray.add_child(tray_pad)
+	var tray_col := VBoxContainer.new()
+	tray_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	tray_col.add_theme_constant_override("separation", 10)
+	tray_pad.add_child(tray_col)
 
-	var revive_cost: int = int(gm.get("REVIVE_COIN_COST")) if gm != null else 1500
-	var buy_btn := UITheme.make_button("+15 Moves  (%d Coins)" % revive_cost, "gold", Vector2(260, 56), 18, 24)
-	buy_btn.name = "ReviveCoinsButton"
-	buy_btn.disabled = coins < revive_cost
-	buy_btn.pressed.connect(func() -> void:
-		if gm != null and gm.call("spend_coins", revive_cost):
-			close_top()
-			on_revive.call(15)
-	)
-	body.add_child(buy_btn)
+	var ic_row := HBoxContainer.new()
+	ic_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ic_row.add_theme_constant_override("separation", 6)
+	tray_col.add_child(ic_row)
+	ic_row.add_child(UITheme.make_label("+", 50, Color("#49EB77"), 4))
+	ic_row.add_child(UITheme.make_icon("res://assets/textures/icon_arrows.png", Vector2(102, 102)))
+	tray_col.add_child(UITheme.make_label("Get Extra Moves", 17, Color.WHITE, 2))
 
-	var free_btn := UITheme.make_button("+5 Moves  (Second Wind)", "green", Vector2(260, 56), 18, 24)
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	body.add_child(btn_row)
+
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 4)
+	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(left_col)
+	left_col.add_child(UITheme.make_label("+5 moves", 13, UITheme.COL_LAVENDER, 2))
+	var free_btn := UITheme.make_button("Free", "gold", Vector2(138, 52), 20, 22)
 	free_btn.name = "ReviveFreeButton"
 	free_btn.pressed.connect(func() -> void:
 		close_top()
 		on_revive.call(5)
 	)
-	body.add_child(free_btn)
+	left_col.add_child(free_btn)
+
+	var revive_cost: int = int(gm.get("REVIVE_COIN_COST")) if gm != null else 1500
+	var right_col := VBoxContainer.new()
+	right_col.add_theme_constant_override("separation", 4)
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(right_col)
+	right_col.add_child(UITheme.make_label("+15 moves", 13, UITheme.COL_LAVENDER, 2))
+	var buy_btn := UITheme.make_button("", "green", Vector2(138, 52), 20, 22)
+	buy_btn.name = "ReviveCoinsButton"
+	buy_btn.disabled = coins < revive_cost
+	var buy_row := HBoxContainer.new()
+	buy_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	buy_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	buy_row.add_theme_constant_override("separation", 6)
+	buy_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buy_btn.add_child(buy_row)
+	buy_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(24, 24)))
+	buy_row.add_child(UITheme.make_label(str(revive_cost), 20, Color.WHITE, 2))
+	buy_btn.pressed.connect(func() -> void:
+		if gm != null and gm.call("spend_coins", revive_cost):
+			close_top()
+			on_revive.call(15)
+	)
+	right_col.add_child(buy_btn)
 	free_btn.grab_focus()
 
 
@@ -636,19 +675,18 @@ func show_quit_confirm_modal(on_confirm_quit: Callable, on_keep_playing: Callabl
 	keep_btn.grab_focus()
 
 
-func show_level_failed_modal(on_retry: Callable, on_home: Callable) -> void:
-	var dlg := _push_card("Level failed!", 340.0, false, on_home)
+func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int = 1) -> void:
+	var dlg := _push_card("Level %d" % lvl_num, 340.0, false, on_home)
 	var body: VBoxContainer = dlg["body"]
 
 	var ic_wrap := CenterContainer.new()
 	body.add_child(ic_wrap)
-	ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(76, 76)))
+	ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(88, 88)))
 
-	var msg := UITheme.make_label("Out of moves on this run.\nTry again with a fresh board!", 15, UITheme.COL_OFFWHITE, 1)
-	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var msg := UITheme.make_label("Level failed!", 19, Color.WHITE, 2)
 	body.add_child(msg)
 
-	var retry_btn := UITheme.make_button("Retry", "green", Vector2(220, 58), 22, 26)
+	var retry_btn := UITheme.make_button("Retry", "green", Vector2(228, 56), 22, 24)
 	retry_btn.name = "FailedRetryButton"
 	retry_btn.pressed.connect(func() -> void:
 		close_top()
@@ -720,15 +758,16 @@ func show_reward_unlock_modal(unlocked: Dictionary, on_claim: Callable) -> void:
 
 
 func show_mechanic_intro_modal(kind: String) -> void:
+	if kind == "subcategories":
+		_show_subcategories_showcase()
+		return
 	var titles := {
-		"subcategories": "Subcategories",
 		"frozen": "Frozen Bubbles",
 		"locked": "Locked Bubbles",
 		"hidden": "Hidden Bubbles",
 		"scrambled": "Scrambled Bubbles",
 	}
 	var bodies := {
-		"subcategories": "Complete small subcategories first!\nWhen finished, they transform into word bubbles for a larger main theme.",
 		"frozen": "Ice-coated bubbles cannot move or merge yet.\nComplete valid merges on the board to crack the ice!",
 		"locked": "Padlocked bubbles unlock automatically as you complete categories on the board.",
 		"hidden": "Mystery '?' bubbles keep their word secret until you advance merges or reveal them!",
@@ -736,18 +775,6 @@ func show_mechanic_intro_modal(kind: String) -> void:
 	}
 	var dlg := _push_card(str(titles.get(kind, "New Mechanic")), 344.0, true)
 	var body: VBoxContainer = dlg["body"]
-
-	if kind == "subcategories":
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 8)
-		body.add_child(row)
-		var p1 := UITheme.make_label("(A + B)", 16, Color("#8DE0FF"), 2)
-		var arr := UITheme.make_label(" -> ", 18, Color("#FFD658"), 2)
-		var p2 := UITheme.make_label("[Topic]", 16, Color("#6EFF9B"), 2)
-		row.add_child(p1)
-		row.add_child(arr)
-		row.add_child(p2)
 
 	var desc := UITheme.make_label(str(bodies.get(kind, "")), 15, UITheme.COL_OFFWHITE, 1)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -757,6 +784,96 @@ func show_mechanic_intro_modal(kind: String) -> void:
 	ok_btn.pressed.connect(func() -> void: close_top())
 	body.add_child(ok_btn)
 	ok_btn.grab_focus()
+
+
+func _show_subcategories_showcase() -> void:
+	# Full dark showcase matching reference Subcategories overlay (key_subcat_1220.png)
+	var overlay := ColorRect.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.02, 0.03, 0.08, 0.84)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 40 + _stack.size() * 2
+	add_child(overlay)
+	_toast_layer.move_to_front()
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+
+	var vbox := VBoxContainer.new()
+	vbox.custom_minimum_size = Vector2(360, 0)
+	vbox.add_theme_constant_override("separation", 18)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(vbox)
+
+	var hdr := UITheme.make_label("Subcategories", 36, Color.WHITE, 6)
+	hdr.add_theme_color_override("font_outline_color", Color("#5B42D8"))
+	vbox.add_child(hdr)
+	vbox.add_child(UITheme.make_label("New item unlocked!", 20, Color.WHITE, 3))
+
+	# Visual orb transformation diagram
+	var diagram := Control.new()
+	diagram.custom_minimum_size = Vector2(320, 210)
+	vbox.add_child(diagram)
+
+	var cyan_orb := Panel.new()
+	cyan_orb.position = Vector2(32, 14)
+	cyan_orb.size = Vector2(138, 138)
+	cyan_orb.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.06, 0.45, 0.86, 0.88), Color("#3AD6FF"), 69, 4, 8))
+	diagram.add_child(cyan_orb)
+	var cyan_lbl := UITheme.make_label("Giant\nImmense\nEnormous\nHuge", 16, Color.WHITE, 3)
+	cyan_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cyan_orb.add_child(cyan_lbl)
+
+	var arrow_arc := _CurvedArrow.new()
+	arrow_arc.position = Vector2(178, 34)
+	arrow_arc.size = Vector2(68, 72)
+	diagram.add_child(arrow_arc)
+
+	var word_orb := Panel.new()
+	word_orb.position = Vector2(198, 108)
+	word_orb.size = Vector2(92, 92)
+	word_orb.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.32, 0.46, 0.66, 0.52), Color("#DCEEFF"), 46, 3, 6))
+	diagram.add_child(word_orb)
+	var word_lbl := UITheme.make_label("Big", 20, Color.WHITE, 3)
+	word_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	word_orb.add_child(word_lbl)
+
+	var pill := PanelContainer.new()
+	pill.custom_minimum_size = Vector2(326, 0)
+	pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#6547EC"), UITheme.COL_MODAL_BORDER, 26, 2, 8))
+	vbox.add_child(pill)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 18)
+	pad.add_theme_constant_override("margin_right", 18)
+	pad.add_theme_constant_override("margin_top", 14)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	pill.add_child(pad)
+	var desc := UITheme.make_label("Some categories turn into new words.\nKeep merging to discover new matches!", 15, Color.WHITE, 2)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pad.add_child(desc)
+
+	var tap_btn := Button.new()
+	tap_btn.name = "SubcatContinueButton"
+	tap_btn.flat = true
+	tap_btn.text = "Tap to continue"
+	tap_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	tap_btn.add_theme_font_size_override("font_size", 20)
+	tap_btn.add_theme_color_override("font_color", Color.WHITE)
+	tap_btn.focus_mode = Control.FOCUS_ALL
+	tap_btn.pressed.connect(func() -> void: close_top())
+	vbox.add_child(tap_btn)
+
+	overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			close_top()
+	)
+
+	_stack.append({"overlay": overlay, "card": vbox, "dismissible": true, "on_cancel": Callable()})
+	modal_count_changed.emit(_stack.size())
+	UITheme.animate_modal_in(overlay, vbox)
+	tap_btn.grab_focus()
 
 
 func show_profile_modal() -> void:
@@ -774,3 +891,20 @@ func show_profile_modal() -> void:
 	ok.pressed.connect(func() -> void: close_top())
 	body.add_child(ok)
 	ok.grab_focus()
+
+
+class _CurvedArrow extends Control:
+	func _draw() -> void:
+		var pts := PackedVector2Array()
+		var steps := 18
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var p0 := Vector2(4, 16)
+			var p1 := Vector2(46, 12)
+			var p2 := Vector2(50, 62)
+			var pt := p0.lerp(p1, t).lerp(p1.lerp(p2, t), t)
+			pts.append(pt)
+		draw_polyline(pts, Color.WHITE, 5.5, true)
+		var tip := Vector2(50, 65)
+		draw_line(tip, tip + Vector2(-12, -13), Color.WHITE, 5.5, true)
+		draw_line(tip, tip + Vector2(11, -13), Color.WHITE, 5.5, true)

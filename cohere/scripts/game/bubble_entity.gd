@@ -28,6 +28,7 @@ var _label: Label
 var _lock_icon: Sprite2D
 var _state_tween: Tween
 var _punch_tween: Tween
+var _drag_tween: Tween
 var _error_tween: Tween
 var _display_override: String = ""
 var _base_radius: float = 48.0
@@ -51,11 +52,18 @@ func setup_from_data(data: Dictionary, spec: Dictionary, base_r: float = 48.0) -
 
 	if form == "category_pop" or form == "subcat_transform":
 		is_transforming = true
-		radius = _base_radius * 1.38
+		radius = _base_radius * 1.36
 	else:
 		is_transforming = false
-		var extra: float = clampf(float(words.size() - 1) * 6.5, 0.0, 20.0)
-		radius = _base_radius + extra
+		var w_count: int = words.size()
+		if w_count <= 1:
+			radius = _base_radius
+		elif w_count == 2:
+			radius = _base_radius * 1.18
+		elif w_count == 3:
+			radius = _base_radius * 1.28
+		else:
+			radius = _base_radius * 1.35
 
 	_ensure_visuals()
 	_refresh_layout()
@@ -76,16 +84,18 @@ func set_dragging(dragging: bool) -> void:
 	z_index = 40 if dragging else 1
 	if _mat == null:
 		return
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "scale", Vector2.ONE * (AnimationConfig.DRAG_PICKUP_SCALE if dragging else 1.0), AnimationConfig.DRAG_PICKUP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), AnimationConfig.DRAG_ALPHA if dragging else 1.0, AnimationConfig.DRAG_PICKUP_TIME)
-	tw.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 1.0 if dragging else 0.0, AnimationConfig.DRAG_PICKUP_TIME)
+	if _drag_tween != null and _drag_tween.is_valid():
+		_drag_tween.kill()
+	_drag_tween = create_tween().set_parallel(true)
+	_drag_tween.tween_property(self, "scale", Vector2.ONE * (AnimationConfig.DRAG_PICKUP_SCALE if dragging else 1.0), AnimationConfig.DRAG_PICKUP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_drag_tween.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), AnimationConfig.DRAG_ALPHA if dragging else 1.0, AnimationConfig.DRAG_PICKUP_TIME)
+	_drag_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 1.0 if dragging else 0.0, AnimationConfig.DRAG_PICKUP_TIME)
 
 
 func set_hover_highlight(active: bool) -> void:
 	if _mat == null or is_dragging:
 		return
-	_mat.set_shader_parameter("select_glow", 0.85 if active else 0.0)
+	_mat.set_shader_parameter("select_glow", 0.95 if active else 0.0)
 
 
 func set_hint_pulse(active: bool) -> void:
@@ -100,10 +110,10 @@ func play_merge_punch() -> void:
 	scale = AnimationConfig.MERGE_PUNCH_SCALE
 	_punch_tween = create_tween()
 	_punch_tween.tween_property(self, "scale", Vector2.ONE, AnimationConfig.MERGE_PUNCH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if _mat != null and words.size() == 2 and required_size > 2:
-		_mat.set_shader_parameter("stack_pink", 1.0)
-		var rim_tw := create_tween()
-		rim_tw.tween_method(_set_shader_float.bind("stack_pink"), 1.0, 0.35, AnimationConfig.STACK_RIM_FADE_TIME)
+	if _label != null:
+		_label.scale = Vector2(0.84, 0.84)
+		var ltw := _label.create_tween()
+		ltw.tween_property(_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func play_nudge_bounce() -> void:
@@ -179,10 +189,14 @@ func _ensure_visuals() -> void:
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_label.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0))
-		_label.add_theme_color_override("font_outline_color", Color(0.08, 0.07, 0.28, 0.95))
+		_label.add_theme_color_override("font_color", Color(0.99, 0.995, 1.0))
+		_label.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.24, 0.96))
+		_label.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.10, 0.88))
 		_label.add_theme_constant_override("outline_size", 5)
-		_label.add_theme_constant_override("line_spacing", -2)
+		_label.add_theme_constant_override("shadow_offset_x", 0)
+		_label.add_theme_constant_override("shadow_offset_y", 2)
+		_label.add_theme_constant_override("shadow_outline_size", 3)
+		_label.add_theme_constant_override("line_spacing", 1)
 		add_child(_label)
 
 	if _lock_icon == null:
@@ -194,7 +208,7 @@ func _ensure_visuals() -> void:
 
 
 func _refresh_layout() -> void:
-	var quad_size: float = radius * 2.18
+	var quad_size: float = radius * 2.34
 	_sphere_rect.size = Vector2(quad_size, quad_size)
 	_sphere_rect.position = -_sphere_rect.size * 0.5
 
@@ -216,16 +230,16 @@ func _refresh_layout() -> void:
 	for line in lines:
 		max_chars = maxi(max_chars, str(line).length())
 
-	# Dynamically fit font size so long words never clip out of the circle
-	var base_font: float = radius * 0.36
+	# Dynamically fit bold word size matching reference circle occupancy without clipping
+	var base_font: float = radius * 0.42
 	if lines.size() >= 3:
-		base_font *= 0.80
+		base_font = radius * 0.27
 	elif lines.size() == 2:
-		base_font *= 0.90
-	var width_fit: float = (radius * 1.68) / maxf(float(max_chars) * 0.54, 1.0)
+		base_font = radius * 0.34
+	var width_fit: float = (radius * 1.72) / maxf(float(max_chars) * 0.56, 1.0)
 	var font_px: int = clampi(int(minf(base_font, width_fit)), 10, 22)
 	_label.add_theme_font_size_override("font_size", font_px)
-	_label.size = Vector2(radius * 1.85, radius * 1.85)
+	_label.size = Vector2(radius * 1.88, radius * 1.88)
 	_label.pivot_offset = _label.size * 0.5
 	_label.position = -_label.size * 0.5
 

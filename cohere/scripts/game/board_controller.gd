@@ -22,6 +22,7 @@ var _input_locked: bool = false
 var _dragging_id: int = -1
 var _drag_pointer_pos := Vector2.ZERO
 var _drag_start_pos := Vector2.ZERO
+var _drag_origin_pos := Vector2.ZERO
 var _drag_offset := Vector2.ZERO
 var _hover_target_id: int = -1
 var _tap_selected_id: int = -1
@@ -50,8 +51,8 @@ func configure_bounds(rect: Rect2) -> void:
 
 
 func _base_radius_from_width() -> void:
-	# ~4.6 bubbles comfortably across board width (matching 1220px Android density)
-	_base_bubble_radius = clampf(play_bounds.size.x / 10.6, 38.0, 64.0)
+	# ~5.1 bubbles comfortably across board width (matching 1220px Android density)
+	_base_bubble_radius = clampf(play_bounds.size.x / 10.9, 36.0, 62.0)
 
 
 func start_level(index: int) -> void:
@@ -151,6 +152,11 @@ func execute_booster_link() -> bool:
 	_sync_entity(keep_id)
 	if keep_node != null:
 		keep_node.play_merge_punch()
+		var spark_col := Color(0.88, 0.72, 1.0)
+		if keep_node.words.size() >= keep_node.required_size - 1:
+			spark_col = Color(0.45, 1.0, 0.68)
+		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 	_input_locked = false
 	_handle_events(events)
 	board_changed.emit(board)
@@ -214,6 +220,11 @@ func execute_booster_compass() -> bool:
 	_sync_entity(keep_id)
 	if keep_node != null:
 		keep_node.play_merge_punch()
+		var spark_col := Color(0.88, 0.72, 1.0)
+		if keep_node.words.size() >= keep_node.required_size - 1:
+			spark_col = Color(0.45, 1.0, 0.68)
+		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 	_input_locked = false
 	_handle_events(events)
 	board_changed.emit(board)
@@ -269,6 +280,7 @@ func _begin_pointer(screen_pos: Vector2) -> void:
 		return
 	_dragging_id = hit.bubble_id
 	_drag_start_pos = local_pos
+	_drag_origin_pos = hit.position
 	_drag_pointer_pos = local_pos
 	_drag_offset = hit.position - local_pos
 	hit.set_dragging(true)
@@ -390,7 +402,10 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 			keep_ent.play_error_flash()
 		if drop_ent != null:
 			drop_ent.play_error_flash()
-			if keep_ent != null:
+			var return_vec: Vector2 = _drag_origin_pos - drop_ent.position
+			if return_vec.length() > 16.0:
+				drop_ent.velocity += return_vec.normalized() * AnimationConfig.INVALID_REBOUND_IMPULSE
+			elif keep_ent != null:
 				var away: Vector2 = (drop_ent.position - keep_ent.position).normalized()
 				if away.length_squared() < 0.01:
 					away = Vector2.UP
@@ -423,6 +438,11 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 	_sync_entity(keep_id)
 	if keep_node != null:
 		keep_node.play_merge_punch()
+		var spark_col := Color(0.88, 0.72, 1.0)
+		if keep_node.words.size() >= keep_node.required_size - 1:
+			spark_col = Color(0.45, 1.0, 0.68)
+		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
@@ -525,7 +545,7 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 	if am != null and bubble_ids.size() > 1:
 		am.call("play_sfx", "wave")
 
-	var cols: int = clampi(int(floor(play_bounds.size.x / (_base_bubble_radius * 2.15))), 3, 5)
+	var cols: int = clampi(int(floor(play_bounds.size.x / (_base_bubble_radius * 2.08))), 4, 5)
 	for idx in bubble_ids.size():
 		var bid: int = int(bubble_ids[idx])
 		var data: Dictionary = _find_bubble_data(bid)
@@ -533,10 +553,25 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 			continue
 		var col: int = idx % cols
 		var row: int = idx / cols
-		var lane_w: float = (play_bounds.size.x - _base_bubble_radius * 2.2) / maxf(float(cols - 1), 1.0)
-		var spawn_x: float = play_bounds.position.x + _base_bubble_radius * 1.1 + float(col) * lane_w + _rng.randf_range(-12.0, 12.0)
-		var spawn_y: float = play_bounds.position.y + _base_bubble_radius * 0.4 - float(row) * (_base_bubble_radius * 2.05) - _rng.randf_range(0.0, 14.0)
+		var lane_w: float = (play_bounds.size.x - _base_bubble_radius * 2.1) / maxf(float(cols - 1), 1.0)
+		var hex_shift: float = (_base_bubble_radius * 0.42) if (row % 2 == 1) else 0.0
+		var spawn_x: float = clampf(play_bounds.position.x + _base_bubble_radius * 1.05 + float(col) * lane_w + hex_shift + _rng.randf_range(-8.0, 8.0), play_bounds.position.x + _base_bubble_radius, play_bounds.end.x - _base_bubble_radius)
+		var spawn_y: float = play_bounds.position.y + _base_bubble_radius * 0.45 - float(row) * (_base_bubble_radius * 1.92) - _rng.randf_range(0.0, 12.0)
 		_spawn_entity(data, Vector2(spawn_x, spawn_y))
+
+
+func _push_neighbors(origin_id: int, origin_pos: Vector2, reach: float, strength: float) -> void:
+	for id in _entities.keys():
+		if int(id) == origin_id:
+			continue
+		var ent: BubbleEntity = _entities[id]
+		if not is_instance_valid(ent) or ent.is_dragging:
+			continue
+		var diff: Vector2 = ent.position - origin_pos
+		var d: float = diff.length()
+		if d > 1.0 and d < reach:
+			var falloff: float = 1.0 - d / reach
+			ent.velocity += (diff / d) * strength * falloff
 
 
 func _spawn_entity(data: Dictionary, at: Vector2) -> void:

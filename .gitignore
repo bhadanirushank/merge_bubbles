@@ -6,9 +6,10 @@ cohere/export_presets.cfg
 *.bak
 user://
 
-# Reference / third-party binaries & recordings (excluded from source repo)
+# Reference / third-party binaries & raw extracted frame dumps (excluded from source repo)
 com.games.mergebubbles/
 rea-apk/
+reports/reference_video_analysis/
 *.apk
 *.aab
 *.mp4

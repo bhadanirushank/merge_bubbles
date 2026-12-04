@@ -249,32 +249,53 @@ func revive_with_moves(extra_moves: int) -> void:
 	board_changed.emit(board)
 
 
+# Once a drag is captured, receive its motion/release even over HUD Controls.
+# Only the initial press is unhandled input, so UI buttons retain priority.
+func _input(event: InputEvent) -> void:
+	if drag_session == null:
+		return
+	var pointer_id := drag_session.pointer_id
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.index == pointer_id and not st.pressed:
+			_active_touch_index = -1
+			if st.canceled:
+				cancel_active_drag(false)
+			else:
+				_end_pointer(st.position, st.index)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if sd.index == pointer_id:
+			_move_pointer(sd.position, sd.index)
+			get_viewport().set_input_as_handled()
+	elif pointer_id == -1 and event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			_end_pointer(mb.position, -1)
+			get_viewport().set_input_as_handled()
+	elif pointer_id == -1 and event is InputEventMouseMotion:
+		_move_pointer((event as InputEventMouseMotion).position, -1)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _input_locked or board.is_empty() or str(board.get("status", "")) != "playing":
+	if _input_locked or drag_session != null or board.is_empty() or str(board.get("status", "")) != "playing":
 		return
 
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
-		if st.pressed and _active_touch_index == -1:
-			_active_touch_index = st.index
+		if st.pressed and not st.canceled:
 			_begin_pointer(st.position, st.index)
-		elif not st.pressed and st.index == _active_touch_index:
-			_active_touch_index = -1
-			_end_pointer(st.position, st.index)
-	elif event is InputEventScreenDrag:
-		var sd := event as InputEventScreenDrag
-		if sd.index == _active_touch_index:
-			_move_pointer(sd.position, sd.index)
+			if drag_session != null:
+				_active_touch_index = st.index
+				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and _active_touch_index == -1:
-				_begin_pointer(mb.position, -1)
-			elif not mb.pressed:
-				_end_pointer(mb.position, -1)
-	elif event is InputEventMouseMotion:
-		if drag_session != null and drag_session.pointer_id == -1:
-			_move_pointer((event as InputEventMouseMotion).position, -1)
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_begin_pointer(mb.position, -1)
+			if drag_session != null:
+				get_viewport().set_input_as_handled()
 
 
 func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
@@ -338,9 +359,9 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 	if not session.moved_beyond_tap and drag_dist < AnimationConfig.DRAG_MIN_DISTANCE:
 		var gm := get_node_or_null("/root/GameManager")
 		var tap_assist: bool = bool(gm.call("get_setting", "tap_assist", false)) if gm != null else false
-		session.transition_to(DragSession.State.CANCELLED)
 		if tap_assist:
 			if _tap_selected_id == -1 or _tap_selected_id == session.bubble_id:
+				session.transition_to(DragSession.State.CANCELLED)
 				_tap_selected_id = session.bubble_id
 				drag_ent.play_nudge_bounce()
 				_return_bubble(session, drag_ent, 0.08)
@@ -348,11 +369,14 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 				var prev_id: int = _tap_selected_id
 				_tap_selected_id = -1
 				var prev_ent: BubbleEntity = _entities.get(prev_id)
-				if prev_ent != null and is_instance_valid(prev_ent):
+				if prev_ent != null and is_instance_valid(prev_ent) and not prev_ent.is_returning and not prev_ent.is_transforming:
+					session.transition_to(DragSession.State.VALIDATING_DROP)
 					_resolve_drop(session, drag_ent, prev_ent)
 				else:
+					session.transition_to(DragSession.State.CANCELLED)
 					_return_bubble(session, drag_ent, 0.08)
 		else:
+			session.transition_to(DragSession.State.CANCELLED)
 			drag_ent.play_nudge_bounce()
 			_return_bubble(session, drag_ent, 0.09)
 		return
@@ -368,7 +392,8 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
 		return
 
-	var target: BubbleEntity = _pick_drop_target(drag_ent)
+	# Resolve at the final finger position, not the smoothed visual position.
+	var target: BubbleEntity = _pick_drop_target(drag_ent, _drag_center(drag_ent, session, local_pos))
 	if target == null or target.bubble_id == session.bubble_id:
 		# Empty space or self drop -> clean cancel & exact return
 		session.transition_to(DragSession.State.CANCELLED)
@@ -420,12 +445,20 @@ func _update_hover_target() -> void:
 	if drag_ent == null:
 		_set_hover_target(-1)
 		return
-	var target: BubbleEntity = _pick_drop_target(drag_ent)
+	var target: BubbleEntity = _pick_drop_target(drag_ent, _drag_center(drag_ent, drag_session, _drag_pointer_pos))
 	var next_id: int = target.bubble_id if (target != null and target.is_interactable()) else -1
 	_set_hover_target(next_id)
 
 
-func _pick_drop_target(drag_ent: BubbleEntity) -> BubbleEntity:
+func _drag_center(ent: BubbleEntity, session: DragSession, pointer: Vector2) -> Vector2:
+	var desired := pointer + session.drag_offset
+	desired.x = clampf(desired.x, play_bounds.position.x + 6.0 + ent.radius * 0.6, play_bounds.end.x - 6.0 - ent.radius * 0.6)
+	desired.y = clampf(desired.y, play_bounds.position.y + ent.radius * 0.35, play_bounds.end.y - 4.0 - ent.radius * 0.25)
+	return desired
+
+
+func _pick_drop_target(drag_ent: BubbleEntity, at: Vector2 = Vector2.INF) -> BubbleEntity:
+	var center := drag_ent.position if at == Vector2.INF else at
 	var best: BubbleEntity = null
 	var best_dist: float = 99999.0
 	for id in _entities.keys():
@@ -435,7 +468,7 @@ func _pick_drop_target(drag_ent: BubbleEntity) -> BubbleEntity:
 		var other: BubbleEntity = _entities[bid]
 		if not is_instance_valid(other) or other.is_transforming or other.is_returning:
 			continue
-		var d: float = drag_ent.position.distance_to(other.position)
+		var d: float = center.distance_to(other.position)
 		var overlap_thresh: float = (drag_ent.radius + other.radius) * 0.88
 		if d <= overlap_thresh and d < best_dist:
 			best_dist = d
@@ -794,10 +827,9 @@ func _physics_process(delta: float) -> void:
 			if n.is_returning:
 				continue
 			if n.is_dragging:
-				var off: Vector2 = drag_session.drag_offset if drag_session != null else Vector2.ZERO
-				var desired: Vector2 = _drag_pointer_pos + off
-				desired.x = clampf(desired.x, left_w + n.radius * 0.6, right_w - n.radius * 0.6)
-				desired.y = clampf(desired.y, play_bounds.position.y + n.radius * 0.35, floor_y - n.radius * 0.25)
+				if drag_session == null:
+					continue
+				var desired := _drag_center(n, drag_session, _drag_pointer_pos)
 				var prev: Vector2 = n.position
 				n.position = n.position.lerp(desired, clampf(sub_dt * AnimationConfig.DRAG_FOLLOW_SPEED, 0.0, 1.0))
 				n.velocity = (n.position - prev) / maxf(sub_dt, 0.001) * 0.25

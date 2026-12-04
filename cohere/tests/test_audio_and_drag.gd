@@ -203,6 +203,47 @@ func _run() -> void:
 		if ent_check != null:
 			_check(float(ent_check.call("_get_shader_float", "error_flash", 0.0)) <= 0.01, "Error flash must auto-clear to 0")
 
+	# Rapid release without waiting for the smoothed visual bubble to catch up.
+	var fast_pair := _find_diff_pair(bc)
+	_check(not fast_pair.is_empty(), "Fast-release test requires an incompatible pair")
+	if not fast_pair.is_empty():
+		var fast_src: BubbleEntity = fast_pair[0]
+		var fast_dst: BubbleEntity = fast_pair[1]
+		var fast_origin := fast_src.position
+		var fast_moves := int(bc.board["moves"])
+		am.call("reset_play_counts")
+		bc.call("_begin_pointer", bc.to_global(fast_origin), 0)
+		bc.call("_move_pointer", bc.to_global(fast_dst.position), 0)
+		# No physics frame between movement and release.
+		bc.call("_end_pointer", bc.to_global(fast_dst.position), 0)
+		_check(int(bc.board["moves"]) == fast_moves - 1, "Fast invalid release must resolve at final finger position")
+		_check(int(am.call("get_play_count", "error")) == 1, "Fast invalid release must play rejection exactly once")
+		await _wait_seconds(0.24)
+		_check(fast_src.position.distance_to(fast_origin) <= 1.2, "Fast invalid release returns to saved origin")
+
+		# Explicit cancelled touch must not merge or spend a move.
+		var cancel_origin := fast_src.position
+		var cancel_moves := int(bc.board["moves"])
+		bc.call("_begin_pointer", bc.to_global(cancel_origin), 0)
+		bc.call("_move_pointer", bc.to_global(fast_dst.position), 0)
+		var cancelled := InputEventScreenTouch.new()
+		cancelled.index = 0
+		cancelled.position = bc.to_global(fast_dst.position)
+		cancelled.pressed = false
+		cancelled.canceled = true
+		bc.call("_input", cancelled)
+		_check(bc.drag_session == null, "Cancelled touch must clear active drag")
+		_check(int(bc.board["moves"]) == cancel_moves, "Cancelled touch must not spend a move")
+		await _wait_seconds(0.24)
+		_check(fast_src.position.distance_to(cancel_origin) <= 1.2, "Cancelled touch returns to saved origin")
+
+	# Priority saturation: a hover cannot evict a currently playing critical voice.
+	if music_player != null:
+		var voice_pool: Array[AudioStreamPlayer] = [music_player]
+		music_player.set_meta(&"priority", 100)
+		_check(am.call("_acquire_player", voice_pool, 15, true) == null, "Low-priority SFX must not interrupt a high-priority voice")
+		music_player.remove_meta(&"priority")
+
 	# 5. Empty-space drop & outside-board drop -> 0 moves spent, exact origin return
 	var sample_b: Dictionary = bc.board["bubbles"][0]
 	var sample_ent: BubbleEntity = bc.get_bubble_entity(int(sample_b["id"]))

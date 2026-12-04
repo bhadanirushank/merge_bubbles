@@ -143,6 +143,8 @@ func _notification(what: int) -> void:
 		_paused_by_app = true
 		if _music_player != null and _music_player.playing:
 			_music_player.stream_paused = true
+		for player in _sfx_pool + _ui_pool:
+			player.stop()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_paused_by_app = false
 		if _music_player != null:
@@ -229,7 +231,7 @@ func apply_settings(music_on: bool, sfx_on: bool) -> void:
 
 
 func start_music() -> void:
-	if not music_enabled:
+	if not music_enabled or _paused_by_app:
 		return
 	var stream: AudioStream = _cache.get("music")
 	if stream == null:
@@ -288,6 +290,8 @@ func play_ui(key: String = "click", pitch: float = 1.0) -> void:
 
 
 func _trigger_pooled(key: String, pitch: float, pool: Array[AudioStreamPlayer], is_sfx: bool) -> void:
+	if not sfx_enabled or _paused_by_app or pool.is_empty():
+		return
 	var now_ms := Time.get_ticks_msec()
 	var cooldown: int = int(COOLDOWN_MS.get(key, DEFAULT_COOLDOWN_MS))
 	var prev_ms: int = int(_last_play_ms.get(key, -999999))
@@ -298,16 +302,12 @@ func _trigger_pooled(key: String, pitch: float, pool: Array[AudioStreamPlayer], 
 	if stream == null:
 		return
 
-	_last_play_ms[key] = now_ms
-	_play_counts[key] = int(_play_counts.get(key, 0)) + 1
-
-	if not sfx_enabled or pool.is_empty():
-		return
-
 	var prio: int = int(PRIORITIES.get(key, 40))
 	var player := _acquire_player(pool, prio, is_sfx)
 	if player == null:
 		return
+	_last_play_ms[key] = now_ms
+	_play_counts[key] = int(_play_counts.get(key, 0)) + 1
 
 	var final_pitch := clampf(pitch, 0.72, 1.65)
 	var jitter: float = float(PITCH_JITTER.get(key, 0.0))
@@ -335,8 +335,5 @@ func _acquire_player(pool: Array[AudioStreamPlayer], req_prio: int, is_sfx: bool
 			best_idx = i
 	if best_idx >= 0:
 		return pool[best_idx]
-	if is_sfx:
-		_sfx_rr = (_sfx_rr + 1) % pool.size()
-		return pool[_sfx_rr]
-	_ui_rr = (_ui_rr + 1) % pool.size()
-	return pool[_ui_rr]
+	# A low-priority hover/click must never cut off a higher-priority reward.
+	return null

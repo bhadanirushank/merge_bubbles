@@ -22,13 +22,15 @@ const DRAG_ALPHA := 0.92
 const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
 
-# Merge & error timings (Measured 60fps: Butter+Flour ~11 frames, Invalid ~48 frames)
+# Merge & error timings (Measured 60fps/30fps: Butter+Flour ~11 frames, Skincare return ~5 frames = 167ms, Invalid fade ~730ms)
 const MERGE_CONVERGE_TIME := 0.085
 const MERGE_PUNCH_SCALE := Vector2(1.16, 0.88)
 const MERGE_PUNCH_TIME := 0.20
-const INVALID_FLASH_HOLD := 0.20
-const INVALID_FLASH_FADE := 0.60
-const INVALID_REBOUND_IMPULSE := 340.0
+const INVALID_FLASH_HOLD := 0.16
+const INVALID_FLASH_FADE := 0.58
+const INVALID_RETURN_TIME := 0.18
+const CANCEL_RETURN_TIME := 0.15
+const INVALID_REBOUND_IMPULSE := 0.0
 
 # Category & subcategory timings (Measured)
 const CAT_WORDS_FADE_TIME := 0.50

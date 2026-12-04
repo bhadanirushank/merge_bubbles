@@ -20,6 +20,7 @@ var is_scrambled: bool = false
 var velocity := Vector2.ZERO
 var radius: float = 48.0
 var is_dragging: bool = false
+var is_returning: bool = false
 var is_transforming: bool = false
 
 var _sphere_rect: ColorRect
@@ -29,6 +30,7 @@ var _lock_icon: Sprite2D
 var _state_tween: Tween
 var _punch_tween: Tween
 var _drag_tween: Tween
+var _return_tween: Tween
 var _error_tween: Tween
 var _display_override: String = ""
 var _base_radius: float = 48.0
@@ -76,12 +78,22 @@ func set_display_override(text_override: String) -> void:
 
 
 func is_interactable() -> bool:
-	return not is_transforming and frozen_layers <= 0 and not is_locked
+	return not is_transforming and not is_returning and frozen_layers <= 0 and not is_locked
+
+
+func cancel_active_tweens() -> void:
+	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween]:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	if _mat != null:
+		_mat.set_shader_parameter("error_flash", 0.0)
+		_mat.set_shader_parameter("select_glow", 0.0)
+		_mat.set_shader_parameter("drag_alpha", 1.0)
 
 
 func set_dragging(dragging: bool) -> void:
 	is_dragging = dragging
-	z_index = 40 if dragging else 1
+	z_index = 45 if dragging else 1
 	if _mat == null:
 		return
 	if _drag_tween != null and _drag_tween.is_valid():
@@ -90,6 +102,35 @@ func set_dragging(dragging: bool) -> void:
 	_drag_tween.tween_property(self, "scale", Vector2.ONE * (AnimationConfig.DRAG_PICKUP_SCALE if dragging else 1.0), AnimationConfig.DRAG_PICKUP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_drag_tween.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), AnimationConfig.DRAG_ALPHA if dragging else 1.0, AnimationConfig.DRAG_PICKUP_TIME)
 	_drag_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 1.0 if dragging else 0.0, AnimationConfig.DRAG_PICKUP_TIME)
+
+
+func play_return_to_origin(session: DragSession, duration: float, on_finished: Callable) -> void:
+	is_dragging = false
+	is_returning = true
+	velocity = Vector2.ZERO
+	z_index = 42
+	if _drag_tween != null and _drag_tween.is_valid():
+		_drag_tween.kill()
+	if _return_tween != null and _return_tween.is_valid():
+		_return_tween.kill()
+	_return_tween = create_tween().set_parallel(true)
+	_return_tween.tween_property(self, "position", session.origin_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_return_tween.tween_property(self, "scale", session.origin_scale, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_return_tween.tween_property(self, "rotation", session.origin_rotation, duration)
+	if _mat != null:
+		_return_tween.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), 1.0, duration * 0.7)
+		_return_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 0.0, duration * 0.6)
+	_return_tween.chain().tween_callback(func() -> void:
+		if is_instance_valid(self):
+			position = session.origin_pos
+			rotation = session.origin_rotation
+			scale = session.origin_scale
+			z_index = session.origin_z_index
+			velocity = Vector2.ZERO
+			is_returning = false
+		if on_finished.is_valid():
+			on_finished.call()
+	)
 
 
 func set_hover_highlight(active: bool) -> void:
@@ -167,7 +208,7 @@ func _process(_delta: float) -> void:
 		return
 	var bob: float = sin(Time.get_ticks_msec() / 460.0 + float(bubble_id) * 1.37) * 1.4
 	_label.position.y = -_label.size.y * 0.5 + bob
-	if _mat != null and not is_dragging:
+	if _mat != null and not is_dragging and not is_returning:
 		var spd: float = clampf(velocity.length() / 420.0, 0.0, 0.12)
 		var sx: float = 1.0 - spd * 0.45
 		var sy: float = 1.0 + spd * 0.45

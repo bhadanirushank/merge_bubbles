@@ -250,6 +250,7 @@ func _build_ui() -> void:
 
 	_play_btn = UITheme.make_button("Level 1", "green", Vector2(150, 62), 26, 24)
 	_play_btn.name = "PlayLevelButton"
+	_play_btn.set_meta(&"ui_sound_override", "play_start")
 	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
 	pf_pad.add_child(_play_btn)

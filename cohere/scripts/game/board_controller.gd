@@ -9,6 +9,7 @@ signal board_changed(board: Dictionary)
 signal category_popped(title: String, world_pos: Vector2)
 signal streak_reward_triggered(bonus: int)
 signal tutorial_step_advanced(step: String)
+signal bubble_returned(bubble_id: int, origin_pos: Vector2, landed_pos: Vector2)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -19,11 +20,9 @@ var particles: ParticleManager
 
 var _entities: Dictionary = {} # bubble_id -> BubbleEntity
 var _input_locked: bool = false
-var _dragging_id: int = -1
+var drag_session: DragSession = null
+var _returning_slots: Dictionary = {} # bubble_id -> { "pos": Vector2, "radius": float }
 var _drag_pointer_pos := Vector2.ZERO
-var _drag_start_pos := Vector2.ZERO
-var _drag_origin_pos := Vector2.ZERO
-var _drag_offset := Vector2.ZERO
 var _hover_target_id: int = -1
 var _tap_selected_id: int = -1
 var _active_touch_index: int = -1
@@ -32,6 +31,7 @@ var _base_bubble_radius: float = 48.0
 var _pop_queue: Array[int] = []
 var _hint_clear_timer: float = 0.0
 var _hint_ids: Array[int] = []
+var _low_moves_warned: bool = false
 
 
 func _ready() -> void:
@@ -39,10 +39,15 @@ func _ready() -> void:
 	add_child(particles)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_active_drag(true)
+
+
 func lock_input(locked: bool) -> void:
 	_input_locked = locked
-	if locked and _dragging_id != -1:
-		_cancel_drag()
+	if locked:
+		cancel_active_drag(false)
 
 
 func configure_bounds(rect: Rect2) -> void:
@@ -57,13 +62,16 @@ func _base_radius_from_width() -> void:
 
 func start_level(index: int) -> void:
 	level_index = index
-	_cancel_drag()
+	cancel_active_drag(true)
+	_returning_slots.clear()
 	_tap_selected_id = -1
 	_pop_queue.clear()
 	_hint_ids.clear()
+	_low_moves_warned = false
 	for id in _entities.keys():
 		var node: BubbleEntity = _entities[id]
 		if is_instance_valid(node):
+			node.cancel_active_tweens()
 			node.queue_free()
 	_entities.clear()
 
@@ -232,8 +240,12 @@ func execute_booster_compass() -> bool:
 
 
 func revive_with_moves(extra_moves: int) -> void:
+	_low_moves_warned = false
 	var res: Dictionary = MergeRuleEngine.revive_add_moves(board, extra_moves)
 	board = res["board"]
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("play_sfx", "revive")
 	board_changed.emit(board)
 
 
@@ -245,31 +257,35 @@ func _unhandled_input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		if st.pressed and _active_touch_index == -1:
 			_active_touch_index = st.index
-			_begin_pointer(st.position)
+			_begin_pointer(st.position, st.index)
 		elif not st.pressed and st.index == _active_touch_index:
 			_active_touch_index = -1
-			_end_pointer(st.position)
+			_end_pointer(st.position, st.index)
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if sd.index == _active_touch_index:
-			_move_pointer(sd.position)
+			_move_pointer(sd.position, sd.index)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_begin_pointer(mb.position)
-			else:
-				_end_pointer(mb.position)
+			if mb.pressed and _active_touch_index == -1:
+				_begin_pointer(mb.position, -1)
+			elif not mb.pressed:
+				_end_pointer(mb.position, -1)
 	elif event is InputEventMouseMotion:
-		if _dragging_id != -1:
-			_move_pointer((event as InputEventMouseMotion).position)
+		if drag_session != null and drag_session.pointer_id == -1:
+			_move_pointer((event as InputEventMouseMotion).position, -1)
 
 
-func _begin_pointer(screen_pos: Vector2) -> void:
+func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if drag_session != null:
+		return
 	var local_pos: Vector2 = to_local(screen_pos)
 	var hit: BubbleEntity = _pick_topmost(local_pos)
 	if hit == null:
 		_tap_selected_id = -1
+		return
+	if hit.is_returning or hit.is_transforming:
 		return
 	if hit.is_scrambled:
 		var u_res: Dictionary = MergeRuleEngine.unscramble_bubble(board, hit.bubble_id)
@@ -277,12 +293,13 @@ func _begin_pointer(screen_pos: Vector2) -> void:
 		_sync_entity(hit.bubble_id)
 	if not hit.is_interactable():
 		hit.play_error_flash()
+		var am_dis := get_node_or_null("/root/AudioManager")
+		if am_dis != null:
+			am_dis.call("play_sfx", "ui_disabled")
 		return
-	_dragging_id = hit.bubble_id
-	_drag_start_pos = local_pos
-	_drag_origin_pos = hit.position
+
+	drag_session = DragSession.capture(hit, local_pos, pointer_id)
 	_drag_pointer_pos = local_pos
-	_drag_offset = hit.position - local_pos
 	hit.set_dragging(true)
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
@@ -292,83 +309,138 @@ func _begin_pointer(screen_pos: Vector2) -> void:
 		hm.call("pulse_grab")
 
 
-func _move_pointer(screen_pos: Vector2) -> void:
-	if _dragging_id == -1:
+func _move_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if drag_session == null or drag_session.pointer_id != pointer_id:
 		return
 	_drag_pointer_pos = to_local(screen_pos)
+	if not drag_session.moved_beyond_tap and drag_session.drag_start_pos.distance_to(_drag_pointer_pos) >= AnimationConfig.DRAG_MIN_DISTANCE:
+		drag_session.moved_beyond_tap = true
+		drag_session.transition_to(DragSession.State.DRAGGING)
 	_update_hover_target()
 
 
-func _end_pointer(screen_pos: Vector2) -> void:
-	if _dragging_id == -1:
+func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if drag_session == null or drag_session.pointer_id != pointer_id:
 		return
-	var local_pos: Vector2 = to_local(screen_pos)
-	_drag_pointer_pos = local_pos
-	_update_hover_target()
-
-	var drag_ent: BubbleEntity = _entities.get(_dragging_id)
-	var drag_dist: float = _drag_start_pos.distance_to(local_pos)
-	var target_id: int = _hover_target_id
-	var dragged_id: int = _dragging_id
-
-	if drag_ent != null:
-		drag_ent.set_dragging(false)
-	_dragging_id = -1
+	var session := drag_session
+	drag_session = null
 	_set_hover_target(-1)
 
+	var local_pos: Vector2 = to_local(screen_pos)
+	_drag_pointer_pos = local_pos
+	var drag_ent: BubbleEntity = _entities.get(session.bubble_id)
+	if drag_ent == null or not is_instance_valid(drag_ent):
+		return
+
+	var drag_dist: float = session.drag_start_pos.distance_to(local_pos)
+
 	# Quick tap without drag: playful bounce (or optional tap-assist accessibility)
-	if drag_dist < AnimationConfig.DRAG_MIN_DISTANCE:
+	if not session.moved_beyond_tap and drag_dist < AnimationConfig.DRAG_MIN_DISTANCE:
 		var gm := get_node_or_null("/root/GameManager")
 		var tap_assist: bool = bool(gm.call("get_setting", "tap_assist", false)) if gm != null else false
+		session.transition_to(DragSession.State.CANCELLED)
 		if tap_assist:
-			if _tap_selected_id == -1 or _tap_selected_id == dragged_id:
-				_tap_selected_id = dragged_id
-				if drag_ent != null:
-					drag_ent.play_nudge_bounce()
+			if _tap_selected_id == -1 or _tap_selected_id == session.bubble_id:
+				_tap_selected_id = session.bubble_id
+				drag_ent.play_nudge_bounce()
+				_return_bubble(session, drag_ent, 0.08)
 			else:
 				var prev_id: int = _tap_selected_id
 				_tap_selected_id = -1
-				_attempt_merge(dragged_id, prev_id)
+				var prev_ent: BubbleEntity = _entities.get(prev_id)
+				if prev_ent != null and is_instance_valid(prev_ent):
+					_resolve_drop(session, drag_ent, prev_ent)
+				else:
+					_return_bubble(session, drag_ent, 0.08)
 		else:
-			if drag_ent != null:
-				drag_ent.play_nudge_bounce()
+			drag_ent.play_nudge_bounce()
+			_return_bubble(session, drag_ent, 0.09)
 		return
 
 	_tap_selected_id = -1
-	if target_id != -1 and target_id != dragged_id:
-		_attempt_merge(target_id, dragged_id)
+
+	# Released outside playable board bounds -> clean cancel & exact return
+	if not play_bounds.grow(10.0).has_point(local_pos):
+		session.transition_to(DragSession.State.CANCELLED)
+		var am_out := get_node_or_null("/root/AudioManager")
+		if am_out != null:
+			am_out.call("play_sfx", "deselect")
+		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		return
+
+	var target: BubbleEntity = _pick_drop_target(drag_ent)
+	if target == null or target.bubble_id == session.bubble_id:
+		# Empty space or self drop -> clean cancel & exact return
+		session.transition_to(DragSession.State.CANCELLED)
+		var am_emp := get_node_or_null("/root/AudioManager")
+		if am_emp != null:
+			am_emp.call("play_sfx", "deselect")
+		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		return
+
+	session.transition_to(DragSession.State.VALIDATING_DROP)
+	session.drop_target_id = target.bubble_id
+	_resolve_drop(session, drag_ent, target)
+
+
+func cancel_active_drag(instant: bool = false) -> void:
+	_active_touch_index = -1
+	_set_hover_target(-1)
+	if drag_session == null:
+		return
+	var session := drag_session
+	drag_session = null
+	session.transition_to(DragSession.State.CANCELLED)
+	var ent: BubbleEntity = _entities.get(session.bubble_id)
+	if ent == null or not is_instance_valid(ent):
+		return
+	if instant:
+		ent.is_dragging = false
+		ent.is_returning = false
+		ent.position = session.origin_pos
+		ent.rotation = session.origin_rotation
+		ent.scale = session.origin_scale
+		ent.z_index = session.origin_z_index
+		ent.velocity = Vector2.ZERO
+		ent.cancel_active_tweens()
+		session.transition_to(DragSession.State.IDLE)
+	else:
+		_return_bubble(session, ent, AnimationConfig.CANCEL_RETURN_TIME)
 
 
 func _cancel_drag() -> void:
-	if _dragging_id != -1:
-		var ent: BubbleEntity = _entities.get(_dragging_id)
-		if ent != null:
-			ent.set_dragging(false)
-	_dragging_id = -1
-	_active_touch_index = -1
-	_set_hover_target(-1)
+	cancel_active_drag(true)
 
 
 func _update_hover_target() -> void:
-	var drag_ent: BubbleEntity = _entities.get(_dragging_id)
+	if drag_session == null:
+		_set_hover_target(-1)
+		return
+	var drag_ent: BubbleEntity = _entities.get(drag_session.bubble_id)
 	if drag_ent == null:
 		_set_hover_target(-1)
 		return
-	var best_id: int = -1
+	var target: BubbleEntity = _pick_drop_target(drag_ent)
+	var next_id: int = target.bubble_id if (target != null and target.is_interactable()) else -1
+	_set_hover_target(next_id)
+
+
+func _pick_drop_target(drag_ent: BubbleEntity) -> BubbleEntity:
+	var best: BubbleEntity = null
 	var best_dist: float = 99999.0
 	for id in _entities.keys():
 		var bid: int = int(id)
-		if bid == _dragging_id:
+		if bid == drag_ent.bubble_id:
 			continue
 		var other: BubbleEntity = _entities[bid]
-		if not is_instance_valid(other) or not other.is_interactable():
+		if not is_instance_valid(other) or other.is_transforming or other.is_returning:
 			continue
 		var d: float = drag_ent.position.distance_to(other.position)
-		var overlap_thresh: float = (drag_ent.radius + other.radius) * 0.85
+		var overlap_thresh: float = (drag_ent.radius + other.radius) * 0.88
 		if d <= overlap_thresh and d < best_dist:
 			best_dist = d
-			best_id = bid
-	_set_hover_target(best_id)
+			best = other
+	return best
 
 
 func _set_hover_target(next_id: int) -> void:
@@ -383,50 +455,114 @@ func _set_hover_target(next_id: int) -> void:
 		var cur: BubbleEntity = _entities.get(_hover_target_id)
 		if cur != null:
 			cur.set_hover_highlight(true)
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null:
+				am.call("play_sfx", "hover")
+
+
+func _resolve_drop(session: DragSession, drag_ent: BubbleEntity, target: BubbleEntity) -> void:
+	var res: Dictionary = MergeRuleEngine.merge(board, target.bubble_id, drag_ent.bubble_id)
+	var events: Array = res["events"]
+	if events.is_empty():
+		session.transition_to(DragSession.State.CANCELLED)
+		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		return
+
+	var ev0_type: String = str((events[0] as Dictionary).get("type", ""))
+	if ev0_type == "blocked" or ev0_type == "ignored" or ev0_type == "self_drop":
+		session.transition_to(DragSession.State.REJECTED)
+		if ev0_type == "blocked":
+			target.play_error_flash()
+			drag_ent.play_error_flash()
+			var am_blk := get_node_or_null("/root/AudioManager")
+			if am_blk != null:
+				am_blk.call("play_sfx", "ui_disabled")
+		_return_bubble(session, drag_ent, AnimationConfig.INVALID_RETURN_TIME)
+		return
+
+	if ev0_type == "rejected":
+		session.transition_to(DragSession.State.REJECTED)
+		board = res["board"]
+		target.play_error_flash()
+		drag_ent.play_error_flash()
+		var am_err := get_node_or_null("/root/AudioManager")
+		if am_err != null:
+			am_err.call("play_sfx", "error")
+		var hm_err := get_node_or_null("/root/HapticManager")
+		if hm_err != null:
+			hm_err.call("pulse_error")
+
+		var has_failed := false
+		var non_fail_events: Array = []
+		for ev in events:
+			if str((ev as Dictionary)["type"]) == "failed":
+				has_failed = true
+			else:
+				non_fail_events.append(ev)
+		_handle_events(non_fail_events)
+		board_changed.emit(board)
+		_check_low_moves_audio()
+		_return_bubble(session, drag_ent, AnimationConfig.INVALID_RETURN_TIME, has_failed)
+		return
+
+	# Valid merge!
+	session.transition_to(DragSession.State.MERGING)
+	session.slot_reserved = false
+	drag_ent.is_dragging = false
+	_commit_valid_merge(target.bubble_id, drag_ent.bubble_id, res)
+	session.transition_to(DragSession.State.MERGE_COMPLETE)
+	session.transition_to(DragSession.State.IDLE)
+
+
+func _return_bubble(session: DragSession, drag_ent: BubbleEntity, duration: float, emit_fail_after: bool = false) -> void:
+	session.transition_to(DragSession.State.RETURNING_TO_ORIGIN)
+	_returning_slots[session.bubble_id] = {"pos": session.origin_pos, "radius": session.origin_radius}
+	drag_ent.play_return_to_origin(session, duration, func() -> void:
+		_returning_slots.erase(session.bubble_id)
+		session.transition_to(DragSession.State.IDLE)
+		var landed := drag_ent.position if is_instance_valid(drag_ent) else session.origin_pos
+		bubble_returned.emit(session.bubble_id, session.origin_pos, landed)
+		if emit_fail_after and not board.is_empty():
+			level_failed.emit()
+	)
 
 
 func _attempt_merge(keep_id: int, drop_id: int) -> void:
 	var res: Dictionary = MergeRuleEngine.merge(board, keep_id, drop_id)
 	var events: Array = res["events"]
-	var rejected := false
-	for ev in events:
-		if str((ev as Dictionary)["type"]) == "rejected":
-			rejected = true
-			break
-
-	board = res["board"]
-	if rejected:
+	if events.is_empty():
+		return
+	var ev0_type: String = str((events[0] as Dictionary).get("type", ""))
+	if ev0_type == "rejected" or ev0_type == "blocked":
+		board = res["board"]
 		var keep_ent: BubbleEntity = _entities.get(keep_id)
 		var drop_ent: BubbleEntity = _entities.get(drop_id)
 		if keep_ent != null:
 			keep_ent.play_error_flash()
 		if drop_ent != null:
 			drop_ent.play_error_flash()
-			var return_vec: Vector2 = _drag_origin_pos - drop_ent.position
-			if return_vec.length() > 16.0:
-				drop_ent.velocity += return_vec.normalized() * AnimationConfig.INVALID_REBOUND_IMPULSE
-			elif keep_ent != null:
-				var away: Vector2 = (drop_ent.position - keep_ent.position).normalized()
-				if away.length_squared() < 0.01:
-					away = Vector2.UP
-				drop_ent.velocity += away * AnimationConfig.INVALID_REBOUND_IMPULSE
 		var am := get_node_or_null("/root/AudioManager")
 		if am != null:
-			am.call("play_sfx", "error")
+			am.call("play_sfx", "error" if ev0_type == "rejected" else "ui_disabled")
 		var hm := get_node_or_null("/root/HapticManager")
 		if hm != null:
 			hm.call("pulse_error")
 		_handle_events(events)
 		board_changed.emit(board)
+		_check_low_moves_audio()
 		return
+	_commit_valid_merge(keep_id, drop_id, res)
 
-	# Valid merge! Animate drop_ent smoothly into keep_ent, then free drop_ent
+
+func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
+	var events: Array = res["events"]
+	board = res["board"]
 	_clear_hints()
 	var keep_node: BubbleEntity = _entities.get(keep_id)
 	var drop_node: BubbleEntity = _entities.get(drop_id)
 	if drop_node != null and keep_node != null:
 		_entities.erase(drop_id)
-		drop_node.z_index = 45
+		drop_node.z_index = 46
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(drop_node, "position", keep_node.position, AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_property(drop_node, "scale", Vector2(0.2, 0.2), AnimationConfig.MERGE_CONVERGE_TIME)
@@ -436,20 +572,23 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 		_remove_entity(drop_id)
 
 	_sync_entity(keep_id)
+	var is_green_partial := false
 	if keep_node != null:
 		keep_node.play_merge_punch()
-		var spark_col := Color(0.88, 0.72, 1.0)
-		if keep_node.words.size() >= keep_node.required_size - 1:
-			spark_col = Color(0.45, 1.0, 0.68)
+		is_green_partial = keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
+		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
-		var step: int = int(board.get("streak", 1))
-		if step == 0:
-			step = int(board.get("streak_required", 5))
-		am.call("play_merge_streak", step)
+		if is_green_partial:
+			am.call("play_sfx", "partial_green")
+		else:
+			var step: int = int(board.get("streak", 1))
+			if step == 0:
+				step = int(board.get("streak_required", 5))
+			am.call("play_merge_streak", step)
 	var hm := get_node_or_null("/root/HapticManager")
 	if hm != null:
 		hm.call("pulse_merge")
@@ -457,6 +596,18 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 	tutorial_step_advanced.emit("merged")
 	_handle_events(events)
 	board_changed.emit(board)
+	_check_low_moves_audio()
+
+
+func _check_low_moves_audio() -> void:
+	if _low_moves_warned or str(board.get("status", "")) != "playing":
+		return
+	var moves_left: int = int(board.get("moves", 0))
+	if moves_left > 0 and moves_left <= 5:
+		_low_moves_warned = true
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null:
+			am.call("play_sfx", "low_moves")
 
 
 func _handle_events(events: Array) -> void:
@@ -529,7 +680,7 @@ func _begin_category_sequence(event: Dictionary) -> void:
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
-		am.call("play_sfx", "pop")
+		am.call("play_sfx", "subcat_transform" if is_subcat else "pop")
 	var hm := get_node_or_null("/root/HapticManager")
 	if hm != null:
 		hm.call("pulse_pop")
@@ -627,6 +778,12 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(ent):
 			nodes.append(ent)
 
+	var reserved_slots: Array[Dictionary] = []
+	if drag_session != null and drag_session.slot_reserved:
+		reserved_slots.append({"pos": drag_session.origin_pos, "radius": drag_session.origin_radius})
+	for slot in _returning_slots.values():
+		reserved_slots.append(slot)
+
 	var sub_dt: float = delta / float(AnimationConfig.PHYSICS_SUBSTEPS)
 	var left_w: float = play_bounds.position.x + 6.0
 	var right_w: float = play_bounds.end.x - 6.0
@@ -634,13 +791,16 @@ func _physics_process(delta: float) -> void:
 
 	for _step in AnimationConfig.PHYSICS_SUBSTEPS:
 		for n in nodes:
+			if n.is_returning:
+				continue
 			if n.is_dragging:
-				var desired: Vector2 = _drag_pointer_pos + _drag_offset
-				desired.x = clampf(desired.x, left_w + n.radius, right_w - n.radius)
-				desired.y = clampf(desired.y, play_bounds.position.y + n.radius * 0.5, floor_y - n.radius * 0.4)
+				var off: Vector2 = drag_session.drag_offset if drag_session != null else Vector2.ZERO
+				var desired: Vector2 = _drag_pointer_pos + off
+				desired.x = clampf(desired.x, left_w + n.radius * 0.6, right_w - n.radius * 0.6)
+				desired.y = clampf(desired.y, play_bounds.position.y + n.radius * 0.35, floor_y - n.radius * 0.25)
 				var prev: Vector2 = n.position
 				n.position = n.position.lerp(desired, clampf(sub_dt * AnimationConfig.DRAG_FOLLOW_SPEED, 0.0, 1.0))
-				n.velocity = (n.position - prev) / maxf(sub_dt, 0.001) * 0.35
+				n.velocity = (n.position - prev) / maxf(sub_dt, 0.001) * 0.25
 				continue
 
 			n.velocity.y += AnimationConfig.GRAVITY * sub_dt
@@ -667,15 +827,15 @@ func _physics_process(delta: float) -> void:
 				n.position.y = play_bounds.position.y + n.radius
 				n.velocity.y = absf(n.velocity.y) * 0.15
 
-		# Pairwise soft elastic circle resolution with normal-only impulse damping
+		# Pairwise soft elastic circle resolution (excluding dragged & returning visual proxies)
 		var count: int = nodes.size()
 		for i in count:
 			var a: BubbleEntity = nodes[i]
-			if a.is_dragging:
+			if a.is_dragging or a.is_returning:
 				continue
 			for j in range(i + 1, count):
 				var b: BubbleEntity = nodes[j]
-				if b.is_dragging:
+				if b.is_dragging or b.is_returning:
 					continue
 				var diff: Vector2 = b.position - a.position
 				var dist_sq: float = diff.length_squared()
@@ -696,9 +856,24 @@ func _physics_process(delta: float) -> void:
 						a.velocity.x *= 0.995
 						b.velocity.x *= 0.995
 
+			# Keep reserved origin slots clear using symmetric contact compliance
+			for slot in reserved_slots:
+				var s_pos: Vector2 = slot["pos"]
+				var s_rad: float = float(slot["radius"])
+				var s_diff: Vector2 = a.position - s_pos
+				var s_min: float = (a.radius + s_rad) * AnimationConfig.SOFT_OVERLAP_FACTOR
+				var s_dist_sq: float = s_diff.length_squared()
+				if s_dist_sq < s_min * s_min:
+					var s_dist: float = sqrt(s_dist_sq)
+					var s_norm: Vector2 = s_diff / s_dist if s_dist > 0.01 else Vector2.UP
+					a.position += s_norm * ((s_min - s_dist) * 0.46)
+					var svn: float = a.velocity.dot(s_norm)
+					if svn < 0.0:
+						a.velocity -= s_norm * svn * 0.92
+
 	# Sleep micro-jitter clamp
 	for n in nodes:
-		if not n.is_dragging and n.velocity.length() < AnimationConfig.SLEEP_SPEED_THRESHOLD and n.position.y >= floor_y - n.radius - 2.0:
+		if not n.is_dragging and not n.is_returning and n.velocity.length() < AnimationConfig.SLEEP_SPEED_THRESHOLD and n.position.y >= floor_y - n.radius - 2.0:
 			n.velocity = Vector2.ZERO
 
 

@@ -187,11 +187,14 @@ static func attach_press_bounce(btn: BaseButton) -> void:
 		btn.pivot_offset = btn.size * 0.5
 	)
 	btn.button_down.connect(func() -> void:
-		if btn.disabled:
-			return
 		var am := btn.get_node_or_null("/root/AudioManager")
-		if am != null:
-			am.call("play_ui", "click")
+		if btn.disabled:
+			if am != null and not bool(btn.get_meta(&"suppress_disabled_click", false)):
+				am.call("play_ui", "ui_disabled")
+			return
+		if am != null and not bool(btn.get_meta(&"suppress_default_click", false)):
+			var override_key: String = str(btn.get_meta(&"ui_sound_override", "click"))
+			am.call("play_ui", override_key)
 		var hm := btn.get_node_or_null("/root/HapticManager")
 		if hm != null:
 			hm.call("pulse_ui")

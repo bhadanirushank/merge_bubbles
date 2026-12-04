@@ -29,6 +29,9 @@ func has_open_modal() -> bool:
 func close_top() -> void:
 	if _stack.is_empty():
 		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("play_ui", "popup_close")
 	var entry: Dictionary = _stack.pop_back()
 	var overlay: Control = entry["overlay"]
 	var card: Control = entry["card"]
@@ -166,6 +169,9 @@ func _push_card(title: String, min_width: float = 340.0, dismissible: bool = tru
 
 	_stack.append({"overlay": overlay, "card": card, "dismissible": dismissible, "on_cancel": on_cancel})
 	modal_count_changed.emit(_stack.size())
+	var am_open := get_node_or_null("/root/AudioManager")
+	if am_open != null:
+		am_open.call("play_ui", "popup_open")
 	UITheme.animate_modal_in(overlay, card)
 	return {"overlay": overlay, "card": card, "body": vbox, "close_btn": close_btn}
 
@@ -188,6 +194,7 @@ func _make_toggle_row(gm: Node) -> HBoxContainer:
 
 		var btn := UITheme.make_button("", "light_circle", Vector2(68, 68), 14, 34)
 		btn.name = "Toggle_%s" % k
+		btn.set_meta(&"suppress_default_click", true)
 		col.add_child(btn)
 		var cc := CenterContainer.new()
 		cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -209,7 +216,11 @@ func _make_toggle_row(gm: Node) -> HBoxContainer:
 			if gm == null:
 				return
 			var cur: bool = bool(gm.call("get_setting", k, true))
-			gm.call("set_setting", k, not cur)
+			var next_state := not cur
+			gm.call("set_setting", k, next_state)
+			var am_tog := get_node_or_null("/root/AudioManager")
+			if am_tog != null:
+				am_tog.call("play_ui", "toggle_on" if next_state else "toggle_off")
 			sync_fn.call()
 		)
 	return row
@@ -344,6 +355,8 @@ func _populate_themes_grid(parent: Control, gm: Node) -> void:
 			btn.add_theme_stylebox_override("normal", st)
 			btn.add_theme_stylebox_override("hover", st)
 			btn.add_theme_stylebox_override("pressed", st)
+			if not unlocked:
+				btn.set_meta(&"ui_sound_override", "ui_disabled")
 			UITheme.attach_press_bounce(btn)
 			grid.add_child(btn)
 
@@ -688,6 +701,7 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 
 	var retry_btn := UITheme.make_button("Retry", "green", Vector2(228, 56), 22, 24)
 	retry_btn.name = "FailedRetryButton"
+	retry_btn.set_meta(&"ui_sound_override", "play_start")
 	retry_btn.pressed.connect(func() -> void:
 		close_top()
 		on_retry.call()

@@ -10,6 +10,8 @@ user://
 com.games.mergebubbles/
 rea-apk/
 reports/reference_video_analysis/
+reports/audio_drag_refinement/audio_analysis/
+reports/audio_drag_refinement/frames_25_29/
 *.apk
 *.aab
 *.mp4

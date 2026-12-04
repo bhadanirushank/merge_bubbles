@@ -284,6 +284,8 @@ func _on_booster_pressed(kind: String) -> void:
 	if _gm == null:
 		return
 	if not bool(_gm.call("is_booster_unlocked", kind)):
+		if _am != null:
+			_am.call("play_ui", "ui_disabled")
 		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else 8)
 		_modals.show_toast("%s Booster unlocks after Level %d!" % [kind.capitalize(), req - 1])
 		return
@@ -304,6 +306,8 @@ func _on_booster_pressed(kind: String) -> void:
 			executed = await _board_controller.execute_booster_compass()
 
 	if not executed:
+		if _am != null:
+			_am.call("play_ui", "ui_disabled")
 		_modals.show_toast("No matching move available for %s right now!" % kind.capitalize())
 		return
 
@@ -387,6 +391,8 @@ func _on_level_won(coin_reward: int) -> void:
 
 	var unlocked_booster: Dictionary = win_res.get("unlocked_booster", {})
 	if not unlocked_booster.is_empty():
+		if _am != null:
+			_am.call("play_sfx", "booster_unlock")
 		_modals.show_reward_unlock_modal(unlocked_booster, func() -> void:
 			show_win.call()
 		)

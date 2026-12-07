@@ -12,6 +12,8 @@ signal coins_pressed
 signal booster_pressed(kind: String)
 
 var _top_margin: MarginContainer
+var _top_row: HBoxContainer
+var _dock_panel: PanelContainer
 var _bottom_margin: MarginContainer
 var _moves_lbl: Label
 var _moves_pill: PanelContainer
@@ -24,12 +26,11 @@ var _coins_btn: Button
 var _streak_pips: Array[Panel] = []
 var _streak_pill: PanelContainer
 var _tutorial_card: PanelContainer
+var _tut_heading_lbl: Label
 var _tutorial_lbl: Label
-var _hand_icon: TextureRect
-var _hand_timer := 0.0
-var _hand_start := Vector2.ZERO
-var _hand_end := Vector2.ZERO
-var _show_hand := false
+var _tut_dim_tween: Tween
+var _tut_banner_tween: Tween
+var _last_tut_key: String = ""
 var _last_cleared := -1
 
 var _booster_btns: Dictionary = {} # kind -> Button
@@ -91,14 +92,6 @@ func update_board(board: Dictionary) -> void:
 	var cleared: int = int(board.get("displayed_pops", board.get("cleared", 0)))
 	var total: int = maxi(int(board.get("goal", 1)), 1)
 	var streak: int = int(board.get("streak", 0))
-	var tut_id: String = str(board.get("tutorial_id", ""))
-	var merges_cnt: int = int(board.get("merges_count", 0))
-	var tut_step := "none"
-	if tut_id == "first_merge":
-		if merges_cnt == 0:
-			tut_step = "first_merge"
-		elif cleared == 0:
-			tut_step = "keep_merging"
 
 	_moves_lbl.text = str(moves)
 	if moves <= 5:
@@ -129,8 +122,6 @@ func update_board(board: Dictionary) -> void:
 			Color("#8CFFAC") if active else Color("#2B1A78"),
 			4, 1
 		))
-
-	_update_tutorial_display(board, tut_step)
 
 
 func update_economy() -> void:
@@ -164,65 +155,61 @@ func update_economy() -> void:
 				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#FFC936"), Color("#FFF0A6"), 9, 1))
 
 
-func _update_tutorial_display(board: Dictionary, step: String) -> void:
-	if step == "first_merge":
-		_tutorial_card.visible = true
-		_tutorial_lbl.text = "Merge the bubbles\nthat belong to the same category!"
-		_show_hand = true
-		if _board_controller != null:
-			var pts: Array[Vector2] = _board_controller.get_first_matching_pair_positions()
-			if pts.size() >= 2:
-				_hand_start = pts[0] + Vector2(12, 16)
-				_hand_end = pts[1] + Vector2(12, 16)
-			else:
-				_show_hand = false
-	elif step == "keep_merging":
-		_tutorial_card.visible = true
-		_tutorial_lbl.text = "Keep merging to complete the category\nand get more bubbles!"
-		_show_hand = false
-	else:
-		var custom_hint := ""
-		var intro: String = str(board.get("mechanic_intro", ""))
-		if intro == "frozen":
-			custom_hint = "Complete merges near Frozen bubbles\nto crack their ice!"
-		elif intro == "locked":
-			custom_hint = "Finish categories to break open\nLocked bubbles!"
-		elif intro == "hidden":
-			custom_hint = "Hidden '?' bubbles reveal\nwhen you start merging!"
-		elif intro == "scrambled":
-			custom_hint = "Tap or drag scrambled bubbles\nto unscramble them!"
-		_tutorial_card.visible = custom_hint != ""
-		_tutorial_lbl.text = custom_hint
-		_show_hand = false
-
-	_hand_icon.visible = _show_hand
-
-
-func _process(delta: float) -> void:
-	if not visible or not _show_hand:
+func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> void:
+	if _tutorial_card == null:
 		return
-	if _board_controller != null:
-		var pts: Array[Vector2] = _board_controller.get_first_matching_pair_positions()
-		if pts.size() >= 2:
-			_hand_start = pts[0] + Vector2(10, 14)
-			_hand_end = pts[1] + Vector2(10, 14)
-	_hand_timer += delta
-	var cycle := fmod(_hand_timer, 1.35) / 1.35
-	var pos := _hand_start
-	var alpha := 1.0
-	if cycle < 0.18:
-		pos = _hand_start
-		alpha = cycle / 0.18
-	elif cycle < 0.72:
-		var m := (cycle - 0.18) / 0.54
-		var eased := m * m * (3.0 - 2.0 * m)
-		pos = _hand_start.lerp(_hand_end, eased)
-		alpha = 1.0
+	var key := "%s|%s|%s" % [str(show_banner), heading, body]
+	if key == _last_tut_key:
+		return
+	_last_tut_key = key
+	if _tut_banner_tween != null and _tut_banner_tween.is_valid():
+		_tut_banner_tween.kill()
+	if not show_banner:
+		if _tutorial_card.visible:
+			_tut_banner_tween = create_tween()
+			_tut_banner_tween.tween_property(_tutorial_card, "modulate:a", 0.0, 0.18)
+			_tut_banner_tween.tween_callback(func() -> void:
+				if is_instance_valid(_tutorial_card):
+					_tutorial_card.visible = false
+			)
+		return
+	if _tut_heading_lbl != null:
+		_tut_heading_lbl.visible = heading != ""
+		_tut_heading_lbl.text = heading
+	if _tutorial_lbl != null:
+		_tutorial_lbl.visible = body != ""
+		_tutorial_lbl.text = body
+	var was_hidden := not _tutorial_card.visible
+	_tutorial_card.visible = true
+	_tutorial_card.pivot_offset = _tutorial_card.size * 0.5
+	if was_hidden:
+		_tutorial_card.modulate.a = 0.0
+		_tutorial_card.scale = Vector2(0.92, 0.92)
+		_tut_banner_tween = create_tween().set_parallel(true)
+		_tut_banner_tween.tween_property(_tutorial_card, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_tut_banner_tween.tween_property(_tutorial_card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
-		pos = _hand_end
-		alpha = clampf(1.0 - (cycle - 0.72) / 0.28, 0.0, 1.0)
-	_hand_icon.position = pos - _hand_icon.size * 0.25
-	_hand_icon.modulate.a = alpha
+		_tutorial_card.modulate.a = 1.0
+		_tutorial_card.scale = Vector2(1.03, 1.03)
+		_tut_banner_tween = create_tween()
+		_tut_banner_tween.tween_property(_tutorial_card, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func set_focus_dim(active: bool, immediate: bool = false) -> void:
+	var target_mod := Color(0.42, 0.44, 0.56, 1.0) if active else Color.WHITE
+	if _tut_dim_tween != null and _tut_dim_tween.is_valid():
+		_tut_dim_tween.kill()
+	if immediate:
+		if _top_row != null:
+			_top_row.modulate = target_mod
+		if _dock_panel != null:
+			_dock_panel.modulate = target_mod
+		return
+	_tut_dim_tween = create_tween().set_parallel(true)
+	if _top_row != null:
+		_tut_dim_tween.tween_property(_top_row, "modulate", target_mod, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _dock_panel != null:
+		_tut_dim_tween.tween_property(_dock_panel, "modulate", target_mod, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _build_ui() -> void:
@@ -249,6 +236,7 @@ func _build_ui() -> void:
 	top_row.add_theme_constant_override("separation", 6)
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_vbox.add_child(top_row)
+	_top_row = top_row
 
 	# 1. Moves Capsule (left, royal violet with bright green arrows)
 	_moves_pill = PanelContainer.new()
@@ -366,29 +354,42 @@ func _build_ui() -> void:
 		_streak_pips.append(pip)
 	st_row.add_child(UITheme.make_label("+1", 11, Color.WHITE, 2))
 
-	# Tutorial Card
+	# Tutorial Banner (Centered rounded purple pill, pink heading + white instruction text)
 	var tut_center := CenterContainer.new()
 	tut_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_vbox.add_child(tut_center)
 
 	_tutorial_card = PanelContainer.new()
+	_tutorial_card.name = "TutorialBanner"
 	_tutorial_card.visible = false
-	_tutorial_card.custom_minimum_size = Vector2(300, 0)
+	_tutorial_card.custom_minimum_size = Vector2(316, 0)
 	_tutorial_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_MODAL_VIOLET, UITheme.COL_MODAL_BORDER, 20, 2, 5))
+	_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_MODAL_VIOLET, UITheme.COL_MODAL_BORDER, 22, 2, 6))
 	tut_center.add_child(_tutorial_card)
 
 	var tut_pad := MarginContainer.new()
 	tut_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tut_pad.add_theme_constant_override("margin_left", 16)
-	tut_pad.add_theme_constant_override("margin_right", 16)
+	tut_pad.add_theme_constant_override("margin_left", 18)
+	tut_pad.add_theme_constant_override("margin_right", 18)
 	tut_pad.add_theme_constant_override("margin_top", 10)
-	tut_pad.add_theme_constant_override("margin_bottom", 10)
+	tut_pad.add_theme_constant_override("margin_bottom", 11)
 	_tutorial_card.add_child(tut_pad)
 
-	_tutorial_lbl = UITheme.make_label("", 15, Color.WHITE, 2)
+	var tut_col := VBoxContainer.new()
+	tut_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	tut_col.add_theme_constant_override("separation", 2)
+	tut_pad.add_child(tut_col)
+
+	_tut_heading_lbl = UITheme.make_label("Merge the bubbles", 17, Color("#FF86EB"), 3)
+	_tut_heading_lbl.name = "TutorialHeading"
+	_tut_heading_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tut_col.add_child(_tut_heading_lbl)
+
+	_tutorial_lbl = UITheme.make_label("that belong to the same category!", 14, Color.WHITE, 2)
+	_tutorial_lbl.name = "TutorialBody"
 	_tutorial_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tut_pad.add_child(_tutorial_lbl)
+	tut_col.add_child(_tutorial_lbl)
 
 	# Board spacer
 	var mid_spacer := Control.new()
@@ -408,6 +409,7 @@ func _build_ui() -> void:
 	dock_panel.custom_minimum_size = Vector2(0, 72)
 	dock_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_DOCK_VIOLET, UITheme.COL_DOCK_BORDER, 28, 2, 6))
 	_bottom_margin.add_child(dock_panel)
+	_dock_panel = dock_panel
 
 	var dock_pad := MarginContainer.new()
 	dock_pad.add_theme_constant_override("margin_left", 14)
@@ -476,9 +478,3 @@ func _build_ui() -> void:
 		_booster_badges[kind] = badge
 		_booster_badge_pills[kind] = badge_pill
 		_booster_locks[kind] = lock_ic
-
-	# Floating Ghost Hand Tutorial Overlay
-	_hand_icon = UITheme.make_icon("res://assets/textures/hand_pointer.png", Vector2(54, 54))
-	_hand_icon.visible = false
-	_hand_icon.z_index = 60
-	add_child(_hand_icon)

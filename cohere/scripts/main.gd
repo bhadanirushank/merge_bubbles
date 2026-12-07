@@ -8,16 +8,19 @@ signal screen_changed(screen_name: String)
 var current_screen: String = "splash"
 
 var _bg_layer: CanvasLayer
+var _bg_dim_layer: CanvasLayer
+var _bg_dim: ColorRect
 var _starfield: ColorRect
 var _star_mat: ShaderMaterial
 
-var _board_layer: Node2D
+var _board_layer: CanvasLayer
 var _board_controller: BoardController
 
 var _ui_layer: CanvasLayer
 var _splash_view: SplashView
 var _home_view: HomeView
 var _game_hud: GameHUD
+var _tutorial_controller: TutorialController
 var _modals: Modals
 var _fx_overlay: ParticleManager
 var _curtain: ColorRect
@@ -60,8 +63,22 @@ func _build_layers() -> void:
 	_starfield.material = _star_mat
 	_bg_layer.add_child(_starfield)
 
-	# 2. World gameplay board
-	_board_layer = Node2D.new()
+	# 1b. Background Focus Dim Scrim (behind bubbles & HUD banner)
+	_bg_dim_layer = CanvasLayer.new()
+	_bg_dim_layer.layer = -5
+	_bg_dim_layer.name = "BackgroundDimLayer"
+	add_child(_bg_dim_layer)
+
+	_bg_dim = ColorRect.new()
+	_bg_dim.name = "TutorialDimRect"
+	_bg_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bg_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_dim.color = Color(0.01, 0.02, 0.08, 0.0)
+	_bg_dim_layer.add_child(_bg_dim)
+
+	# 2. World gameplay board (below UILayer=10 so top-entry waves pass cleanly behind top HUD)
+	_board_layer = CanvasLayer.new()
+	_board_layer.layer = 2
 	_board_layer.name = "BoardLayer"
 	add_child(_board_layer)
 
@@ -89,6 +106,11 @@ func _build_layers() -> void:
 	_game_hud.visible = false
 	_game_hud.bind_board(_board_controller)
 	_ui_layer.add_child(_game_hud)
+
+	_tutorial_controller = TutorialController.new()
+	_tutorial_controller.name = "TutorialController"
+	_tutorial_controller.bind(_board_controller, _game_hud, _bg_dim)
+	_ui_layer.add_child(_tutorial_controller)
 
 	_modals = Modals.new()
 	_modals.name = "Modals"
@@ -167,11 +189,15 @@ func _on_economy_changed(_arg: Variant = null) -> void:
 
 func _on_modal_count_changed(count: int) -> void:
 	_board_controller.lock_input(count > 0 or current_screen != "game")
+	if _tutorial_controller != null:
+		_tutorial_controller.set_modal_blocked(count > 0 or current_screen != "game")
 
 
 func show_splash(duration_sec: float = 1.35) -> void:
 	current_screen = "splash"
 	_level_active = false
+	if _tutorial_controller != null:
+		_tutorial_controller.stop_and_reset()
 	_modals.close_all()
 	_splash_view.start(duration_sec)
 	_home_view.visible = false
@@ -191,6 +217,8 @@ func show_home() -> void:
 	current_screen = "home"
 	_level_active = false
 	_win_flow_busy = false
+	if _tutorial_controller != null:
+		_tutorial_controller.stop_and_reset()
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = true
@@ -222,6 +250,8 @@ func start_level(index: int) -> void:
 	_board_controller.start_level(index)
 	_board_controller.lock_input(false)
 	_game_hud.update_economy()
+	if _tutorial_controller != null:
+		_tutorial_controller.start_for_level(_board_controller.board)
 
 	var level: Dictionary = LevelRepository.get_level(index)
 	var tut_tag: String = str(level.get("mechanic_intro", ""))
@@ -366,6 +396,8 @@ func _on_level_won(coin_reward: int) -> void:
 		return
 	_win_flow_busy = true
 	_board_controller.lock_input(true)
+	if _tutorial_controller != null:
+		_tutorial_controller.stop_and_reset()
 	if _am != null:
 		_am.call("play_sfx", "win")
 

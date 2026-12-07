@@ -1,6 +1,7 @@
 # Godot 4.x local cache & exports
 cohere/.godot/
 cohere/.import/
+cohere/Godot/
 cohere/export_presets.cfg
 *.tmp
 *.bak
@@ -12,6 +13,7 @@ rea-apk/
 reports/reference_video_analysis/
 reports/audio_drag_refinement/audio_analysis/
 reports/audio_drag_refinement/frames_25_29/
+reports/tutorial_physics_refinement/ref_frames/
 *.apk
 *.aab
 *.mp4

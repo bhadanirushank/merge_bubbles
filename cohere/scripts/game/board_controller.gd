@@ -6,6 +6,10 @@ extends Node2D
 ## in-place subcategory transformation, wave drops, and boosters.
 
 signal board_changed(board: Dictionary)
+signal board_settled
+signal player_drag_started
+signal player_drag_finished
+signal category_sequence_started(title: String)
 signal category_popped(title: String, world_pos: Vector2)
 signal streak_reward_triggered(bonus: int)
 signal tutorial_step_advanced(step: String)
@@ -32,6 +36,9 @@ var _pop_queue: Array[int] = []
 var _hint_clear_timer: float = 0.0
 var _hint_ids: Array[int] = []
 var _low_moves_warned: bool = false
+var _is_board_settled: bool = false
+var _settle_timer: float = 0.0
+var _active_cat_anims: int = 0
 
 
 func _ready() -> void:
@@ -68,6 +75,9 @@ func start_level(index: int) -> void:
 	_pop_queue.clear()
 	_hint_ids.clear()
 	_low_moves_warned = false
+	_is_board_settled = false
+	_settle_timer = 0.0
+	_active_cat_anims = 0
 	for id in _entities.keys():
 		var node: BubbleEntity = _entities[id]
 		if is_instance_valid(node):
@@ -94,15 +104,83 @@ func get_bubble_entity(bubble_id: int) -> BubbleEntity:
 
 
 func get_first_matching_pair_positions() -> Array[Vector2]:
-	var hint: Dictionary = MergeRuleEngine.find_lightbulb_hint(board)
-	if hint.is_empty():
+	var pair: Dictionary = select_best_tutorial_pair()
+	if pair.is_empty():
 		return []
-	var ids: Array = hint["bubble_ids"]
-	var a: BubbleEntity = _entities.get(int(ids[0]))
-	var b: BubbleEntity = _entities.get(int(ids[1]))
-	if a == null or b == null:
-		return []
-	return [a.global_position, b.global_position]
+	return [pair["source_pos"], pair["target_pos"]]
+
+
+func is_board_settled() -> bool:
+	return _is_board_settled
+
+
+func has_active_animations() -> bool:
+	if drag_session != null or not _returning_slots.is_empty() or _active_cat_anims > 0:
+		return true
+	for id in _entities.keys():
+		var ent: BubbleEntity = _entities[id]
+		if is_instance_valid(ent) and (ent.is_returning or ent.is_transforming or not ent.has_entered_board):
+			return true
+	return false
+
+
+func is_valid_tutorial_bubble(bid: int) -> bool:
+	var ent: BubbleEntity = _entities.get(bid)
+	if ent == null or not is_instance_valid(ent):
+		return false
+	if not ent.has_entered_board or ent.is_dragging or ent.is_returning or ent.is_transforming:
+		return false
+	if not ent.is_interactable():
+		return false
+	return play_bounds.grow(6.0).has_point(ent.position)
+
+
+func select_best_tutorial_pair() -> Dictionary:
+	if board.is_empty() or str(board.get("status", "")) != "playing":
+		return {}
+	var b_list: Array = board.get("bubbles", [])
+	var candidates: Array[BubbleEntity] = []
+	for raw in b_list:
+		var bid: int = int((raw as Dictionary)["id"])
+		if is_valid_tutorial_bubble(bid):
+			candidates.append(_entities[bid])
+	if candidates.size() < 2:
+		return {}
+
+	var best_score: float = -1e9
+	var best_src: BubbleEntity = null
+	var best_dst: BubbleEntity = null
+
+	for i in range(candidates.size()):
+		var a: BubbleEntity = candidates[i]
+		for j in range(i + 1, candidates.size()):
+			var b: BubbleEntity = candidates[j]
+			if a.set_id != b.set_id:
+				continue
+			# Prefer merging larger/partially grown stack into partner or closest clear horizontal pair
+			var src := a
+			var dst := b
+			if b.words.size() > a.words.size() or (b.words.size() == a.words.size() and b.position.x < a.position.x):
+				src = b
+				dst = a
+			var dist := src.position.distance_to(dst.position)
+			var score: float = float(src.words.size() + dst.words.size()) * 140.0 - dist * 0.45
+			if score > best_score:
+				best_score = score
+				best_src = src
+				best_dst = dst
+
+	if best_src == null or best_dst == null:
+		return {}
+	return {
+		"source_id": best_src.bubble_id,
+		"target_id": best_dst.bubble_id,
+		"source_pos": best_src.global_position,
+		"target_pos": best_dst.global_position,
+		"source_data": _find_bubble_data(best_src.bubble_id),
+		"set_id": best_src.set_id,
+		"source_radius": best_src.radius,
+	}
 
 
 func execute_booster_link() -> bool:
@@ -321,7 +399,11 @@ func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 
 	drag_session = DragSession.capture(hit, local_pos, pointer_id)
 	_drag_pointer_pos = local_pos
+	hit.wake()
 	hit.set_dragging(true)
+	_is_board_settled = false
+	_settle_timer = 0.0
+	player_drag_started.emit()
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
 		am.call("play_sfx", "grab")
@@ -351,6 +433,7 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 	_drag_pointer_pos = local_pos
 	var drag_ent: BubbleEntity = _entities.get(session.bubble_id)
 	if drag_ent == null or not is_instance_valid(drag_ent):
+		player_drag_finished.emit()
 		return
 
 	var drag_dist: float = session.drag_start_pos.distance_to(local_pos)
@@ -379,6 +462,7 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 			session.transition_to(DragSession.State.CANCELLED)
 			drag_ent.play_nudge_bounce()
 			_return_bubble(session, drag_ent, 0.09)
+		player_drag_finished.emit()
 		return
 
 	_tap_selected_id = -1
@@ -390,6 +474,7 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		if am_out != null:
 			am_out.call("play_sfx", "deselect")
 		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		player_drag_finished.emit()
 		return
 
 	# Resolve at the final finger position, not the smoothed visual position.
@@ -401,11 +486,13 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		if am_emp != null:
 			am_emp.call("play_sfx", "deselect")
 		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		player_drag_finished.emit()
 		return
 
 	session.transition_to(DragSession.State.VALIDATING_DROP)
 	session.drop_target_id = target.bubble_id
 	_resolve_drop(session, drag_ent, target)
+	player_drag_finished.emit()
 
 
 func cancel_active_drag(instant: bool = false) -> void:
@@ -415,6 +502,7 @@ func cancel_active_drag(instant: bool = false) -> void:
 		return
 	var session := drag_session
 	drag_session = null
+	player_drag_finished.emit()
 	session.transition_to(DragSession.State.CANCELLED)
 	var ent: BubbleEntity = _entities.get(session.bubble_id)
 	if ent == null or not is_instance_valid(ent):
@@ -612,6 +700,9 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
+		_wake_near(keep_node.position, keep_node.radius * 3.4)
+		_is_board_settled = false
+		_settle_timer = 0.0
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
@@ -667,6 +758,11 @@ func _handle_events(events: Array) -> void:
 
 func _begin_category_sequence(event: Dictionary) -> void:
 	var bid: int = int(event["id"])
+	var my_lvl := level_index
+	_active_cat_anims += 1
+	_is_board_settled = false
+	_settle_timer = 0.0
+	category_sequence_started.emit(str(event.get("title", "")))
 	var is_subcat: bool = bool(event.get("is_subcategory", false))
 	var display_title: String = str(event["spawn_word"]) if is_subcat else str(event["title"])
 	var node: BubbleEntity = _entities.get(bid)
@@ -676,7 +772,8 @@ func _begin_category_sequence(event: Dictionary) -> void:
 
 	var hold: float = AnimationConfig.SUBCAT_HOLD_TIME if is_subcat else (AnimationConfig.CAT_WORDS_FADE_TIME + AnimationConfig.CAT_HOLD_TIME)
 	await get_tree().create_timer(hold).timeout
-	if not is_instance_valid(self) or board.is_empty():
+	if not is_instance_valid(self) or board.is_empty() or level_index != my_lvl:
+		_active_cat_anims = maxi(_active_cat_anims - 1, 0)
 		return
 
 	var pop_pos: Vector2 = play_bounds.get_center()
@@ -692,7 +789,8 @@ func _begin_category_sequence(event: Dictionary) -> void:
 			var ptw: Tween = node.play_pop_shrink()
 			await ptw.finished
 
-	if not is_instance_valid(self) or board.is_empty():
+	_active_cat_anims = maxi(_active_cat_anims - 1, 0)
+	if not is_instance_valid(self) or board.is_empty() or level_index != my_lvl:
 		return
 
 	var pop_res: Dictionary = MergeRuleEngine.resolve_category_pop(board, bid)
@@ -711,6 +809,7 @@ func _begin_category_sequence(event: Dictionary) -> void:
 		particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
 		particles.spawn_bubble_fountain(Vector2(play_bounds.get_center().x, play_bounds.end.y - 30.0), 14)
 
+	_wake_near(pop_pos, _base_bubble_radius * 5.0)
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
 		am.call("play_sfx", "subcat_transform" if is_subcat else "pop")
@@ -725,22 +824,44 @@ func _begin_category_sequence(event: Dictionary) -> void:
 
 
 func _spawn_wave_views(bubble_ids: Array) -> void:
+	if bubble_ids.is_empty():
+		return
+	_is_board_settled = false
+	_settle_timer = 0.0
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and bubble_ids.size() > 1:
 		am.call("play_sfx", "wave")
 
+	# Ensure incoming wave enters smoothly from above y = 0 behind HUD & never overlaps airborne bubbles
+	var base_top_y: float = -_base_bubble_radius * 0.55
+	for id in _entities.keys():
+		var existing: BubbleEntity = _entities[id]
+		if is_instance_valid(existing) and existing.position.y < play_bounds.position.y + _base_bubble_radius * 1.2:
+			base_top_y = minf(base_top_y, existing.position.y - _base_bubble_radius * 2.15)
+
 	var cols: int = clampi(int(floor(play_bounds.size.x / (_base_bubble_radius * 2.08))), 4, 5)
-	for idx in bubble_ids.size():
+	var total_n: int = bubble_ids.size()
+	var active_cols: int = mini(cols, total_n)
+	for idx in total_n:
 		var bid: int = int(bubble_ids[idx])
 		var data: Dictionary = _find_bubble_data(bid)
 		if data.is_empty():
 			continue
 		var col: int = idx % cols
 		var row: int = idx / cols
-		var lane_w: float = (play_bounds.size.x - _base_bubble_radius * 2.1) / maxf(float(cols - 1), 1.0)
-		var hex_shift: float = (_base_bubble_radius * 0.42) if (row % 2 == 1) else 0.0
-		var spawn_x: float = clampf(play_bounds.position.x + _base_bubble_radius * 1.05 + float(col) * lane_w + hex_shift + _rng.randf_range(-8.0, 8.0), play_bounds.position.x + _base_bubble_radius, play_bounds.end.x - _base_bubble_radius)
-		var spawn_y: float = play_bounds.position.y + _base_bubble_radius * 0.45 - float(row) * (_base_bubble_radius * 1.92) - _rng.randf_range(0.0, 12.0)
+		var row_count: int = mini(cols, total_n - row * cols)
+		var margin_x: float = _base_bubble_radius * 1.08
+		var usable_w: float = maxf(play_bounds.size.x - margin_x * 2.0, _base_bubble_radius * 2.0)
+		var lane_w: float = usable_w / maxf(float(maxi(row_count, active_cols) - 1), 1.0)
+		var row_offset: float = 0.0 if row_count >= cols else (usable_w - lane_w * float(maxi(row_count - 1, 0))) * 0.5
+		var hex_shift: float = (_base_bubble_radius * 0.36) if (row % 2 == 1 and row_count < cols) else 0.0
+		var jitter_x: float = _rng.randf_range(-_base_bubble_radius * 0.16, _base_bubble_radius * 0.16)
+		var spawn_x: float = clampf(
+			play_bounds.position.x + margin_x + row_offset + float(col) * lane_w + hex_shift + jitter_x,
+			play_bounds.position.x + _base_bubble_radius * 1.02,
+			play_bounds.end.x - _base_bubble_radius * 1.02
+		)
+		var spawn_y: float = base_top_y - float(row) * (_base_bubble_radius * 2.05) - _rng.randf_range(0.0, 14.0)
 		_spawn_entity(data, Vector2(spawn_x, spawn_y))
 
 
@@ -758,12 +879,22 @@ func _push_neighbors(origin_id: int, origin_pos: Vector2, reach: float, strength
 			ent.velocity += (diff / d) * strength * falloff
 
 
+func _wake_near(center: Vector2, reach: float) -> void:
+	for id in _entities.keys():
+		var ent: BubbleEntity = _entities[id]
+		if not is_instance_valid(ent) or ent.is_dragging or ent.is_returning:
+			continue
+		if ent.position.distance_to(center) <= reach:
+			ent.wake()
+
+
 func _spawn_entity(data: Dictionary, at: Vector2) -> void:
 	var bid: int = int(data["id"])
 	var spec: Dictionary = board["sets"].get(str(data["set_id"]), {})
 	var ent := BubbleEntity.new()
 	ent.position = at
-	ent.velocity = Vector2(_rng.randf_range(-35.0, 35.0), _rng.randf_range(30.0, 110.0))
+	ent.velocity = Vector2(_rng.randf_range(-34.0, 34.0), _rng.randf_range(90.0, 155.0))
+	ent.has_entered_board = at.y >= play_bounds.position.y + _base_bubble_radius * 0.72
 	ent.setup_from_data(data, spec, _base_bubble_radius)
 	add_child(ent)
 	_entities[bid] = ent
@@ -821,6 +952,7 @@ func _physics_process(delta: float) -> void:
 	var left_w: float = play_bounds.position.x + 6.0
 	var right_w: float = play_bounds.end.x - 6.0
 	var floor_y: float = play_bounds.end.y - 4.0
+	var supported: Dictionary = {}
 
 	for _step in AnimationConfig.PHYSICS_SUBSTEPS:
 		for n in nodes:
@@ -833,19 +965,28 @@ func _physics_process(delta: float) -> void:
 				var prev: Vector2 = n.position
 				n.position = n.position.lerp(desired, clampf(sub_dt * AnimationConfig.DRAG_FOLLOW_SPEED, 0.0, 1.0))
 				n.velocity = (n.position - prev) / maxf(sub_dt, 0.001) * 0.25
+				n.has_entered_board = true
+				n.wake()
+				continue
+
+			if n.is_sleeping:
 				continue
 
 			n.velocity.y += AnimationConfig.GRAVITY * sub_dt
 			n.velocity.x *= AnimationConfig.AIR_DAMPING
 			n.position += n.velocity * sub_dt
 
+			if not n.has_entered_board and n.position.y >= play_bounds.position.y + n.radius * 0.72:
+				n.has_entered_board = true
+
 			if n.position.y > floor_y - n.radius:
 				n.position.y = floor_y - n.radius
-				if absf(n.velocity.y) < 35.0:
+				supported[n.bubble_id] = true
+				if absf(n.velocity.y) < 95.0:
 					n.velocity.y = 0.0
 				else:
 					n.velocity.y *= -AnimationConfig.FLOOR_BOUNCE
-				n.velocity.x *= 0.96
+				n.velocity.x *= 0.90
 
 			if n.position.x < left_w + n.radius:
 				n.position.x = left_w + n.radius
@@ -854,20 +995,23 @@ func _physics_process(delta: float) -> void:
 				n.position.x = right_w - n.radius
 				n.velocity.x = -absf(n.velocity.x) * AnimationConfig.WALL_BOUNCE
 
-			# Prevent upward bounce behind top HUD once inside play area
-			if n.position.y < play_bounds.position.y + n.radius and n.velocity.y < 0.0:
+			# Prevent upward bounce behind top HUD only after entering play area
+			if n.has_entered_board and n.position.y < play_bounds.position.y + n.radius and n.velocity.y < 0.0:
 				n.position.y = play_bounds.position.y + n.radius
 				n.velocity.y = absf(n.velocity.y) * 0.15
 
-		# Pairwise soft elastic circle resolution (excluding dragged & returning visual proxies)
+		# Mass-weighted soft elastic circle resolution
 		var count: int = nodes.size()
 		for i in count:
 			var a: BubbleEntity = nodes[i]
 			if a.is_dragging or a.is_returning:
 				continue
+			var inv_ma: float = 1.0 / a.get_mass()
 			for j in range(i + 1, count):
 				var b: BubbleEntity = nodes[j]
 				if b.is_dragging or b.is_returning:
+					continue
+				if a.is_sleeping and b.is_sleeping:
 					continue
 				var diff: Vector2 = b.position - a.position
 				var dist_sq: float = diff.length_squared()
@@ -876,17 +1020,37 @@ func _physics_process(delta: float) -> void:
 					var dist: float = sqrt(dist_sq)
 					var normal: Vector2 = diff / dist if dist > 0.01 else Vector2(1.0, 0.0)
 					var overlap: float = min_dist - dist
-					var push: Vector2 = normal * overlap * 0.46
-					a.position -= push
-					b.position += push
+					if normal.y > 0.10:
+						supported[a.bubble_id] = true
+					elif normal.y < -0.10:
+						supported[b.bubble_id] = true
+
+					var inv_mb: float = 1.0 / b.get_mass()
+					var inv_sum: float = maxf(inv_ma + inv_mb, 0.001)
+					var share_a: float = inv_ma / inv_sum
+					var share_b: float = inv_mb / inv_sum
+					if a.is_sleeping and not b.is_sleeping:
+						b.position += normal * (overlap * 0.80)
+					elif b.is_sleeping and not a.is_sleeping:
+						a.position -= normal * (overlap * 0.80)
+					else:
+						var push_vec: Vector2 = normal * (overlap * 0.65)
+						a.position -= push_vec * (share_a * 1.4)
+						b.position += push_vec * (share_b * 1.4)
+
 					var rel_v: Vector2 = b.velocity - a.velocity
 					var vn: float = rel_v.dot(normal)
+					if vn < -42.0 or overlap > 4.5:
+						a.wake()
+						b.wake()
 					if vn < 0.0:
-						var j_imp: float = -1.15 * vn * 0.5
-						a.velocity -= normal * j_imp
-						b.velocity += normal * j_imp
-						a.velocity.x *= 0.995
-						b.velocity.x *= 0.995
+						var rest: float = AnimationConfig.BUBBLE_RESTITUTION if vn < -95.0 else 0.0
+						var impulse_mag: float = -(1.0 + rest) * vn / inv_sum
+						a.velocity -= normal * (impulse_mag * inv_ma)
+						b.velocity += normal * (impulse_mag * inv_mb)
+					if absf(vn) < 85.0:
+						a.velocity *= 0.88
+						b.velocity *= 0.88
 
 			# Keep reserved origin slots clear using symmetric contact compliance
 			for slot in reserved_slots:
@@ -898,15 +1062,43 @@ func _physics_process(delta: float) -> void:
 				if s_dist_sq < s_min * s_min:
 					var s_dist: float = sqrt(s_dist_sq)
 					var s_norm: Vector2 = s_diff / s_dist if s_dist > 0.01 else Vector2.UP
+					if s_norm.y < -0.25:
+						supported[a.bubble_id] = true
 					a.position += s_norm * ((s_min - s_dist) * 0.46)
 					var svn: float = a.velocity.dot(s_norm)
 					if svn < 0.0:
 						a.velocity -= s_norm * svn * 0.92
 
-	# Sleep micro-jitter clamp
+	# Sleep stabilization & board-settled evaluation
+	var max_spd: float = 0.0
+	var all_ready: bool = not nodes.is_empty() and not has_active_animations()
 	for n in nodes:
-		if not n.is_dragging and not n.is_returning and n.velocity.length() < AnimationConfig.SLEEP_SPEED_THRESHOLD and n.position.y >= floor_y - n.radius - 2.0:
-			n.velocity = Vector2.ZERO
+		if not n.has_entered_board or n.is_dragging or n.is_returning or n.is_transforming:
+			all_ready = false
+			n.calm_frames = 0
+			continue
+		var spd: float = n.velocity.length()
+		if spd > max_spd:
+			max_spd = spd
+		var near_floor: bool = n.position.y >= floor_y - n.radius - 2.5
+		if spd < AnimationConfig.SLEEP_SPEED_THRESHOLD and (near_floor or supported.has(n.bubble_id)):
+			n.calm_frames += 1
+			if n.calm_frames >= AnimationConfig.SLEEP_CALM_FRAMES:
+				n.velocity = Vector2.ZERO
+				n.is_sleeping = true
+		else:
+			n.calm_frames = 0
+			n.is_sleeping = false
+
+	var settle_limit: float = 65.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD
+	if all_ready and max_spd <= settle_limit:
+		_settle_timer += delta
+		if not _is_board_settled and _settle_timer >= AnimationConfig.SETTLE_HOLD_SECONDS:
+			_is_board_settled = true
+			board_settled.emit()
+	else:
+		_settle_timer = 0.0
+		_is_board_settled = false
 
 
 func _pick_topmost(at: Vector2) -> BubbleEntity:

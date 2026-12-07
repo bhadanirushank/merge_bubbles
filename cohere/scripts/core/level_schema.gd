@@ -67,6 +67,10 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 	if goal <= 0:
 		goal = sets_out.size()
 
+	var raw_tut_id: String = str(raw.get("tutorial_id", ""))
+	if raw_tut_id == "" and level_id == 2:
+		raw_tut_id = "contextual_idle"
+
 	return {
 		"id": level_id,
 		"name": str(raw.get("name", "Level %d" % level_id)),
@@ -77,7 +81,7 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 		"spend_move_on_invalid": bool(raw.get("spend_move_on_invalid", true)),
 		"coin_reward": int(raw.get("coin_reward", 50)),
 		"seed": int(raw.get("seed", level_id * 97 + 13)),
-		"tutorial_id": str(raw.get("tutorial_id", "")),
+		"tutorial_id": raw_tut_id,
 		"lesson": str(raw.get("lesson", "")),
 		"mechanic_intro": str(raw.get("mechanic_intro", "")),
 		"hint_charges": int(raw.get("hint_charges", 0)),

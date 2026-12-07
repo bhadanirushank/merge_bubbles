@@ -92,7 +92,11 @@ func _run() -> void:
 	modals.close_all()
 	await _wait_seconds(0.08)
 	main.call("start_level", 1) # Level 2 (plenty of bubbles, multiple categories)
-	await _wait_seconds(2.8)
+	var settle_guard := 0
+	while not bool(bc.call("is_board_settled")) and settle_guard < 300:
+		await physics_frame
+		settle_guard += 1
+	await _wait_seconds(0.2)
 	_check(bool(am.call("is_music_playing")), "Music must stay continuous starting a level")
 
 	# 4. Run 55 incompatible pointer drag-and-drop attempts & verify exact return-to-origin (<= 0.1 px landing, <= 1.2 px settled)

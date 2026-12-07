@@ -22,6 +22,10 @@ var radius: float = 48.0
 var is_dragging: bool = false
 var is_returning: bool = false
 var is_transforming: bool = false
+var has_entered_board: bool = false
+var is_sleeping: bool = false
+var is_visual_proxy: bool = false
+var calm_frames: int = 0
 
 var _sphere_rect: ColorRect
 var _mat: ShaderMaterial
@@ -70,6 +74,7 @@ func setup_from_data(data: Dictionary, spec: Dictionary, base_r: float = 48.0) -
 	_ensure_visuals()
 	_refresh_layout()
 	_refresh_shader_state()
+	wake()
 
 
 func set_display_override(text_override: String) -> void:
@@ -78,7 +83,25 @@ func set_display_override(text_override: String) -> void:
 
 
 func is_interactable() -> bool:
-	return not is_transforming and not is_returning and frozen_layers <= 0 and not is_locked
+	return not is_visual_proxy and not is_transforming and not is_returning and frozen_layers <= 0 and not is_locked
+
+
+func wake() -> void:
+	is_sleeping = false
+	calm_frames = 0
+
+
+func get_mass() -> float:
+	var ratio: float = radius / maxf(_base_radius, 1.0)
+	return maxf(ratio * ratio, 1.0)
+
+
+func set_proxy_appearance(alpha: float, glow: float = 0.85) -> void:
+	is_visual_proxy = true
+	modulate.a = clampf(alpha, 0.0, 1.0)
+	if _mat != null:
+		_mat.set_shader_parameter("drag_alpha", clampf(alpha, 0.0, 1.0))
+		_mat.set_shader_parameter("select_glow", glow)
 
 
 func cancel_active_tweens() -> void:
@@ -205,6 +228,11 @@ func play_pop_shrink() -> Tween:
 
 func _process(_delta: float) -> void:
 	if _label == null:
+		return
+	if is_visual_proxy:
+		_label.position.y = -_label.size.y * 0.5
+		if _mat != null:
+			_mat.set_shader_parameter("squash", Vector2.ONE)
 		return
 	var bob: float = sin(Time.get_ticks_msec() / 460.0 + float(bubble_id) * 1.37) * 1.4
 	_label.position.y = -_label.size.y * 0.5 + bob

@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/tutorial_hand.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/textures/hand_pointer.png" id="2_tex"]
+
+[node name="TutorialHand" type="Control"]
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Icon" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = -24.66
+offset_top = -32.65
+offset_right = 79.34
+offset_bottom = 71.35
+mouse_filter = 2
+texture = ExtResource("2_tex")
+expand_mode = 1
+stretch_mode = 5

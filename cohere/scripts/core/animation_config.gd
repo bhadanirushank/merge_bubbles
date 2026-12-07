@@ -1,18 +1,22 @@
 class_name AnimationConfig
 extends RefCounted
 
-## Centralized animation and physics tuning parameters.
-## Measured timings come from 10fps Android recording analysis;
-## unmeasured transitions are marked [Provisional].
+## Centralized animation, physics, and tutorial timing parameters.
+## Physics timings calibrated to VID_20261207_162939.mp4 (30fps reference).
+## Drag-return timings calibrated to Screenrecorder-2026-12-03-17-40-41-614.mp4.
 
-# Physics tuning
-const GRAVITY := 1480.0
-const PHYSICS_SUBSTEPS := 4
-const WALL_BOUNCE := 0.30
-const FLOOR_BOUNCE := 0.20
-const AIR_DAMPING := 0.992
+# Physics tuning (Top-entry wave fall, soft glass pile bounce & sleep stability)
+const GRAVITY := 1080.0
+const PHYSICS_SUBSTEPS := 6
+const WALL_BOUNCE := 0.28
+const FLOOR_BOUNCE := 0.24
+const BUBBLE_RESTITUTION := 0.22
+const AIR_DAMPING := 0.996
 const CONTACT_DAMPING := 0.92
-const SLEEP_SPEED_THRESHOLD := 6.0
+const SLEEP_SPEED_THRESHOLD := 22.0
+const SLEEP_CALM_FRAMES := 8
+const SETTLE_SPEED_THRESHOLD := 26.0
+const SETTLE_HOLD_SECONDS := 0.16
 const SOFT_OVERLAP_FACTOR := 0.94
 
 # Interaction & drag (Measured 60fps: 17-40-41 MP4)
@@ -22,7 +26,7 @@ const DRAG_ALPHA := 0.92
 const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
 
-# Merge & error timings (Measured 60fps/30fps: Butter+Flour ~11 frames, Skincare return ~5 frames = 167ms, Invalid fade ~730ms)
+# Merge & error timings (Measured)
 const MERGE_CONVERGE_TIME := 0.085
 const MERGE_PUNCH_SCALE := Vector2(1.16, 0.88)
 const MERGE_PUNCH_TIME := 0.20
@@ -46,6 +50,19 @@ const LINK_HIGHLIGHT_TIME := 0.50
 const LINK_SWOOP_TIME := 0.20
 const COIN_FLY_TIME := 0.70
 
-# Modals [Provisional]
+# UI transitions (Measured)
 const MODAL_OPEN_TIME := 0.22
 const MODAL_CLOSE_TIME := 0.15
+
+# Interactive tutorial & suggestion timings (Measured 30fps: VID_20261207_162939.mp4)
+const TUT_HAND_ENTER_TIME := 0.18
+const TUT_PICKUP_PRESS_TIME := 0.14
+const TUT_DRAG_TIME := 0.58
+const TUT_OVERLAP_HOLD_TIME := 0.16
+const TUT_RELEASE_FADE_TIME := 0.20
+const TUT_LOOP_DELAY_L1 := 0.72
+const TUT_L1_FIRST_DELAY := 0.25
+const TUT_L1_NEXT_DELAY := 0.35
+const TUT_L2_IDLE_DELAY := 4.20
+const TUT_PROXY_ALPHA := 0.78
+const TUT_DIM_ALPHA := 0.56

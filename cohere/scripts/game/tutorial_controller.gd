@@ -171,6 +171,9 @@ func _process(delta: float) -> void:
 		var dst_pos: Vector2 = dst_ent.global_position
 		var cur_pos: Vector2 = src_pos.lerp(dst_pos, _drag_progress)
 		_ghost_bubble.position = cur_pos
+		var d_dst: float = cur_pos.distance_to(dst_pos)
+		var overlap_span: float = maxf(src_ent.radius + dst_ent.radius, 1.0)
+		_ghost_bubble.set_word_overlap_dim(clampf((d_dst - overlap_span * 0.25) / (overlap_span * 0.75), 0.14, 1.0))
 		_hand.set_tip_position(_contact_point_on(cur_pos, src_ent.radius))
 		return
 
@@ -313,6 +316,7 @@ func _run_demo_sequence(my_gen: int, pair: Dictionary) -> void:
 		_ghost_bubble.setup_from_data(src_data, spec, src_ent.radius / _scale_factor_for_words(src_data))
 	_ghost_bubble.position = src_ent.global_position
 	_ghost_bubble.scale = Vector2.ONE
+	_ghost_bubble.set_word_overlap_dim(1.0)
 	_ghost_bubble.set_proxy_appearance(0.0, 1.0)
 	_ghost_bubble.visible = true
 

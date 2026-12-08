@@ -2,10 +2,13 @@ class_name BubbleEntity
 extends Node2D
 
 ## Visual & physical bubble entity backed by glass_bubble.gdshader.
-## Separates logical data from GPU shader state, squash/stretch, and word typography.
+## Uses a hierarchical scene structure so word labels always inherit BubbleEntity's
+## exact physical transform and smooth VisualRoot deformation while animating local
+## per-word layout transitions independently without jitter or duplication.
 
 const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 const LOCK_TEX := preload("res://assets/textures/icon_lock.png")
+const BASE_WORD_FONT_PX := 28
 
 var bubble_id: int = 0
 var words := PackedStringArray()
@@ -29,17 +32,24 @@ var is_visual_proxy: bool = false
 var calm_frames: int = 0
 var prev_stable_pos := Vector2.ZERO
 
+var _visual_root: Node2D
 var _sphere_rect: ColorRect
 var _mat: ShaderMaterial
-var _label: Label
+var _word_container: Node2D
+var _word_labels: Array[Label] = []
+var _word_keys: Array[String] = []
 var _lock_icon: Sprite2D
+
 var _state_tween: Tween
 var _punch_tween: Tween
 var _drag_tween: Tween
 var _return_tween: Tween
 var _error_tween: Tween
+var _layout_tween: Tween
+var _cat_tween: Tween
 var _display_override: String = ""
 var _base_radius: float = 48.0
+var _overlap_dim: float = 1.0
 
 
 func _ready() -> void:
@@ -47,41 +57,72 @@ func _ready() -> void:
 
 
 func setup_from_data(data: Dictionary, spec: Dictionary, base_r: float = 48.0) -> void:
-	_base_radius = base_r
-	bubble_id = int(data["id"])
-	words = data["words"]
-	set_id = str(data["set_id"])
-	form = str(data["form"])
-	required_size = maxi(int(spec.get("required_size", 4)), 2)
-	frozen_layers = int(data.get("frozen_layers", 0))
-	is_locked = bool(data.get("locked", false))
-	is_hidden = bool(data.get("hidden", false))
-	is_scrambled = bool(data.get("scrambled", false))
-
-	if form == "category_pop" or form == "subcat_transform":
-		is_transforming = true
-		radius = _base_radius * 1.36
-	else:
-		is_transforming = false
-		var w_count: int = words.size()
-		if w_count <= 1:
-			radius = _base_radius
-		elif w_count == 2:
-			radius = _base_radius * 1.18
-		elif w_count == 3:
-			radius = _base_radius * 1.28
-		else:
-			radius = _base_radius * 1.35
-
+	var prev_r: float = radius
+	_apply_logical_data(data, spec, base_r)
 	_ensure_visuals()
-	_refresh_layout()
+	_apply_surface_geometry(prev_r, false)
+	_apply_word_layout_immediate()
 	_refresh_shader_state()
 	wake()
 
 
+func merge_from_data(data: Dictionary, spec: Dictionary, base_r: float, incoming_handoffs: Array[Dictionary]) -> void:
+	## Smoothly transitions existing word labels to their updated multi-line layout
+	## while sliding incoming transferred words cleanly into their target line slots.
+	var prev_r: float = radius
+	_apply_logical_data(data, spec, base_r)
+	_ensure_visuals()
+	_apply_surface_geometry(prev_r, true)
+	_animate_word_layout(incoming_handoffs)
+	_refresh_shader_state()
+	wake()
+
+
+func capture_word_handoffs_into(target_ent: BubbleEntity) -> Array[Dictionary]:
+	var handoffs: Array[Dictionary] = []
+	if target_ent == null or not is_instance_valid(target_ent):
+		return handoffs
+	for i in range(mini(_word_labels.size(), _word_keys.size())):
+		var lbl: Label = _word_labels[i]
+		if not is_instance_valid(lbl) or not lbl.visible or lbl.modulate.a <= 0.01:
+			continue
+		var world_center: Vector2 = _word_container.to_global(lbl.position + lbl.pivot_offset)
+		var local_center_in_target: Vector2 = target_ent._word_container.to_local(world_center) if target_ent._word_container != null else target_ent.to_local(world_center)
+		handoffs.append({
+			"key": _word_keys[i],
+			"text": lbl.text,
+			"local_center": local_center_in_target,
+			"scale": lbl.scale * _visual_root.scale * scale,
+			"alpha": lbl.modulate.a * modulate.a,
+		})
+	return handoffs
+
+
+func hide_words_immediately() -> void:
+	_kill_tween(_layout_tween)
+	_kill_tween(_cat_tween)
+	for lbl in _word_labels:
+		if is_instance_valid(lbl):
+			lbl.visible = false
+			lbl.modulate.a = 0.0
+
+
+func get_word_labels() -> Array[Label]:
+	var active: Array[Label] = []
+	for lbl in _word_labels:
+		if is_instance_valid(lbl) and lbl.visible:
+			active.append(lbl)
+	return active
+
+
+func has_active_text_animation() -> bool:
+	return (_layout_tween != null and _layout_tween.is_valid()) or (_cat_tween != null and _cat_tween.is_valid())
+
+
 func set_display_override(text_override: String) -> void:
 	_display_override = text_override
-	_refresh_layout()
+	_ensure_visuals()
+	_apply_word_layout_immediate()
 
 
 func is_interactable() -> bool:
@@ -100,20 +141,35 @@ func get_mass() -> float:
 
 func set_proxy_appearance(alpha: float, glow: float = 0.85) -> void:
 	is_visual_proxy = true
-	var ghost_a: float = clampf(alpha * 0.68, 0.0, 0.65)
+	var ghost_a: float = clampf(alpha * 0.64, 0.0, 0.62)
 	modulate.a = ghost_a
-	if _label != null:
-		_label.modulate.a = 0.72
-		_label.add_theme_constant_override("outline_size", 3)
+	_update_proxy_word_dim()
 	if _mat != null:
 		_mat.set_shader_parameter("drag_alpha", ghost_a)
 		_mat.set_shader_parameter("select_glow", glow)
 
 
+func set_word_overlap_dim(factor: float) -> void:
+	_overlap_dim = clampf(factor, 0.14, 1.0)
+	_update_proxy_word_dim()
+
+
+func _update_proxy_word_dim() -> void:
+	var word_a: float = clampf(0.58 * _overlap_dim, 0.08, 0.60)
+	for lbl in _word_labels:
+		if is_instance_valid(lbl) and lbl.visible:
+			lbl.modulate.a = word_a
+			lbl.add_theme_constant_override("outline_size", 2)
+
+
 func cancel_active_tweens() -> void:
-	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween]:
-		if tw != null and tw.is_valid():
-			tw.kill()
+	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween]:
+		_kill_tween(tw)
+	if _visual_root != null:
+		_visual_root.scale = Vector2.ONE
+	if _word_container != null:
+		_word_container.position = Vector2.ZERO
+		_word_container.modulate.a = 1.0
 	if _mat != null:
 		_mat.set_shader_parameter("error_flash", 0.0)
 		_mat.set_shader_parameter("select_glow", 0.0)
@@ -125,8 +181,7 @@ func set_dragging(dragging: bool) -> void:
 	z_index = 45 if dragging else 1
 	if _mat == null:
 		return
-	if _drag_tween != null and _drag_tween.is_valid():
-		_drag_tween.kill()
+	_kill_tween(_drag_tween)
 	_drag_tween = create_tween().set_parallel(true)
 	_drag_tween.tween_property(self, "scale", Vector2.ONE * (AnimationConfig.DRAG_PICKUP_SCALE if dragging else 1.0), AnimationConfig.DRAG_PICKUP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_drag_tween.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), AnimationConfig.DRAG_ALPHA if dragging else 1.0, AnimationConfig.DRAG_PICKUP_TIME)
@@ -138,10 +193,8 @@ func play_return_to_origin(session: DragSession, duration: float, on_finished: C
 	is_returning = true
 	velocity = Vector2.ZERO
 	z_index = 42
-	if _drag_tween != null and _drag_tween.is_valid():
-		_drag_tween.kill()
-	if _return_tween != null and _return_tween.is_valid():
-		_return_tween.kill()
+	_kill_tween(_drag_tween)
+	_kill_tween(_return_tween)
 	_return_tween = create_tween().set_parallel(true)
 	_return_tween.tween_property(self, "position", session.origin_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_return_tween.tween_property(self, "scale", session.origin_scale, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -175,37 +228,34 @@ func set_hint_pulse(active: bool) -> void:
 
 
 func play_merge_punch() -> void:
-	if _punch_tween != null and _punch_tween.is_valid():
-		_punch_tween.kill()
-	scale = AnimationConfig.MERGE_PUNCH_SCALE
+	if _visual_root == null:
+		return
+	_kill_tween(_punch_tween)
+	_visual_root.scale = _visual_root.scale * AnimationConfig.MERGE_PUNCH_SCALE
 	_punch_tween = create_tween()
-	_punch_tween.tween_property(self, "scale", Vector2.ONE, AnimationConfig.MERGE_PUNCH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if _label != null:
-		_label.scale = Vector2(0.84, 0.84)
-		var ltw := _label.create_tween()
-		ltw.tween_property(_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_punch_tween.tween_property(_visual_root, "scale", Vector2.ONE, AnimationConfig.MERGE_PUNCH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func play_nudge_bounce() -> void:
-	if _punch_tween != null and _punch_tween.is_valid():
-		_punch_tween.kill()
-	scale = Vector2(1.12, 0.90)
+	if _visual_root == null:
+		return
+	_kill_tween(_punch_tween)
+	_visual_root.scale = Vector2(1.08, 0.93)
 	_punch_tween = create_tween()
-	_punch_tween.tween_property(self, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_punch_tween.tween_property(_visual_root, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func play_error_flash() -> void:
-	if _error_tween != null and _error_tween.is_valid():
-		_error_tween.kill()
+	_kill_tween(_error_tween)
 	if _mat != null:
 		_mat.set_shader_parameter("error_flash", 1.0)
 	_error_tween = create_tween()
 	_error_tween.tween_interval(AnimationConfig.INVALID_FLASH_HOLD)
 	_error_tween.tween_method(_set_shader_float.bind("error_flash"), 1.0, 0.0, AnimationConfig.INVALID_FLASH_FADE)
-	if _label != null:
+	if _word_container != null:
 		var shake := create_tween()
-		for dx in [-8.0, 8.0, -5.0, 5.0, 0.0]:
-			shake.tween_property(_label, "position:x", -_label.size.x * 0.5 + dx, 0.05)
+		for dx in [-6.0, 6.0, -4.0, 4.0, 0.0]:
+			shake.tween_property(_word_container, "position:x", dx, 0.045)
 
 
 func play_category_transform(title_text: String) -> void:
@@ -213,115 +263,313 @@ func play_category_transform(title_text: String) -> void:
 	if _mat != null:
 		var tw := create_tween()
 		tw.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
-	if _label != null:
-		var ltw := create_tween()
-		ltw.tween_property(_label, "modulate:a", 0.0, AnimationConfig.CAT_WORDS_FADE_TIME * 0.6)
-		ltw.tween_callback(func() -> void:
-			if is_instance_valid(self):
-				set_display_override(title_text)
-				_label.scale = Vector2(0.7, 0.7)
-		)
-		ltw.tween_property(_label, "modulate:a", 1.0, 0.18)
-		ltw.parallel().tween_property(_label, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	_kill_tween(_cat_tween)
+	_cat_tween = create_tween()
+	# Let brief incoming word convergence settle before absorbing words into category title
+	_cat_tween.tween_interval(AnimationConfig.CAT_WORDS_ABSORB_DELAY)
+	_cat_tween.tween_callback(func() -> void:
+		if not is_instance_valid(self):
+			return
+		_kill_tween(_layout_tween)
+		var absorb_tw := create_tween().set_parallel(true)
+		for lbl in _word_labels:
+			if is_instance_valid(lbl) and lbl.visible:
+				absorb_tw.tween_property(lbl, "position", -lbl.pivot_offset, AnimationConfig.CAT_WORDS_FADE_TIME * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				absorb_tw.tween_property(lbl, "scale", lbl.scale * 0.65, AnimationConfig.CAT_WORDS_FADE_TIME * 0.45)
+				absorb_tw.tween_property(lbl, "modulate:a", 0.0, AnimationConfig.CAT_WORDS_FADE_TIME * 0.42)
+	)
+	_cat_tween.tween_interval(AnimationConfig.CAT_WORDS_FADE_TIME * 0.48)
+	_cat_tween.tween_callback(func() -> void:
+		if not is_instance_valid(self):
+			return
+		_display_override = title_text
+		var specs: Array[Dictionary] = _compute_word_layout_specs()
+		if specs.is_empty():
+			return
+		var title_lbl: Label = _ensure_slot(0)
+		for i in range(1, _word_labels.size()):
+			_word_labels[i].visible = false
+			_word_labels[i].modulate.a = 0.0
+		_word_keys = [str(specs[0]["key"])]
+		_configure_word_label_text(title_lbl, str(specs[0]["text"]))
+		var target_s: Vector2 = specs[0]["scale"]
+		title_lbl.position = Vector2(specs[0]["center"]) - title_lbl.pivot_offset
+		title_lbl.scale = target_s * 0.65
+		title_lbl.modulate.a = 0.0
+		title_lbl.visible = true
+		var pop_in := create_tween().set_parallel(true)
+		pop_in.tween_property(title_lbl, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		pop_in.tween_property(title_lbl, "scale", target_s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
 
 
 func play_pop_shrink() -> Tween:
+	_kill_tween(_punch_tween)
+	_kill_tween(_layout_tween)
+	_kill_tween(_cat_tween)
+	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "modulate:a", 0.0, AnimationConfig.CAT_POP_SHRINK_TIME)
 	return tw
 
 
 func _process(_delta: float) -> void:
-	if _label == null:
-		return
+	# Words stay 100% locked inside _word_container with zero independent bobbing/drift.
 	if is_visual_proxy:
-		_label.position.y = -_label.size.y * 0.5
 		if _mat != null:
 			_mat.set_shader_parameter("squash", Vector2.ONE)
 		return
-	var bob: float = sin(Time.get_ticks_msec() / 460.0 + float(bubble_id) * 1.37) * 1.4
-	_label.position.y = -_label.size.y * 0.5 + bob
 	if _mat != null and not is_dragging and not is_returning:
-		var spd: float = clampf(velocity.length() / 420.0, 0.0, 0.12)
-		var sx: float = 1.0 - spd * 0.45
-		var sy: float = 1.0 + spd * 0.45
+		var spd: float = clampf(velocity.length() / 420.0, 0.0, 0.11)
+		var sx: float = 1.0 - spd * 0.40
+		var sy: float = 1.0 + spd * 0.40
 		_mat.set_shader_parameter("squash", Vector2(sx, sy))
 		_mat.set_shader_parameter("wobble_phase", float(bubble_id) + velocity.length() * 0.01)
 
 
 func _ensure_visuals() -> void:
+	if _visual_root == null:
+		_visual_root = Node2D.new()
+		_visual_root.name = "VisualRoot"
+		add_child(_visual_root)
+
 	if _sphere_rect == null:
 		_sphere_rect = ColorRect.new()
+		_sphere_rect.name = "GlassSurface"
 		_sphere_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_mat = ShaderMaterial.new()
 		_mat.shader = BUBBLE_SHADER
 		_sphere_rect.material = _mat
-		add_child(_sphere_rect)
+		_visual_root.add_child(_sphere_rect)
 
-	if _label == null:
-		_label = Label.new()
-		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_label.add_theme_font_override("font", UITheme.get_rounded_font(700))
-		_label.add_theme_color_override("font_color", Color(0.99, 0.995, 1.0))
-		_label.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.24, 0.92))
-		_label.add_theme_color_override("font_shadow_color", Color(0.01, 0.03, 0.12, 0.72))
-		_label.add_theme_constant_override("outline_size", 5)
-		_label.add_theme_constant_override("shadow_offset_x", 0)
-		_label.add_theme_constant_override("shadow_offset_y", 2)
-		_label.add_theme_constant_override("shadow_outline_size", 2)
-		_label.add_theme_constant_override("line_spacing", 0)
-		add_child(_label)
+	if _word_container == null:
+		_word_container = Node2D.new()
+		_word_container.name = "WordContainer"
+		_visual_root.add_child(_word_container)
 
 	if _lock_icon == null:
 		_lock_icon = Sprite2D.new()
+		_lock_icon.name = "LockIcon"
 		_lock_icon.texture = LOCK_TEX
 		_lock_icon.scale = Vector2(0.32, 0.32)
 		_lock_icon.visible = false
-		add_child(_lock_icon)
+		_visual_root.add_child(_lock_icon)
 
 
-func _refresh_layout() -> void:
+func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> void:
+	_base_radius = base_r
+	bubble_id = int(data["id"])
+	words = data["words"]
+	set_id = str(data["set_id"])
+	form = str(data["form"])
+	required_size = maxi(int(spec.get("required_size", 4)), 2)
+	frozen_layers = int(data.get("frozen_layers", 0))
+	is_locked = bool(data.get("locked", false))
+	is_hidden = bool(data.get("hidden", false))
+	is_scrambled = bool(data.get("scrambled", false))
+
+	if form == "category_pop" or form == "subcat_transform":
+		is_transforming = true
+		radius = _base_radius * 1.36
+	else:
+		is_transforming = false
+		var w_count: int = words.size()
+		if w_count <= 1:
+			radius = _base_radius
+		elif w_count == 2:
+			radius = _base_radius * 1.18
+		elif w_count == 3:
+			radius = _base_radius * 1.28
+		else:
+			radius = _base_radius * 1.35
+
+
+func _apply_surface_geometry(prev_r: float, smooth_growth: bool) -> void:
 	var quad_size: float = radius * 2.28
 	_sphere_rect.size = Vector2(quad_size, quad_size)
 	_sphere_rect.position = -_sphere_rect.size * 0.5
 
-	var lines: PackedStringArray = PackedStringArray()
-	if _display_override != "":
-		lines.append(_display_override)
-	elif is_hidden:
-		lines.append("???")
-	else:
-		for w in words:
-			var ws: String = str(w)
-			if is_scrambled and words.size() == 1:
-				ws = _scramble_word(ws, bubble_id)
-			lines.append(ws)
-
-	_label.text = "\n".join(lines)
-
-	var max_chars: int = 1
-	for line in lines:
-		max_chars = maxi(max_chars, str(line).length())
-
-	# Dynamically fit chunky rounded word size matching reference circle occupancy without clipping
-	var base_font: float = radius * 0.44
-	if lines.size() >= 3:
-		base_font = radius * 0.29
-	elif lines.size() == 2:
-		base_font = radius * 0.36
-	var width_fit: float = (radius * 1.66) / maxf(float(max_chars) * 0.54, 1.0)
-	var font_px: int = clampi(int(minf(base_font, width_fit)), 11, 24)
-	_label.add_theme_font_size_override("font_size", font_px)
-	_label.size = Vector2(radius * 1.88, radius * 1.88)
-	_label.pivot_offset = _label.size * 0.5
-	_label.position = -_label.size * 0.5
-
 	if _lock_icon != null:
 		_lock_icon.visible = is_locked
 		_lock_icon.position = Vector2(radius * 0.52, -radius * 0.52)
+
+	if smooth_growth and prev_r > 1.0 and absf(radius - prev_r) > 0.5 and _visual_root != null:
+		_kill_tween(_punch_tween)
+		var start_s: float = clampf(prev_r / radius, 0.68, 1.05)
+		_visual_root.scale = Vector2(start_s, start_s)
+		_punch_tween = create_tween()
+		_punch_tween.tween_property(_visual_root, "scale", Vector2.ONE, AnimationConfig.MERGE_PUNCH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _build_display_lines() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _display_override != "":
+		out.append({"key": "title:" + _display_override, "text": _display_override})
+		return out
+	if is_hidden:
+		out.append({"key": "hidden", "text": "???"})
+		return out
+	for idx in words.size():
+		var raw_w: String = str(words[idx])
+		var shown_w: String = _scramble_word(raw_w, bubble_id) if (is_scrambled and words.size() == 1) else raw_w
+		out.append({"key": raw_w, "text": shown_w})
+	return out
+
+
+func _compute_word_layout_specs() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = _build_display_lines()
+	var n: int = entries.size()
+	if n == 0:
+		return []
+
+	var font: Font = UITheme.get_rounded_font(700)
+	var safe_r: float = radius * 0.84
+	var desired_h: float = radius * (0.44 if n == 1 else (0.35 if n == 2 else (0.29 if n == 3 else 0.25)))
+	var max_vertical_span: float = safe_r * (0.0 if n == 1 else (0.72 if n == 2 else (1.12 if n == 3 else 1.38)))
+	var dy: float = 0.0 if n <= 1 else max_vertical_span / float(n - 1)
+
+	# Determine uniform visual scale fitting ALL lines cleanly within the circular chord at each y
+	var target_scale_f: float = desired_h / float(BASE_WORD_FONT_PX)
+	var widths: Array[float] = []
+	var ys: Array[float] = []
+	for i in n:
+		var y_i: float = 0.0 if n == 1 else (float(i) - float(n - 1) * 0.5) * dy
+		ys.append(y_i)
+		var str_sz: Vector2 = font.get_string_size(str(entries[i]["text"]), HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+		widths.append(str_sz.x)
+		var chord_w: float = 2.0 * sqrt(maxf(safe_r * safe_r - y_i * y_i, 144.0))
+		if str_sz.x > 1.0:
+			var fit_s: float = (chord_w * 0.90) / str_sz.x
+			target_scale_f = minf(target_scale_f, fit_s)
+
+	# Keep single/category titles readable while capping oversized short words
+	target_scale_f = clampf(target_scale_f, 0.34, 0.86)
+
+	var specs: Array[Dictionary] = []
+	for i in n:
+		specs.append({
+			"key": entries[i]["key"],
+			"text": entries[i]["text"],
+			"center": Vector2(0.0, ys[i]),
+			"scale": Vector2(target_scale_f, target_scale_f),
+		})
+	return specs
+
+
+func _apply_word_layout_immediate() -> void:
+	_kill_tween(_layout_tween)
+	var specs: Array[Dictionary] = _compute_word_layout_specs()
+	_word_keys.clear()
+	for i in specs.size():
+		var lbl: Label = _ensure_slot(i)
+		_word_keys.append(str(specs[i]["key"]))
+		_configure_word_label_text(lbl, str(specs[i]["text"]))
+		lbl.position = Vector2(specs[i]["center"]) - lbl.pivot_offset
+		lbl.scale = specs[i]["scale"]
+		lbl.modulate.a = 1.0
+		lbl.visible = true
+	for i in range(specs.size(), _word_labels.size()):
+		_word_labels[i].visible = false
+		_word_labels[i].modulate.a = 0.0
+	if is_visual_proxy:
+		_update_proxy_word_dim()
+
+
+func _animate_word_layout(incoming_handoffs: Array[Dictionary]) -> void:
+	_kill_tween(_layout_tween)
+	var specs: Array[Dictionary] = _compute_word_layout_specs()
+	if specs.is_empty():
+		return
+
+	# Index current live slots by key (capturing exact rendered center/scale/alpha in case interrupting)
+	var existing_by_key: Dictionary = {}
+	for i in range(mini(_word_labels.size(), _word_keys.size())):
+		var old_lbl: Label = _word_labels[i]
+		if is_instance_valid(old_lbl) and old_lbl.visible:
+			existing_by_key[_word_keys[i]] = {
+				"center": old_lbl.position + old_lbl.pivot_offset,
+				"scale": old_lbl.scale,
+				"alpha": old_lbl.modulate.a,
+			}
+
+	var handoff_by_key: Dictionary = {}
+	for h in incoming_handoffs:
+		handoff_by_key[str(h["key"])] = h
+
+	_word_keys.clear()
+	_layout_tween = create_tween().set_parallel(true)
+
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var key: String = str(spec["key"])
+		var target_center: Vector2 = spec["center"]
+		var target_scale: Vector2 = spec["scale"]
+		var lbl: Label = _ensure_slot(i)
+		_word_keys.append(key)
+		_configure_word_label_text(lbl, str(spec["text"]))
+		var target_pos: Vector2 = target_center - lbl.pivot_offset
+		lbl.visible = true
+
+		if existing_by_key.has(key):
+			var cur: Dictionary = existing_by_key[key]
+			lbl.position = Vector2(cur["center"]) - lbl.pivot_offset
+			lbl.scale = cur["scale"]
+			lbl.modulate.a = float(cur["alpha"])
+			_layout_tween.tween_property(lbl, "position", target_pos, AnimationConfig.WORD_LAYOUT_MOVE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_layout_tween.tween_property(lbl, "scale", target_scale, AnimationConfig.WORD_SCALE_TRANS_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			if float(cur["alpha"]) < 0.99:
+				_layout_tween.tween_property(lbl, "modulate:a", 1.0, 0.12)
+		elif handoff_by_key.has(key):
+			var h: Dictionary = handoff_by_key[key]
+			lbl.position = Vector2(h["local_center"]) - lbl.pivot_offset
+			lbl.scale = h["scale"]
+			lbl.modulate.a = clampf(float(h["alpha"]), 0.45, 1.0)
+			_layout_tween.tween_property(lbl, "position", target_pos, AnimationConfig.WORD_INCOMING_TRANSFER_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_layout_tween.tween_property(lbl, "scale", target_scale, AnimationConfig.WORD_INCOMING_TRANSFER_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_layout_tween.tween_property(lbl, "modulate:a", 1.0, AnimationConfig.WORD_INCOMING_TRANSFER_TIME * 0.7)
+		else:
+			lbl.position = target_pos
+			lbl.scale = target_scale * 0.78
+			lbl.modulate.a = 0.0
+			_layout_tween.tween_property(lbl, "scale", target_scale, AnimationConfig.WORD_SCALE_TRANS_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_layout_tween.tween_property(lbl, "modulate:a", 1.0, 0.14)
+
+	for j in range(specs.size(), _word_labels.size()):
+		_word_labels[j].visible = false
+		_word_labels[j].modulate.a = 0.0
+
+
+func _ensure_slot(idx: int) -> Label:
+	while _word_labels.size() <= idx:
+		var lbl := Label.new()
+		lbl.name = "WordLabel_%d" % _word_labels.size()
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
+		lbl.add_theme_font_size_override("font_size", BASE_WORD_FONT_PX)
+		lbl.add_theme_color_override("font_color", Color(0.99, 0.995, 1.0))
+		lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.24, 0.90))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.03, 0.12, 0.70))
+		lbl.add_theme_constant_override("outline_size", 5)
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 2)
+		lbl.add_theme_constant_override("shadow_outline_size", 2)
+		lbl.visible = false
+		_word_container.add_child(lbl)
+		_word_labels.append(lbl)
+	return _word_labels[idx]
+
+
+func _configure_word_label_text(lbl: Label, txt: String) -> void:
+	lbl.text = txt
+	var font: Font = UITheme.get_rounded_font(700)
+	var sz: Vector2 = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+	var box := Vector2(maxf(sz.x + 28.0, 80.0), maxf(sz.y + 12.0, 38.0))
+	lbl.size = box
+	lbl.pivot_offset = box * 0.5
 
 
 func _refresh_shader_state() -> void:
@@ -357,6 +605,11 @@ func _scramble_word(word: String, seed_id: int) -> String:
 		chars[1] = t
 		out = "".join(chars)
 	return out
+
+
+func _kill_tween(tw: Tween) -> void:
+	if tw != null and tw.is_valid():
+		tw.kill()
 
 
 func _set_shader_float(val: float, param_name: String) -> void:

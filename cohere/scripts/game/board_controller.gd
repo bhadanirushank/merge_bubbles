@@ -688,18 +688,27 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 	_clear_hints()
 	var keep_node: BubbleEntity = _entities.get(keep_id)
 	var drop_node: BubbleEntity = _entities.get(drop_id)
+	var handoffs: Array[Dictionary] = []
 	if drop_node != null and keep_node != null:
+		handoffs = drop_node.capture_word_handoffs_into(keep_node)
+		# Transfer word ownership immediately so drop_node never duplicates text over keep_node
+		drop_node.hide_words_immediately()
 		_entities.erase(drop_id)
 		drop_node.z_index = 46
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(drop_node, "position", keep_node.position, AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(drop_node, "scale", Vector2(0.58, 0.58), AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(drop_node, "modulate:a", 0.0, AnimationConfig.MERGE_CONVERGE_TIME * 0.92).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(drop_node, "scale", Vector2(0.54, 0.54), AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(drop_node, "modulate:a", 0.0, AnimationConfig.MERGE_CONVERGE_TIME * 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_callback(drop_node.queue_free)
 	else:
 		_remove_entity(drop_id)
 
-	_sync_entity(keep_id)
+	var keep_data: Dictionary = _find_bubble_data(keep_id)
+	if not keep_data.is_empty() and keep_node != null and is_instance_valid(keep_node):
+		var spec: Dictionary = board["sets"].get(str(keep_data["set_id"]), {})
+		keep_node.merge_from_data(keep_data, spec, _base_bubble_radius, handoffs)
+	else:
+		_sync_entity(keep_id)
 	var is_green_partial := false
 	if keep_node != null:
 		keep_node.play_merge_punch()

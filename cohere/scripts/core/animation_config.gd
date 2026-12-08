@@ -27,10 +27,14 @@ const DRAG_ALPHA := 0.92
 const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
 
-# Merge & error timings (Measured)
-const MERGE_CONVERGE_TIME := 0.135
-const MERGE_PUNCH_SCALE := Vector2(1.16, 0.88)
+# Merge, text transition & error timings
+const MERGE_CONVERGE_TIME := 0.14
+const MERGE_PUNCH_SCALE := Vector2(1.09, 0.93)
 const MERGE_PUNCH_TIME := 0.20
+const WORD_LAYOUT_MOVE_TIME := 0.19
+const WORD_SCALE_TRANS_TIME := 0.18
+const WORD_INCOMING_TRANSFER_TIME := 0.17
+const CAT_WORDS_ABSORB_DELAY := 0.14
 const INVALID_FLASH_HOLD := 0.16
 const INVALID_FLASH_FADE := 0.58
 const INVALID_RETURN_TIME := 0.18

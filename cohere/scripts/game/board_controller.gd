@@ -39,6 +39,8 @@ var _low_moves_warned: bool = false
 var _is_board_settled: bool = false
 var _settle_timer: float = 0.0
 var _active_cat_anims: int = 0
+var debug_physics_draw: bool = false
+var _debug_contacts: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -63,8 +65,9 @@ func configure_bounds(rect: Rect2) -> void:
 
 
 func _base_radius_from_width() -> void:
-	# Match reference bubble proportion (~0.19 W diameter) while fitting 5 columns with breathing room
-	_base_bubble_radius = clampf(play_bounds.size.x / 10.5, 35.0, 64.0)
+	# Anchor physical bubble scale to portrait-equivalent column width so wide/tablet/headless screens never oversize orbs
+	var ref_w: float = minf(play_bounds.size.x, play_bounds.size.y * 0.68)
+	_base_bubble_radius = clampf(ref_w / 10.5, 34.0, 92.0)
 
 
 func start_level(index: int) -> void:
@@ -401,6 +404,7 @@ func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 	_drag_pointer_pos = local_pos
 	hit.wake()
 	hit.set_dragging(true)
+	_wake_near(hit.position, hit.radius * 4.0)
 	_is_board_settled = false
 	_settle_timer = 0.0
 	player_drag_started.emit()
@@ -642,6 +646,9 @@ func _return_bubble(session: DragSession, drag_ent: BubbleEntity, duration: floa
 		_returning_slots.erase(session.bubble_id)
 		session.transition_to(DragSession.State.IDLE)
 		var landed := drag_ent.position if is_instance_valid(drag_ent) else session.origin_pos
+		if is_instance_valid(drag_ent):
+			drag_ent.wake()
+			_wake_near(drag_ent.position, drag_ent.radius * 3.5)
 		bubble_returned.emit(session.bubble_id, session.origin_pos, landed)
 		if emit_fail_after and not board.is_empty():
 			level_failed.emit()
@@ -700,7 +707,7 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
-		_wake_near(keep_node.position, keep_node.radius * 3.4)
+		_wake_all_active()
 		_is_board_settled = false
 		_settle_timer = 0.0
 
@@ -809,7 +816,8 @@ func _begin_category_sequence(event: Dictionary) -> void:
 		particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
 		particles.spawn_bubble_fountain(pop_pos, 32)
 
-	_wake_near(pop_pos, _base_bubble_radius * 5.0)
+	# Removing/popping a category opens space anywhere in the pile: wake all non-floor-rooted bubbles cleanly
+	_wake_all_active()
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
 		am.call("play_sfx", "subcat_transform" if is_subcat else "pop")
@@ -850,6 +858,7 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 	var width_frac: float = 0.46 if total_n <= 4 else (0.74 if total_n <= 11 else 0.86)
 	var span_w: float = minf(play_bounds.size.x * width_frac, float(cluster_cols) * _base_bubble_radius * 2.08)
 	var placed: Array[Vector2] = []
+	var y_scale: float = clampf(play_bounds.size.y / 760.0, 0.70, 3.20)
 
 	for idx in total_n:
 		var bid: int = int(bubble_ids[idx])
@@ -861,11 +870,11 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 		var slot: int = idx % cluster_cols
 		var row_n: int = mini(cluster_cols, total_n - layer * cluster_cols)
 		var row_w: float = span_w * (float(maxi(row_n - 1, 0)) / maxf(float(cluster_cols - 1), 1.0)) if row_n > 1 else 0.0
-		var hex_shift: float = (_base_bubble_radius * 0.42) * (1.0 if (layer % 2 == 1) else -0.45)
+		var hex_shift: float = (_base_bubble_radius * 0.72) * (1.0 if (layer % 2 == 1) else -0.68)
 		var base_x: float = center_x - row_w * 0.5 + (float(slot) * (row_w / maxf(float(row_n - 1), 1.0)) if row_n > 1 else 0.0) + hex_shift
 		var jitter_x: float = _rng.randf_range(-_base_bubble_radius * 0.24, _base_bubble_radius * 0.24)
 		var spawn_x: float = clampf(base_x + jitter_x, min_x, max_x)
-		var spawn_y: float = base_top_y - float(layer) * (_base_bubble_radius * 1.88) - _rng.randf_range(0.0, _base_bubble_radius * 0.42)
+		var spawn_y: float = base_top_y - float(layer) * (_base_bubble_radius * 1.84) - _rng.randf_range(0.0, _base_bubble_radius * 0.34)
 		var pos := Vector2(spawn_x, spawn_y)
 
 		# Resolve any accidental cluster overlap strictly upward/horizontally before spawn
@@ -890,7 +899,9 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 		var spawned_ent: BubbleEntity = _entities.get(bid)
 		if spawned_ent != null:
 			var inward: float = clampf((center_x - pos.x) * 0.14, -24.0, 24.0)
-			spawned_ent.velocity = Vector2(inward + _rng.randf_range(-14.0, 14.0), _rng.randf_range(165.0, 235.0))
+			spawned_ent.velocity = Vector2(inward + _rng.randf_range(-14.0, 14.0), _rng.randf_range(185.0, 235.0) * y_scale)
+			spawned_ent.prev_stable_pos = pos
+			spawned_ent.reset_physics_interpolation()
 
 
 func _push_neighbors(origin_id: int, origin_pos: Vector2, reach: float, strength: float) -> void:
@@ -914,6 +925,69 @@ func _wake_near(center: Vector2, reach: float) -> void:
 			continue
 		if ent.position.distance_to(center) <= reach:
 			ent.wake()
+
+
+func _wake_all_active() -> void:
+	for id in _entities.keys():
+		var ent: BubbleEntity = _entities[id]
+		if is_instance_valid(ent) and not ent.is_dragging and not ent.is_returning:
+			ent.wake()
+
+
+func _compute_supported_graph(nodes: Array[BubbleEntity], floor_y: float, left_w: float, right_w: float) -> Dictionary:
+	# Exact BFS from floor-touching anchors upward through active physical contact normals,
+	# including bilateral pockets (left+right lower contacts) and container wall wedges.
+	# Guarantee: floating bubbles in empty midair are NEVER marked supported.
+	var by_id: Dictionary = {}
+	var supported: Dictionary = {}
+	var queue: Array[int] = []
+	var left_sup: Dictionary = {}
+	var right_sup: Dictionary = {}
+
+	for n in nodes:
+		by_id[n.bubble_id] = n
+		if n.is_dragging or n.is_returning or n.is_transforming or not n.has_entered_board:
+			continue
+		if n.position.y >= floor_y - n.radius - 4.0:
+			supported[n.bubble_id] = true
+			queue.append(n.bubble_id)
+		if n.position.x <= left_w + n.radius + 3.5:
+			left_sup[n.bubble_id] = true
+		if n.position.x >= right_w - n.radius - 3.5:
+			right_sup[n.bubble_id] = true
+
+	var head := 0
+	while head < queue.size():
+		var cur_id: int = queue[head]
+		head += 1
+		var supporter: BubbleEntity = by_id.get(cur_id)
+		if supporter == null:
+			continue
+		for cand in nodes:
+			if supported.has(cand.bubble_id):
+				continue
+			if cand.is_dragging or cand.is_returning or cand.is_transforming or not cand.has_entered_board:
+				continue
+			var diff: Vector2 = supporter.position - cand.position # points from cand toward supporter
+			var contact_dist: float = (cand.radius + supporter.radius) * 1.045
+			var dist_sq: float = diff.length_squared()
+			if dist_sq <= contact_dist * contact_dist and dist_sq > 0.001:
+				var dist: float = sqrt(dist_sq)
+				var nx: float = diff.x / dist
+				var ny: float = diff.y / dist
+				var anchored := ny >= 0.20
+				if not anchored and ny >= 0.04:
+					if nx < -0.15:
+						left_sup[cand.bubble_id] = true
+					elif nx > 0.15:
+						right_sup[cand.bubble_id] = true
+					if left_sup.has(cand.bubble_id) and right_sup.has(cand.bubble_id):
+						anchored = true
+				if anchored:
+					supported[cand.bubble_id] = true
+					queue.append(cand.bubble_id)
+
+	return supported
 
 
 func _spawn_entity(data: Dictionary, at: Vector2) -> void:
@@ -980,7 +1054,17 @@ func _physics_process(delta: float) -> void:
 	var left_w: float = play_bounds.position.x + 6.0
 	var right_w: float = play_bounds.end.x - 6.0
 	var floor_y: float = play_bounds.end.y - 4.0
-	var supported: Dictionary = {}
+	var y_scale: float = clampf(play_bounds.size.y / 760.0, 0.70, 3.20)
+	var grav_y: float = AnimationConfig.GRAVITY * y_scale
+
+	# Wake any sleeping bubble immediately if its floor-connected support disappeared
+	var pre_support: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
+	for n in nodes:
+		if n.is_sleeping and (not pre_support.has(n.bubble_id) or not n.has_entered_board):
+			n.wake()
+
+	if debug_physics_draw:
+		_debug_contacts.clear()
 
 	for _step in AnimationConfig.PHYSICS_SUBSTEPS:
 		for n in nodes:
@@ -1000,8 +1084,8 @@ func _physics_process(delta: float) -> void:
 			if n.is_sleeping:
 				continue
 
-			n.velocity.y += AnimationConfig.GRAVITY * sub_dt
-			n.velocity.x *= AnimationConfig.AIR_DAMPING
+			n.velocity.y += grav_y * sub_dt
+			n.velocity.x *= pow(AnimationConfig.AIR_DAMPING, 60.0 * sub_dt)
 			n.position += n.velocity * sub_dt
 
 			if not n.has_entered_board and n.position.y >= play_bounds.position.y + n.radius * 0.72:
@@ -1009,12 +1093,11 @@ func _physics_process(delta: float) -> void:
 
 			if n.position.y > floor_y - n.radius:
 				n.position.y = floor_y - n.radius
-				supported[n.bubble_id] = true
-				if absf(n.velocity.y) < 95.0:
+				if absf(n.velocity.y) < 92.0 * y_scale:
 					n.velocity.y = 0.0
 				else:
 					n.velocity.y *= -AnimationConfig.FLOOR_BOUNCE
-				n.velocity.x *= 0.90
+				n.velocity.x *= 0.94
 
 			if n.position.x < left_w + n.radius:
 				n.position.x = left_w + n.radius
@@ -1028,7 +1111,7 @@ func _physics_process(delta: float) -> void:
 				n.position.y = play_bounds.position.y + n.radius
 				n.velocity.y = absf(n.velocity.y) * 0.15
 
-		# Mass-weighted soft elastic circle resolution
+		# Mass-weighted soft elastic circle resolution (pure relative velocity impulses — ZERO shared fall braking)
 		var count: int = nodes.size()
 		for i in count:
 			var a: BubbleEntity = nodes[i]
@@ -1046,39 +1129,50 @@ func _physics_process(delta: float) -> void:
 				var min_dist: float = (a.radius + b.radius) * AnimationConfig.SOFT_OVERLAP_FACTOR
 				if dist_sq < min_dist * min_dist:
 					var dist: float = sqrt(dist_sq)
-					var normal: Vector2 = diff / dist if dist > 0.01 else Vector2(1.0, 0.0)
+					var normal: Vector2 = diff / dist if dist > 0.01 else Vector2(0.15, 0.988).normalized()
 					var overlap: float = min_dist - dist
-					if normal.y > 0.10:
-						supported[a.bubble_id] = true
-					elif normal.y < -0.10:
-						supported[b.bubble_id] = true
-
-					var inv_mb: float = 1.0 / b.get_mass()
-					var inv_sum: float = maxf(inv_ma + inv_mb, 0.001)
-					var share_a: float = inv_ma / inv_sum
-					var share_b: float = inv_mb / inv_sum
-					if a.is_sleeping and not b.is_sleeping:
-						b.position += normal * (overlap * 0.72)
-					elif b.is_sleeping and not a.is_sleeping:
-						a.position -= normal * (overlap * 0.72)
-					else:
-						var push_vec: Vector2 = normal * (overlap * 0.68)
-						a.position -= push_vec * share_a
-						b.position += push_vec * share_b
 
 					var rel_v: Vector2 = b.velocity - a.velocity
 					var vn: float = rel_v.dot(normal)
-					if vn < -46.0 or overlap > 4.2:
+					if vn < -48.0 or overlap > 3.5 or (overlap > 1.2 and absf(normal.x) > 0.72 and (a.is_sleeping != b.is_sleeping)):
 						a.wake()
 						b.wake()
+
+					var inv_mb: float = 1.0 / b.get_mass()
+					var eff_inv_ma: float = 0.0 if a.is_sleeping else inv_ma
+					var eff_inv_mb: float = 0.0 if b.is_sleeping else inv_mb
+					var inv_sum: float = eff_inv_ma + eff_inv_mb
+					if inv_sum <= 0.0001:
+						continue
+					var share_a: float = eff_inv_ma / inv_sum
+					var share_b: float = eff_inv_mb / inv_sum
+					var push_vec: Vector2 = normal * (overlap * 0.70)
+					a.position -= push_vec * share_a
+					b.position += push_vec * share_b
+
 					if vn < 0.0:
 						var rest: float = AnimationConfig.BUBBLE_RESTITUTION if vn < -95.0 else 0.0
 						var impulse_mag: float = -(1.0 + rest) * vn / inv_sum
-						a.velocity -= normal * (impulse_mag * inv_ma)
-						b.velocity += normal * (impulse_mag * inv_mb)
-					if absf(vn) < 85.0:
-						a.velocity *= AnimationConfig.CONTACT_DAMPING
-						b.velocity *= AnimationConfig.CONTACT_DAMPING
+						a.velocity -= normal * (impulse_mag * eff_inv_ma)
+						b.velocity += normal * (impulse_mag * eff_inv_mb)
+
+						# Natural lateral deflection when hitting near top-dead-center of a lower sphere
+						if absf(normal.x) < 0.22 and vn < -90.0:
+							var sign_x: float = -1.0 if (normal.x < -0.02 or (absf(normal.x) <= 0.02 and (a.bubble_id + b.bubble_id) % 2 == 0)) else 1.0
+							var lat := Vector2(sign_x, 0.0) * clampf(absf(vn) * 0.15, 22.0, 68.0)
+							a.velocity -= lat * share_a
+							b.velocity += lat * share_b
+
+					# Damp ONLY relative sliding velocity along tangent (NEVER damps co-falling gravity!)
+					var tangent := Vector2(-normal.y, normal.x)
+					var vt: float = rel_v.dot(tangent)
+					if absf(vt) > 0.5:
+						var fric_impulse: float = -vt * AnimationConfig.RELATIVE_SLIDE_FRICTION / inv_sum
+						a.velocity -= tangent * (fric_impulse * eff_inv_ma)
+						b.velocity += tangent * (fric_impulse * eff_inv_mb)
+
+					if debug_physics_draw and _step == AnimationConfig.PHYSICS_SUBSTEPS - 1:
+						_debug_contacts.append({"a": a.position, "b": b.position, "n": normal})
 
 			# Keep reserved origin slots clear using symmetric contact compliance
 			for slot in reserved_slots:
@@ -1090,28 +1184,49 @@ func _physics_process(delta: float) -> void:
 				if s_dist_sq < s_min * s_min:
 					var s_dist: float = sqrt(s_dist_sq)
 					var s_norm: Vector2 = s_diff / s_dist if s_dist > 0.01 else Vector2.UP
-					if s_norm.y < -0.25:
-						supported[a.bubble_id] = true
 					a.position += s_norm * ((s_min - s_dist) * 0.46)
 					var svn: float = a.velocity.dot(s_norm)
 					if svn < 0.0:
 						a.velocity -= s_norm * svn * 0.92
 
-	# Sleep stabilization & board-settled evaluation
+	# Recompute authoritative floor-rooted support graph AFTER step
+	var supported_graph: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
+
+	# Enforce non-negotiable invariant: ONLY floor-connected, calm, position-stable bubbles may sleep
 	var max_spd: float = 0.0
 	var all_ready: bool = not nodes.is_empty() and not has_active_animations()
+	var all_supported: bool = true
+	var all_calm: bool = true
 	for n in nodes:
+		var has_support: bool = supported_graph.has(n.bubble_id)
+		n.is_supported = has_support
 		if not n.has_entered_board or n.is_dragging or n.is_returning or n.is_transforming:
 			all_ready = false
+			all_supported = false
+			all_calm = false
 			n.calm_frames = 0
+			n.prev_stable_pos = n.position
 			continue
+
+		if not has_support:
+			all_supported = false
+			all_calm = false
+			n.wake()
+			n.prev_stable_pos = n.position
+			var air_spd: float = n.velocity.length()
+			if air_spd > max_spd:
+				max_spd = air_spd
+			continue
+
 		if n.is_sleeping:
 			continue
+
 		var spd: float = n.velocity.length()
+		var pos_delta: float = n.position.distance_to(n.prev_stable_pos)
+		n.prev_stable_pos = n.position
 		if spd > max_spd:
 			max_spd = spd
-		var near_floor: bool = n.position.y >= floor_y - n.radius - 2.5
-		if spd < AnimationConfig.SLEEP_SPEED_THRESHOLD and (near_floor or supported.has(n.bubble_id)):
+		if spd < AnimationConfig.SLEEP_SPEED_THRESHOLD * y_scale and pos_delta <= AnimationConfig.SLEEP_POS_DELTA_MAX * y_scale:
 			n.calm_frames += 1
 			if n.calm_frames >= AnimationConfig.SLEEP_CALM_FRAMES:
 				n.velocity = Vector2.ZERO
@@ -1119,19 +1234,43 @@ func _physics_process(delta: float) -> void:
 		else:
 			n.calm_frames = 0
 			n.is_sleeping = false
+			all_calm = false
 
-	var settle_limit: float = 48.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD
-	if all_ready and max_spd <= settle_limit:
+	var settle_limit: float = (28.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD) * y_scale
+	if all_ready and all_supported and (all_calm or max_spd <= settle_limit):
 		_settle_timer += delta
 		if not _is_board_settled and _settle_timer >= AnimationConfig.SETTLE_HOLD_SECONDS:
-			for n in nodes:
-				n.velocity = Vector2.ZERO
-				n.is_sleeping = true
 			_is_board_settled = true
 			board_settled.emit()
 	else:
 		_settle_timer = 0.0
 		_is_board_settled = false
+
+	if debug_physics_draw:
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not debug_physics_draw:
+		return
+	draw_rect(play_bounds, Color(0.3, 0.9, 1.0, 0.55), false, 2.0)
+	for c in _debug_contacts:
+		var a: Vector2 = c["a"]
+		var b: Vector2 = c["b"]
+		var nrm: Vector2 = c["n"]
+		draw_line(a, b, Color(1.0, 0.9, 0.2, 0.55), 1.5)
+		var mid := (a + b) * 0.5
+		draw_line(mid, mid + nrm * 18.0, Color(1.0, 0.35, 0.35, 0.8), 2.0)
+	for id in _entities.keys():
+		var e: BubbleEntity = _entities[id]
+		if not is_instance_valid(e):
+			continue
+		var col := Color(0.25, 0.95, 0.45, 0.85) if e.is_sleeping else (Color(0.95, 0.85, 0.2, 0.85) if e.is_supported else Color(0.25, 0.75, 1.0, 0.90))
+		if e.is_dragging or e.is_returning:
+			col = Color(1.0, 0.45, 0.15, 0.95)
+		draw_arc(e.position, e.radius, 0.0, TAU, 28, col, 2.0)
+		if e.velocity.length() > 5.0:
+			draw_line(e.position, e.position + e.velocity * 0.15, Color(1.0, 1.0, 1.0, 0.85), 2.0)
 
 
 func _pick_topmost(at: Vector2) -> BubbleEntity:

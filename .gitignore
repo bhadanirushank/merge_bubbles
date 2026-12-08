@@ -17,6 +17,9 @@ reports/tutorial_physics_refinement/ref_frames/
 reports/reference_quality_reconstruction/ref_frames/
 reports/reference_quality_reconstruction/cur_frames/
 reports/reference_quality_reconstruction/after_frames/
+reports/critical_physics_correction/ref_frames/
+reports/critical_physics_correction/def_frames/
+reports/critical_physics_correction/after_frames/
 *.apk
 *.aab
 *.mp4

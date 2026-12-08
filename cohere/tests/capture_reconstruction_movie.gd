@@ -94,17 +94,39 @@ func _run() -> void:
 		await _wait_frames(22)
 
 	# 3. Wait through Category Transform + Pop + Fountain + Wave 1 Fall + Settle
-	await _wait_frames(120)
+	await _wait_frames(115)
 	guard = 0
-	while not bc.is_board_settled() and guard < 120:
+	while not bc.is_board_settled() and guard < 150:
 		await physics_frame
 		guard += 1
 	await _wait_frames(15)
 
-	# 4. Perform 1 valid partial merge in the newly settled Wave 1 for clean partial purple state check
-	var p2 := _find_first_same_pair(bc)
-	if p2.size() == 2:
-		await _smooth_drag(bc, p2[0].position, p2[1].position, 15)
-		await _wait_frames(45)
+	# 4. Complete Bakery on Level 1 to trigger Wave 2 (Hammer/Wrench/Beetle/Moth/Cricket) or 1 partial merge on L2/L3
+	if _lvl == 0:
+		for _set_id in ["bakery", "tools"]:
+			for _m2 in 4:
+				var pb: Array[BubbleEntity] = []
+				for b in bc.board.get("bubbles", []):
+					if str((b as Dictionary).get("set_id", "")) == _set_id:
+						var e: BubbleEntity = bc.get_bubble_entity(int(b["id"]))
+						if e != null and e.is_interactable():
+							pb.append(e)
+							if pb.size() == 2:
+								break
+				if pb.size() < 2:
+					break
+				await _smooth_drag(bc, pb[0].position, pb[1].position, 14)
+				await _wait_frames(18)
+			await _wait_frames(115)
+			guard = 0
+			while not bc.is_board_settled() and guard < 150:
+				await physics_frame
+				guard += 1
+			await _wait_frames(18)
+	else:
+		var p2 := _find_first_same_pair(bc)
+		if p2.size() == 2:
+			await _smooth_drag(bc, p2[0].position, p2[1].position, 15)
+			await _wait_frames(45)
 
 	quit(0)

@@ -5,19 +5,20 @@ extends RefCounted
 ## Physics timings calibrated to VID_20261207_162939.mp4 (30fps reference).
 ## Drag-return timings calibrated to Screenrecorder-2026-12-03-17-40-41-614.mp4.
 
-# Physics tuning (Top-entry cluster wave fall, tangent glass pile bounce & sleep stability)
-const GRAVITY := 1220.0
+# Physics tuning (Top-entry cluster wave fall, soft glass pile bounce & graph-support sleep)
+const GRAVITY := 1280.0
 const PHYSICS_SUBSTEPS := 8
-const WALL_BOUNCE := 0.22
-const FLOOR_BOUNCE := 0.22
-const BUBBLE_RESTITUTION := 0.20
-const AIR_DAMPING := 0.995
-const CONTACT_DAMPING := 0.86
-const SLEEP_SPEED_THRESHOLD := 28.0
-const SLEEP_CALM_FRAMES := 6
-const SETTLE_SPEED_THRESHOLD := 18.0
+const WALL_BOUNCE := 0.26
+const FLOOR_BOUNCE := 0.28
+const BUBBLE_RESTITUTION := 0.26
+const AIR_DAMPING := 0.996
+const RELATIVE_SLIDE_FRICTION := 0.025
+const SLEEP_SPEED_THRESHOLD := 16.0
+const SLEEP_POS_DELTA_MAX := 0.35
+const SLEEP_CALM_FRAMES := 8
+const SETTLE_SPEED_THRESHOLD := 16.0
 const SETTLE_HOLD_SECONDS := 0.14
-const SOFT_OVERLAP_FACTOR := 0.968
+const SOFT_OVERLAP_FACTOR := 0.972
 
 # Interaction & drag (Measured 60fps: 17-40-41 MP4)
 const DRAG_PICKUP_SCALE := 1.07

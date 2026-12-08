@@ -24,8 +24,10 @@ var is_returning: bool = false
 var is_transforming: bool = false
 var has_entered_board: bool = false
 var is_sleeping: bool = false
+var is_supported: bool = false
 var is_visual_proxy: bool = false
 var calm_frames: int = 0
+var prev_stable_pos := Vector2.ZERO
 
 var _sphere_rect: ColorRect
 var _mat: ShaderMaterial

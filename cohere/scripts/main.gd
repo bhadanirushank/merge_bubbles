@@ -60,6 +60,8 @@ func _build_layers() -> void:
 	_starfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_star_mat = ShaderMaterial.new()
 	_star_mat.shader = load("res://shaders/starfield_bg.gdshader")
+	if ResourceLoader.exists("res://assets/textures/bg_nebula_clouds.png"):
+		_star_mat.set_shader_parameter("nebula_tex", load("res://assets/textures/bg_nebula_clouds.png"))
 	_starfield.material = _star_mat
 	_bg_layer.add_child(_starfield)
 

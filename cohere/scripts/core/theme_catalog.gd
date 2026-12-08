@@ -5,7 +5,7 @@ extends RefCounted
 
 static func all_themes() -> Array[Dictionary]:
 	return [
-		{"id": "space", "name": "Space", "unlock_levels": 0, "top": Color(0.027, 0.067, 0.141), "mid": Color(0.047, 0.118, 0.235), "glow": Color(0.075, 0.215, 0.365), "stars": Color(0.88, 0.94, 1.0)},
+		{"id": "space", "name": "Space", "unlock_levels": 0, "top": Color(0.018, 0.048, 0.125), "mid": Color(0.032, 0.145, 0.275), "glow": Color(0.058, 0.255, 0.415), "stars": Color(0.92, 0.96, 1.0)},
 		{"id": "cloudy_blue", "name": "Cloudy Blue", "unlock_levels": 10, "top": Color(0.055, 0.165, 0.380), "mid": Color(0.110, 0.310, 0.580), "glow": Color(0.240, 0.520, 0.800), "stars": Color(0.95, 0.98, 1.0)},
 		{"id": "golden_coast", "name": "Golden Coast", "unlock_levels": 20, "top": Color(0.125, 0.085, 0.215), "mid": Color(0.285, 0.155, 0.245), "glow": Color(0.560, 0.310, 0.220), "stars": Color(1.0, 0.91, 0.72)},
 		{"id": "violet_sky", "name": "Violet Sky", "unlock_levels": 35, "top": Color(0.085, 0.040, 0.210), "mid": Color(0.195, 0.095, 0.385), "glow": Color(0.360, 0.190, 0.580), "stars": Color(0.94, 0.86, 1.0)},

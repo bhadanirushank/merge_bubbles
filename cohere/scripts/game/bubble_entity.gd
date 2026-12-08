@@ -98,9 +98,13 @@ func get_mass() -> float:
 
 func set_proxy_appearance(alpha: float, glow: float = 0.85) -> void:
 	is_visual_proxy = true
-	modulate.a = clampf(alpha, 0.0, 1.0)
+	var ghost_a: float = clampf(alpha * 0.68, 0.0, 0.65)
+	modulate.a = ghost_a
+	if _label != null:
+		_label.modulate.a = 0.72
+		_label.add_theme_constant_override("outline_size", 3)
 	if _mat != null:
-		_mat.set_shader_parameter("drag_alpha", clampf(alpha, 0.0, 1.0))
+		_mat.set_shader_parameter("drag_alpha", ghost_a)
 		_mat.set_shader_parameter("select_glow", glow)
 
 
@@ -258,14 +262,15 @@ func _ensure_visuals() -> void:
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_label.add_theme_font_override("font", UITheme.get_rounded_font(700))
 		_label.add_theme_color_override("font_color", Color(0.99, 0.995, 1.0))
-		_label.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.24, 0.96))
-		_label.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.10, 0.88))
+		_label.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.24, 0.92))
+		_label.add_theme_color_override("font_shadow_color", Color(0.01, 0.03, 0.12, 0.72))
 		_label.add_theme_constant_override("outline_size", 5)
 		_label.add_theme_constant_override("shadow_offset_x", 0)
 		_label.add_theme_constant_override("shadow_offset_y", 2)
-		_label.add_theme_constant_override("shadow_outline_size", 3)
-		_label.add_theme_constant_override("line_spacing", 1)
+		_label.add_theme_constant_override("shadow_outline_size", 2)
+		_label.add_theme_constant_override("line_spacing", 0)
 		add_child(_label)
 
 	if _lock_icon == null:
@@ -277,7 +282,7 @@ func _ensure_visuals() -> void:
 
 
 func _refresh_layout() -> void:
-	var quad_size: float = radius * 2.34
+	var quad_size: float = radius * 2.28
 	_sphere_rect.size = Vector2(quad_size, quad_size)
 	_sphere_rect.position = -_sphere_rect.size * 0.5
 
@@ -299,14 +304,14 @@ func _refresh_layout() -> void:
 	for line in lines:
 		max_chars = maxi(max_chars, str(line).length())
 
-	# Dynamically fit bold word size matching reference circle occupancy without clipping
-	var base_font: float = radius * 0.42
+	# Dynamically fit chunky rounded word size matching reference circle occupancy without clipping
+	var base_font: float = radius * 0.44
 	if lines.size() >= 3:
-		base_font = radius * 0.27
+		base_font = radius * 0.29
 	elif lines.size() == 2:
-		base_font = radius * 0.34
-	var width_fit: float = (radius * 1.72) / maxf(float(max_chars) * 0.56, 1.0)
-	var font_px: int = clampi(int(minf(base_font, width_fit)), 10, 22)
+		base_font = radius * 0.36
+	var width_fit: float = (radius * 1.66) / maxf(float(max_chars) * 0.54, 1.0)
+	var font_px: int = clampi(int(minf(base_font, width_fit)), 11, 24)
 	_label.add_theme_font_size_override("font_size", font_px)
 	_label.size = Vector2(radius * 1.88, radius * 1.88)
 	_label.pivot_offset = _label.size * 0.5

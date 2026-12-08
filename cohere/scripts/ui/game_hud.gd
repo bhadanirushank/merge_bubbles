@@ -19,8 +19,9 @@ var _moves_lbl: Label
 var _moves_pill: PanelContainer
 var _level_lbl: Label
 var _goal_lbl: Label
+var _lvl_pill: PanelContainer
 var _progress_track: PanelContainer
-var _progress_fill: ColorRect
+var _progress_fill: Panel
 var _coins_lbl: Label
 var _coins_btn: Button
 var _streak_pips: Array[Panel] = []
@@ -44,16 +45,33 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
+	_apply_responsive_sizes()
+	resized.connect(_apply_responsive_sizes)
 
 
 func bind_board(bc: BoardController) -> void:
 	_board_controller = bc
 
 
+func _apply_responsive_sizes() -> void:
+	var vis := get_viewport_rect().size
+	if vis.x <= 1.0 or vis.y <= 1.0:
+		vis = Vector2(540.0, 960.0)
+	if _lvl_pill != null:
+		_lvl_pill.custom_minimum_size.x = clampf(vis.x * 0.34, 134.0, 224.0)
+	if _tutorial_card != null:
+		_tutorial_card.custom_minimum_size.x = clampf(vis.x * 0.84, 290.0, 480.0)
+	if _dock_panel != null:
+		var m := UITheme.get_safe_margins(get_viewport())
+		var dock_h: float = clampf(vis.y * 0.092, 82.0, 108.0) + float(m["bottom"])
+		_dock_panel.custom_minimum_size.y = dock_h
+
+
 func apply_safe_area(vp: Viewport) -> void:
 	var m := UITheme.get_safe_margins(vp)
 	_top_margin.add_theme_constant_override("margin_top", int(m["top"]) + 2)
-	_bottom_margin.add_theme_constant_override("margin_bottom", int(m["bottom"]) + 8)
+	_bottom_margin.add_theme_constant_override("margin_bottom", 0)
+	_apply_responsive_sizes()
 
 
 func get_board_play_rect() -> Rect2:
@@ -61,11 +79,12 @@ func get_board_play_rect() -> Rect2:
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
 	var m := UITheme.get_safe_margins(get_viewport())
-	var top_y := float(m["top"]) + 114.0
-	var bot_y := vis.y - float(m["bottom"]) - 94.0
+	var top_y := float(m["top"]) + 96.0
+	var dock_h: float = clampf(vis.y * 0.092, 82.0, 108.0) + float(m["bottom"])
+	var bot_y := vis.y - dock_h - 4.0
 	if bot_y - top_y < 260.0:
 		bot_y = top_y + 260.0
-	return Rect2(10.0, top_y, vis.x - 20.0, bot_y - top_y)
+	return Rect2(8.0, top_y, vis.x - 16.0, bot_y - top_y)
 
 
 func get_moves_anchor() -> Vector2:
@@ -102,8 +121,8 @@ func update_board(board: Dictionary) -> void:
 	_level_lbl.text = "Level %d" % lvl_num
 	_goal_lbl.text = "%d/%d" % [cleared, total]
 	var pct := clampf(float(cleared) / float(total), 0.0, 1.0)
-	var track_w := maxf(_progress_track.size.x - 6.0, 110.0)
-	var target_w := track_w * pct
+	var track_w := maxf(_progress_track.size.x - 4.0, 110.0)
+	var target_w := 0.0 if pct <= 0.001 else maxf(track_w * pct, 16.0)
 	var tw := create_tween()
 	tw.tween_property(_progress_fill, "size:x", target_w, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
@@ -228,7 +247,7 @@ func _build_ui() -> void:
 
 	var top_vbox := VBoxContainer.new()
 	top_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_vbox.add_theme_constant_override("separation", 6)
+	top_vbox.add_theme_constant_override("separation", 24)
 	_top_margin.add_child(top_vbox)
 
 	var top_row := HBoxContainer.new()
@@ -240,8 +259,8 @@ func _build_ui() -> void:
 
 	# 1. Moves Capsule (left, royal violet with bright green arrows)
 	_moves_pill = PanelContainer.new()
-	_moves_pill.custom_minimum_size = Vector2(78, 56)
-	_moves_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 22, 2, 4))
+	_moves_pill.custom_minimum_size = Vector2(82, 56)
+	_moves_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 20, 2, 4))
 	top_row.add_child(_moves_pill)
 
 	var moves_col := VBoxContainer.new()
@@ -251,45 +270,50 @@ func _build_ui() -> void:
 
 	var moves_top := HBoxContainer.new()
 	moves_top.alignment = BoxContainer.ALIGNMENT_CENTER
-	moves_top.add_theme_constant_override("separation", 3)
+	moves_top.add_theme_constant_override("separation", 4)
 	moves_col.add_child(moves_top)
 	moves_top.add_child(UITheme.make_icon("res://assets/textures/icon_arrows.png", Vector2(20, 20)))
-	_moves_lbl = UITheme.make_label("50", 22, Color.WHITE, 2)
+	_moves_lbl = UITheme.make_label("50", 23, Color.WHITE, 2)
 	moves_top.add_child(_moves_lbl)
 	moves_col.add_child(UITheme.make_label("MOVES", 9, Color.WHITE, 1))
 
-	# 2. Stacked Level Progress Capsule (center)
+	var left_spacer := Control.new()
+	left_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(left_spacer)
+
+	# 2. Compact Stacked Level Progress Capsule (center, ~34% width)
 	var lvl_wrap := VBoxContainer.new()
-	lvl_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lvl_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lvl_wrap.add_theme_constant_override("separation", -4)
 	lvl_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_row.add_child(lvl_wrap)
 
 	var lvl_top_pill := PanelContainer.new()
 	lvl_top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lvl_top_pill.custom_minimum_size = Vector2(96, 26)
-	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 13, 2, 2))
+	lvl_top_pill.custom_minimum_size = Vector2(106, 25)
+	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 13, 2, 2))
 	lvl_wrap.add_child(lvl_top_pill)
 	_level_lbl = UITheme.make_label("Level 1", 14, Color.WHITE, 2)
 	lvl_top_pill.add_child(_level_lbl)
 
-	var lvl_pill := PanelContainer.new()
-	lvl_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lvl_pill.custom_minimum_size = Vector2(118, 32)
-	lvl_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 16, 2, 4))
-	lvl_wrap.add_child(lvl_pill)
+	_lvl_pill = PanelContainer.new()
+	_lvl_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lvl_pill.custom_minimum_size = Vector2(176, 30)
+	_lvl_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 15, 2, 4))
+	lvl_wrap.add_child(_lvl_pill)
 
 	var lvl_pad := MarginContainer.new()
-	lvl_pad.add_theme_constant_override("margin_left", 8)
-	lvl_pad.add_theme_constant_override("margin_right", 8)
-	lvl_pad.add_theme_constant_override("margin_top", 5)
-	lvl_pad.add_theme_constant_override("margin_bottom", 5)
-	lvl_pill.add_child(lvl_pad)
+	lvl_pad.add_theme_constant_override("margin_left", 6)
+	lvl_pad.add_theme_constant_override("margin_right", 6)
+	lvl_pad.add_theme_constant_override("margin_top", 4)
+	lvl_pad.add_theme_constant_override("margin_bottom", 4)
+	_lvl_pill.add_child(lvl_pad)
 
 	_progress_track = PanelContainer.new()
-	_progress_track.custom_minimum_size = Vector2(96, 20)
+	_progress_track.custom_minimum_size = Vector2(118, 20)
 	_progress_track.clip_contents = true
-	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#29197A"), 10, 1))
+	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#301E82"), Color("#24146B"), 10, 1))
 	lvl_pad.add_child(_progress_track)
 
 	var track_inner := Control.new()
@@ -297,15 +321,20 @@ func _build_ui() -> void:
 	track_inner.clip_contents = true
 	_progress_track.add_child(track_inner)
 
-	_progress_fill = ColorRect.new()
-	_progress_fill.color = Color("#34D6FF")
+	_progress_fill = Panel.new()
 	_progress_fill.position = Vector2(2, 2)
 	_progress_fill.size = Vector2(0, 16)
+	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2FE45D"), Color("#86FFAC"), 8, 1))
 	track_inner.add_child(_progress_fill)
 
 	_goal_lbl = UITheme.make_label("0/6", 13, Color.WHITE, 2)
 	_goal_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_progress_track.add_child(_goal_lbl)
+
+	var right_spacer := Control.new()
+	right_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(right_spacer)
 
 	# 3. Coins + Streak stack (right)
 	var right_col := VBoxContainer.new()
@@ -327,14 +356,14 @@ func _build_ui() -> void:
 	c_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coins_btn.add_child(c_row)
 	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(18, 18)))
-	_coins_lbl = UITheme.make_label("1500", 13, Color.WHITE, 2)
+	_coins_lbl = UITheme.make_label("1500", 14, Color.WHITE, 2)
 	c_row.add_child(_coins_lbl)
-	c_row.add_child(UITheme.make_label("+", 14, Color("#49EB77"), 2))
+	c_row.add_child(UITheme.make_label("+", 15, Color("#49EB77"), 2))
 
 	# 5-slot Streak pill
 	_streak_pill = PanelContainer.new()
 	_streak_pill.custom_minimum_size = Vector2(102, 24)
-	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 12, 2))
+	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 12, 2))
 	right_col.add_child(_streak_pill)
 
 	var st_pad := MarginContainer.new()
@@ -381,12 +410,12 @@ func _build_ui() -> void:
 	tut_col.add_theme_constant_override("separation", 2)
 	tut_pad.add_child(tut_col)
 
-	_tut_heading_lbl = UITheme.make_label("Merge the bubbles", 17, Color("#FF86EB"), 3)
+	_tut_heading_lbl = UITheme.make_label("Merge the bubbles", 20, Color("#FF86EB"), 3)
 	_tut_heading_lbl.name = "TutorialHeading"
 	_tut_heading_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_col.add_child(_tut_heading_lbl)
 
-	_tutorial_lbl = UITheme.make_label("that belong to the same category!", 14, Color.WHITE, 2)
+	_tutorial_lbl = UITheme.make_label("that belong to the same category!", 16, Color.WHITE, 2)
 	_tutorial_lbl.name = "TutorialBody"
 	_tutorial_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_col.add_child(_tutorial_lbl)
@@ -397,35 +426,48 @@ func _build_ui() -> void:
 	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_vbox.add_child(mid_spacer)
 
-	# Bottom Violet Dock (Gear circle | Link | Lightbulb | Compass squircles)
+	# Bottom Flush Violet Dock (Gear far left | Link, Lightbulb, Compass grouped right)
 	_bottom_margin = MarginContainer.new()
 	_bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bottom_margin.add_theme_constant_override("margin_left", 8)
-	_bottom_margin.add_theme_constant_override("margin_right", 8)
-	_bottom_margin.add_theme_constant_override("margin_bottom", 8)
+	_bottom_margin.add_theme_constant_override("margin_left", 0)
+	_bottom_margin.add_theme_constant_override("margin_right", 0)
+	_bottom_margin.add_theme_constant_override("margin_bottom", 0)
 	root_vbox.add_child(_bottom_margin)
 
+	var dock_sb := StyleBoxFlat.new()
+	dock_sb.bg_color = Color("#4B36BD")
+	dock_sb.border_color = Color("#7A67EB")
+	dock_sb.border_width_top = 2
+	dock_sb.corner_radius_top_left = 26
+	dock_sb.corner_radius_top_right = 26
+	dock_sb.corner_radius_bottom_left = 0
+	dock_sb.corner_radius_bottom_right = 0
+	dock_sb.shadow_color = Color(0.01, 0.01, 0.06, 0.45)
+	dock_sb.shadow_size = 8
+	dock_sb.shadow_offset = Vector2(0, -2)
+
 	var dock_panel := PanelContainer.new()
-	dock_panel.custom_minimum_size = Vector2(0, 72)
-	dock_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_DOCK_VIOLET, UITheme.COL_DOCK_BORDER, 28, 2, 6))
+	dock_panel.custom_minimum_size = Vector2(0, 88)
+	dock_panel.add_theme_stylebox_override("panel", dock_sb)
 	_bottom_margin.add_child(dock_panel)
 	_dock_panel = dock_panel
 
 	var dock_pad := MarginContainer.new()
-	dock_pad.add_theme_constant_override("margin_left", 14)
-	dock_pad.add_theme_constant_override("margin_right", 14)
-	dock_pad.add_theme_constant_override("margin_top", 8)
-	dock_pad.add_theme_constant_override("margin_bottom", 8)
+	dock_pad.add_theme_constant_override("margin_left", 22)
+	dock_pad.add_theme_constant_override("margin_right", 18)
+	dock_pad.add_theme_constant_override("margin_top", 12)
+	dock_pad.add_theme_constant_override("margin_bottom", 12)
 	dock_panel.add_child(dock_pad)
 
 	var dock_row := HBoxContainer.new()
 	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", 22)
+	dock_row.add_theme_constant_override("separation", 16)
 	dock_pad.add_child(dock_row)
 
-	# 1. Gear (circle)
-	var gear_btn := UITheme.make_button("", "light_circle", Vector2(50, 50), 14, 25)
+	# 1. Gear (circle, pinned left)
+	var gear_btn := UITheme.make_button("", "light_circle", Vector2(52, 52), 14, 26)
 	gear_btn.name = "HudSettingsButton"
+	gear_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gear_btn.pressed.connect(func() -> void: settings_pressed.emit())
 	dock_row.add_child(gear_btn)
 	var gc := CenterContainer.new()
@@ -433,6 +475,11 @@ func _build_ui() -> void:
 	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear_btn.add_child(gc)
 	gc.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(28, 28)))
+
+	var dock_spacer := Control.new()
+	dock_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dock_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_row.add_child(dock_spacer)
 
 	# 2-4. Link | Lightbulb | Compass (squircles with top-right floating badge)
 	var boosters := [
@@ -444,6 +491,7 @@ func _build_ui() -> void:
 		var kind: String = str(b["kind"])
 		var slot := Control.new()
 		slot.custom_minimum_size = Vector2(58, 54)
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dock_row.add_child(slot)
 

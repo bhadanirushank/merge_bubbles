@@ -14,6 +14,9 @@ reports/reference_video_analysis/
 reports/audio_drag_refinement/audio_analysis/
 reports/audio_drag_refinement/frames_25_29/
 reports/tutorial_physics_refinement/ref_frames/
+reports/reference_quality_reconstruction/ref_frames/
+reports/reference_quality_reconstruction/cur_frames/
+reports/reference_quality_reconstruction/after_frames/
 *.apk
 *.aab
 *.mp4

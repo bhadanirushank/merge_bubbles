@@ -11,7 +11,7 @@ var _mote_pool: Array[_MoteNode] = []
 func _ready() -> void:
 	z_index = 60
 	# Pre-warm pool to prevent runtime allocations in hot loops
-	for _i in 32:
+	for _i in 48:
 		var m := _MoteNode.new()
 		m.visible = false
 		m.set_process(false)
@@ -19,15 +19,20 @@ func _ready() -> void:
 		_mote_pool.append(m)
 
 
-func spawn_bubble_fountain(origin: Vector2, count: int = 14) -> void:
+func spawn_bubble_fountain(origin: Vector2, count: int = 32) -> void:
 	for i in count:
 		var m: _MoteNode = _acquire_mote()
+		var spread_x: float = randf_range(-42.0, 42.0)
+		var spread_y: float = randf_range(-18.0, 22.0)
+		var rad: float = randf_range(4.0, 12.5)
+		var up_spd: float = randf_range(-340.0, -130.0)
+		var drift_x: float = randf_range(-95.0, 95.0)
 		m.configure_fountain(
-			origin + Vector2(randf_range(-34.0, 34.0), randf_range(-10.0, 14.0)),
-			Vector2(randf_range(-65.0, 65.0), randf_range(-360.0, -190.0)),
-			randf_range(4.5, 9.5),
-			randf_range(0.65, 1.05),
-			Color(0.65, 0.90, 1.0, 0.80)
+			origin + Vector2(spread_x, spread_y),
+			Vector2(drift_x, up_spd),
+			rad,
+			randf_range(0.70, 1.25),
+			Color(0.58, 0.92, 1.0, 0.92)
 		)
 
 
@@ -72,6 +77,7 @@ func spawn_coin_fly(from_pos: Vector2, to_pos: Vector2, count: int = 10, on_arri
 func spawn_streak_fly(from_pos: Vector2, to_pos: Vector2, bonus: int = 1, on_arrive: Callable = Callable()) -> void:
 	var lbl := Label.new()
 	lbl.text = "+%d" % bonus
+	lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
 	lbl.add_theme_font_size_override("font_size", 24)
 	lbl.add_theme_color_override("font_color", Color(0.95, 1.0, 0.95))
 	lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.35))
@@ -114,7 +120,7 @@ class _MoteNode extends Node2D:
 	func configure_fountain(pos: Vector2, vel: Vector2, rad: float, dur: float, col: Color) -> void:
 		position = pos
 		_vel = vel
-		_gravity = -120.0
+		_gravity = -175.0
 		_rad = rad
 		_life = 0.0
 		_max_life = dur
@@ -144,18 +150,24 @@ class _MoteNode extends Node2D:
 			set_process(false)
 			return
 		_vel.y += _gravity * delta
+		if not _is_star:
+			_vel.x += sin(_life * 11.0 + _rad * 2.1) * 55.0 * delta
 		_vel *= 0.96 if _is_star else 0.985
 		position += _vel * delta
 		queue_redraw()
 
 	func _draw() -> void:
 		var t: float = clampf(1.0 - _life / _max_life, 0.0, 1.0)
-		var c := Color(_col.r, _col.g, _col.b, _col.a * t)
+		var smooth_a: float = smoothstep(0.0, 0.35, t)
+		var c := Color(_col.r, _col.g, _col.b, _col.a * smooth_a)
 		if _is_star:
 			draw_line(Vector2(-_rad, 0), Vector2(_rad, 0), c, 2.0)
 			draw_line(Vector2(0, -_rad), Vector2(0, _rad), c, 2.0)
-			draw_circle(Vector2.ZERO, _rad * 0.45, Color(1, 1, 1, t))
+			draw_circle(Vector2.ZERO, _rad * 0.45, Color(1, 1, 1, smooth_a))
 		else:
-			draw_circle(Vector2.ZERO, _rad, Color(c.r, c.g, c.b, c.a * 0.25))
-			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 16, c, 1.4)
-			draw_circle(Vector2(-_rad * 0.3, -_rad * 0.3), _rad * 0.22, Color(1, 1, 1, c.a * 0.8))
+			# Volumetric miniature translucent glass sphere with specular dome reflection
+			draw_circle(Vector2.ZERO, _rad, Color(c.r * 0.55, c.g * 0.78, c.b, c.a * 0.28))
+			draw_arc(Vector2.ZERO, _rad * 0.88, 0.25, 2.6, 12, Color(c.r, c.g, c.b, c.a * 0.34), maxf(_rad * 0.14, 1.0), true)
+			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 20, Color(0.84, 0.96, 1.0, c.a * 0.68), maxf(_rad * 0.16, 1.2), true)
+			draw_circle(Vector2(-_rad * 0.32, -_rad * 0.34), maxf(_rad * 0.26, 1.2), Color(1, 1, 1, c.a * 0.88))
+			draw_circle(Vector2(_rad * 0.34, _rad * 0.32), maxf(_rad * 0.10, 0.8), Color(0.85, 0.98, 1.0, c.a * 0.48))

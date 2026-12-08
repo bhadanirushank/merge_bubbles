@@ -63,8 +63,8 @@ func configure_bounds(rect: Rect2) -> void:
 
 
 func _base_radius_from_width() -> void:
-	# ~5.1 bubbles comfortably across board width (matching 1220px Android density)
-	_base_bubble_radius = clampf(play_bounds.size.x / 10.9, 36.0, 62.0)
+	# Match reference bubble proportion (~0.19 W diameter) while fitting 5 columns with breathing room
+	_base_bubble_radius = clampf(play_bounds.size.x / 10.5, 35.0, 64.0)
 
 
 func start_level(index: int) -> void:
@@ -686,8 +686,8 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 		drop_node.z_index = 46
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(drop_node, "position", keep_node.position, AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(drop_node, "scale", Vector2(0.2, 0.2), AnimationConfig.MERGE_CONVERGE_TIME)
-		tw.tween_property(drop_node, "modulate:a", 0.0, AnimationConfig.MERGE_CONVERGE_TIME)
+		tw.tween_property(drop_node, "scale", Vector2(0.58, 0.58), AnimationConfig.MERGE_CONVERGE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(drop_node, "modulate:a", 0.0, AnimationConfig.MERGE_CONVERGE_TIME * 0.92).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_callback(drop_node.queue_free)
 	else:
 		_remove_entity(drop_id)
@@ -807,7 +807,7 @@ func _begin_category_sequence(event: Dictionary) -> void:
 	else:
 		_remove_entity(bid)
 		particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
-		particles.spawn_bubble_fountain(Vector2(play_bounds.get_center().x, play_bounds.end.y - 30.0), 14)
+		particles.spawn_bubble_fountain(pop_pos, 32)
 
 	_wake_near(pop_pos, _base_bubble_radius * 5.0)
 	var am := get_node_or_null("/root/AudioManager")
@@ -833,36 +833,64 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 		am.call("play_sfx", "wave")
 
 	# Ensure incoming wave enters smoothly from above y = 0 behind HUD & never overlaps airborne bubbles
-	var base_top_y: float = -_base_bubble_radius * 0.55
+	var base_top_y: float = -_base_bubble_radius * 0.65
 	for id in _entities.keys():
 		var existing: BubbleEntity = _entities[id]
-		if is_instance_valid(existing) and existing.position.y < play_bounds.position.y + _base_bubble_radius * 1.2:
-			base_top_y = minf(base_top_y, existing.position.y - _base_bubble_radius * 2.15)
+		if is_instance_valid(existing) and existing.position.y < play_bounds.position.y + _base_bubble_radius * 1.4:
+			base_top_y = minf(base_top_y, existing.position.y - _base_bubble_radius * 2.2)
 
-	var cols: int = clampi(int(floor(play_bounds.size.x / (_base_bubble_radius * 2.08))), 4, 5)
 	var total_n: int = bubble_ids.size()
-	var active_cols: int = mini(cols, total_n)
+	var center_x: float = play_bounds.position.x + play_bounds.size.x * 0.50
+	var min_x: float = play_bounds.position.x + _base_bubble_radius * 1.04
+	var max_x: float = play_bounds.end.x - _base_bubble_radius * 1.04
+	var min_sep: float = _base_bubble_radius * 2.06
+
+	# Organic compact cluster geometry matching VID_20261207_162939 (no rigid flat full-width bars)
+	var cluster_cols: int = 2 if total_n <= 4 else (3 if total_n <= 9 else (4 if total_n <= 15 else 5))
+	var width_frac: float = 0.46 if total_n <= 4 else (0.74 if total_n <= 11 else 0.86)
+	var span_w: float = minf(play_bounds.size.x * width_frac, float(cluster_cols) * _base_bubble_radius * 2.08)
+	var placed: Array[Vector2] = []
+
 	for idx in total_n:
 		var bid: int = int(bubble_ids[idx])
 		var data: Dictionary = _find_bubble_data(bid)
 		if data.is_empty():
 			continue
-		var col: int = idx % cols
-		var row: int = idx / cols
-		var row_count: int = mini(cols, total_n - row * cols)
-		var margin_x: float = _base_bubble_radius * 1.08
-		var usable_w: float = maxf(play_bounds.size.x - margin_x * 2.0, _base_bubble_radius * 2.0)
-		var lane_w: float = usable_w / maxf(float(maxi(row_count, active_cols) - 1), 1.0)
-		var row_offset: float = 0.0 if row_count >= cols else (usable_w - lane_w * float(maxi(row_count - 1, 0))) * 0.5
-		var hex_shift: float = (_base_bubble_radius * 0.36) if (row % 2 == 1 and row_count < cols) else 0.0
-		var jitter_x: float = _rng.randf_range(-_base_bubble_radius * 0.16, _base_bubble_radius * 0.16)
-		var spawn_x: float = clampf(
-			play_bounds.position.x + margin_x + row_offset + float(col) * lane_w + hex_shift + jitter_x,
-			play_bounds.position.x + _base_bubble_radius * 1.02,
-			play_bounds.end.x - _base_bubble_radius * 1.02
-		)
-		var spawn_y: float = base_top_y - float(row) * (_base_bubble_radius * 2.05) - _rng.randf_range(0.0, 14.0)
-		_spawn_entity(data, Vector2(spawn_x, spawn_y))
+
+		var layer: int = idx / cluster_cols
+		var slot: int = idx % cluster_cols
+		var row_n: int = mini(cluster_cols, total_n - layer * cluster_cols)
+		var row_w: float = span_w * (float(maxi(row_n - 1, 0)) / maxf(float(cluster_cols - 1), 1.0)) if row_n > 1 else 0.0
+		var hex_shift: float = (_base_bubble_radius * 0.42) * (1.0 if (layer % 2 == 1) else -0.45)
+		var base_x: float = center_x - row_w * 0.5 + (float(slot) * (row_w / maxf(float(row_n - 1), 1.0)) if row_n > 1 else 0.0) + hex_shift
+		var jitter_x: float = _rng.randf_range(-_base_bubble_radius * 0.24, _base_bubble_radius * 0.24)
+		var spawn_x: float = clampf(base_x + jitter_x, min_x, max_x)
+		var spawn_y: float = base_top_y - float(layer) * (_base_bubble_radius * 1.88) - _rng.randf_range(0.0, _base_bubble_radius * 0.42)
+		var pos := Vector2(spawn_x, spawn_y)
+
+		# Resolve any accidental cluster overlap strictly upward/horizontally before spawn
+		for _try in 8:
+			var overlap_found := false
+			for prev_p in placed:
+				var d_vec := pos - prev_p
+				var dist := d_vec.length()
+				if dist < min_sep:
+					overlap_found = true
+					var push_dir := Vector2(_rng.randf_range(-0.4, 0.4), -1.0).normalized() if dist < 1.0 else d_vec / dist
+					if push_dir.y > -0.25:
+						push_dir.y = -0.6
+						push_dir = push_dir.normalized()
+					pos += push_dir * (min_sep - dist + 2.0)
+					pos.x = clampf(pos.x, min_x, max_x)
+			if not overlap_found:
+				break
+
+		placed.append(pos)
+		_spawn_entity(data, pos)
+		var spawned_ent: BubbleEntity = _entities.get(bid)
+		if spawned_ent != null:
+			var inward: float = clampf((center_x - pos.x) * 0.14, -24.0, 24.0)
+			spawned_ent.velocity = Vector2(inward + _rng.randf_range(-14.0, 14.0), _rng.randf_range(165.0, 235.0))
 
 
 func _push_neighbors(origin_id: int, origin_pos: Vector2, reach: float, strength: float) -> void:
@@ -1030,17 +1058,17 @@ func _physics_process(delta: float) -> void:
 					var share_a: float = inv_ma / inv_sum
 					var share_b: float = inv_mb / inv_sum
 					if a.is_sleeping and not b.is_sleeping:
-						b.position += normal * (overlap * 0.80)
+						b.position += normal * (overlap * 0.72)
 					elif b.is_sleeping and not a.is_sleeping:
-						a.position -= normal * (overlap * 0.80)
+						a.position -= normal * (overlap * 0.72)
 					else:
-						var push_vec: Vector2 = normal * (overlap * 0.65)
-						a.position -= push_vec * (share_a * 1.4)
-						b.position += push_vec * (share_b * 1.4)
+						var push_vec: Vector2 = normal * (overlap * 0.68)
+						a.position -= push_vec * share_a
+						b.position += push_vec * share_b
 
 					var rel_v: Vector2 = b.velocity - a.velocity
 					var vn: float = rel_v.dot(normal)
-					if vn < -42.0 or overlap > 4.5:
+					if vn < -46.0 or overlap > 4.2:
 						a.wake()
 						b.wake()
 					if vn < 0.0:
@@ -1049,8 +1077,8 @@ func _physics_process(delta: float) -> void:
 						a.velocity -= normal * (impulse_mag * inv_ma)
 						b.velocity += normal * (impulse_mag * inv_mb)
 					if absf(vn) < 85.0:
-						a.velocity *= 0.88
-						b.velocity *= 0.88
+						a.velocity *= AnimationConfig.CONTACT_DAMPING
+						b.velocity *= AnimationConfig.CONTACT_DAMPING
 
 			# Keep reserved origin slots clear using symmetric contact compliance
 			for slot in reserved_slots:
@@ -1077,6 +1105,8 @@ func _physics_process(delta: float) -> void:
 			all_ready = false
 			n.calm_frames = 0
 			continue
+		if n.is_sleeping:
+			continue
 		var spd: float = n.velocity.length()
 		if spd > max_spd:
 			max_spd = spd
@@ -1090,10 +1120,13 @@ func _physics_process(delta: float) -> void:
 			n.calm_frames = 0
 			n.is_sleeping = false
 
-	var settle_limit: float = 65.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD
+	var settle_limit: float = 48.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD
 	if all_ready and max_spd <= settle_limit:
 		_settle_timer += delta
 		if not _is_board_settled and _settle_timer >= AnimationConfig.SETTLE_HOLD_SECONDS:
+			for n in nodes:
+				n.velocity = Vector2.ZERO
+				n.is_sleeping = true
 			_is_board_settled = true
 			board_settled.emit()
 	else:

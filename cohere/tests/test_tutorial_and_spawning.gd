@@ -68,11 +68,22 @@ func _run() -> void:
 		guard += 1
 	_check(bc.is_board_settled(), "Level 1 initial wave settles cleanly within 4s (%d frames)" % guard)
 
-	# All settled bubbles strictly within playable bounds
-	for id in bc._entities.keys():
-		var ent: BubbleEntity = bc._entities[id]
+	# All settled bubbles strictly within playable bounds, tangent-kissing (no ugly heavy overlap), and Wave 0 clustered centrally
+	var ids_l1 := bc._entities.keys()
+	var min_x_l1 := 99999.0
+	var max_x_l1 := -99999.0
+	for i in ids_l1.size():
+		var ent: BubbleEntity = bc._entities[ids_l1[i]]
+		min_x_l1 = minf(min_x_l1, ent.position.x)
+		max_x_l1 = maxf(max_x_l1, ent.position.x)
 		_check(bc.play_bounds.grow(8.0).has_point(ent.position), "Settled bubble %d stays inside play_bounds" % ent.bubble_id)
 		_check(ent.position.y + ent.radius <= bc.play_bounds.end.y + 4.0, "Bubble does not fall behind bottom dock")
+		for j in range(i + 1, ids_l1.size()):
+			var ob: BubbleEntity = bc._entities[ids_l1[j]]
+			var d_sep := ent.position.distance_to(ob.position)
+			var req_sep := (ent.radius + ob.radius) * 0.96
+			_check(d_sep >= req_sep, "Settled pair (%d,%d) overlap %.1f < %.1f" % [ent.bubble_id, ob.bubble_id, d_sep, req_sep])
+	_check((max_x_l1 - min_x_l1) <= bc.play_bounds.size.x * 0.72, "Level 1 4-bubble initial cluster stays cohesive (span=%.1f)" % (max_x_l1 - min_x_l1))
 
 	# 2. Verify Stage 0 Focus Dim + Two-Line Banner + Non-Blocking Filters
 	_check(tc.get_hand_node() != null and tc.get_hand_node().mouse_filter == Control.MOUSE_FILTER_IGNORE, "TutorialHand must ignore mouse/touch input")

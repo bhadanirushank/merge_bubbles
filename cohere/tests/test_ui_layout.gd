@@ -24,10 +24,14 @@ func _inside(r: Rect2, vp_size: Vector2) -> bool:
 func _run() -> void:
 	var fails: Array[String] = []
 	var viewports := [
+		Vector2i(360, 640),
+		Vector2i(390, 844),
 		Vector2i(540, 960),
 		Vector2i(540, 1200),
 		Vector2i(720, 960),
-		Vector2i(360, 640),
+		Vector2i(860, 1920),
+		Vector2i(1080, 2400),
+		Vector2i(1220, 2712),
 	]
 
 	var passed := 0
@@ -72,7 +76,12 @@ func _run() -> void:
 
 		_assert_true(_inside(g_coins, sz), "%s HUD coins out of bounds" % str(vp_size), fails)
 		_assert_true(g_gear.position.y >= play_rect.end.y - 2.0, "%s Dock overlaps play rect" % str(vp_size), fails)
+		_assert_true(absf(g_gear.size.x - g_gear.size.y) <= 2.5, "%s Settings gear must stay circular (%s)" % [str(vp_size), str(g_gear.size)], fails)
 		_assert_true(not _rects_overlap(g_gear, g_link) and not _rects_overlap(g_link, g_bulb) and not _rects_overlap(g_bulb, g_comp), "%s Dock buttons overlap" % str(vp_size), fails)
+		var g_prog := (hud.get("_progress_track") as Control).get_global_rect()
+		_assert_true(g_prog.size.x <= sz.x * 0.44, "%s Center level bar too wide: %.1f / %.1f" % [str(vp_size), g_prog.size.x, sz.x], fails)
+		var g_dock := (hud.get("_dock_panel") as Control).get_global_rect()
+		_assert_true(g_dock.position.x <= 1.0 and g_dock.end.x >= sz.x - 1.0 and g_dock.end.y >= sz.y - 1.0, "%s Bottom dock must sit flush to bottom/side edges (%s)" % [str(vp_size), str(g_dock)], fails)
 
 		var modals := Modals.new()
 		sv.add_child(modals)

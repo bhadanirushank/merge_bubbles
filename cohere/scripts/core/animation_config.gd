@@ -5,19 +5,19 @@ extends RefCounted
 ## Physics timings calibrated to VID_20261207_162939.mp4 (30fps reference).
 ## Drag-return timings calibrated to Screenrecorder-2026-12-03-17-40-41-614.mp4.
 
-# Physics tuning (Top-entry wave fall, soft glass pile bounce & sleep stability)
-const GRAVITY := 1080.0
-const PHYSICS_SUBSTEPS := 6
-const WALL_BOUNCE := 0.28
-const FLOOR_BOUNCE := 0.24
-const BUBBLE_RESTITUTION := 0.22
-const AIR_DAMPING := 0.996
-const CONTACT_DAMPING := 0.92
-const SLEEP_SPEED_THRESHOLD := 22.0
-const SLEEP_CALM_FRAMES := 8
-const SETTLE_SPEED_THRESHOLD := 26.0
-const SETTLE_HOLD_SECONDS := 0.16
-const SOFT_OVERLAP_FACTOR := 0.94
+# Physics tuning (Top-entry cluster wave fall, tangent glass pile bounce & sleep stability)
+const GRAVITY := 1220.0
+const PHYSICS_SUBSTEPS := 8
+const WALL_BOUNCE := 0.22
+const FLOOR_BOUNCE := 0.22
+const BUBBLE_RESTITUTION := 0.20
+const AIR_DAMPING := 0.995
+const CONTACT_DAMPING := 0.86
+const SLEEP_SPEED_THRESHOLD := 28.0
+const SLEEP_CALM_FRAMES := 6
+const SETTLE_SPEED_THRESHOLD := 18.0
+const SETTLE_HOLD_SECONDS := 0.14
+const SOFT_OVERLAP_FACTOR := 0.968
 
 # Interaction & drag (Measured 60fps: 17-40-41 MP4)
 const DRAG_PICKUP_SCALE := 1.07
@@ -27,7 +27,7 @@ const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
 
 # Merge & error timings (Measured)
-const MERGE_CONVERGE_TIME := 0.085
+const MERGE_CONVERGE_TIME := 0.135
 const MERGE_PUNCH_SCALE := Vector2(1.16, 0.88)
 const MERGE_PUNCH_TIME := 0.20
 const INVALID_FLASH_HOLD := 0.16
@@ -39,7 +39,7 @@ const INVALID_REBOUND_IMPULSE := 0.0
 # Category & subcategory timings (Measured)
 const CAT_WORDS_FADE_TIME := 0.50
 const CAT_HOLD_TIME := 1.15
-const CAT_POP_SHRINK_TIME := 0.16
+const CAT_POP_SHRINK_TIME := 0.14
 const SUBCAT_HOLD_TIME := 0.75
 const SUBCAT_SHRINK_TIME := 0.25
 

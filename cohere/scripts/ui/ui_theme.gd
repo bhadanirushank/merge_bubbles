@@ -26,6 +26,24 @@ const COL_INDIGO_TEXT := Color("#281B6B")
 const COL_OFFWHITE := Color("#F5F7FF")
 const COL_MUTED := Color("#BAC3EB")
 
+static var _font_cache: Dictionary = {}
+
+
+static func get_rounded_font(weight: int = 700) -> Font:
+	if _font_cache.has(weight):
+		return _font_cache[weight]
+	var base: Font = load("res://assets/fonts/Fredoka.ttf") as Font
+	if base == null:
+		return ThemeDB.fallback_font
+	var fv := FontVariation.new()
+	fv.base_font = base
+	# 2003265652 = 'wght' (300..700), 2003072104 = 'wdth' (75..125)
+	fv.variation_opentype = {2003265652: clampi(weight, 300, 700), 2003072104: 100}
+	if weight >= 650:
+		fv.variation_embolden = 0.08
+	_font_cache[weight] = fv
+	return fv
+
 
 static func make_panel_style(
 	bg: Color,
@@ -138,6 +156,7 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 	btn.add_theme_color_override("font_hover_pressed_color", txt_col)
 	btn.add_theme_color_override("font_disabled_color", Color(0.75, 0.78, 0.90, 0.6))
 	btn.add_theme_font_size_override("font_size", font_size)
+	btn.add_theme_font_override("font", get_rounded_font(700))
 	if txt_col == Color.WHITE:
 		btn.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.16, 0.65))
 		btn.add_theme_constant_override("outline_size", 3)
@@ -154,11 +173,12 @@ static func make_button(text: String, variant: String = "green", min_size: Vecto
 	return btn
 
 
-static func make_label(text: String, font_size: int = 18, color: Color = COL_OFFWHITE, outline_size: int = 2, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+static func make_label(text: String, font_size: int = 18, color: Color = COL_OFFWHITE, outline_size: int = 2, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, weight: int = 700) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.horizontal_alignment = align
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", get_rounded_font(weight))
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
 	if outline_size > 0:

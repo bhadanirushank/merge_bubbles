@@ -279,6 +279,7 @@ func _run() -> void:
 			_step_world(bc, 1)
 			g_br += 1
 		_check(bc.is_board_settled(), "Level 2 settles after Bronze top drop (%d ticks)" % g_br)
+		_step_world(bc, 20)
 		_check(int(bc.board["moves"]) == b_moves, "Bronze top release spends 0 moves")
 		_check(bronze.position.y > b_top.y + 100.0 and bronze.get_impact_peak_observed() > 0.03,
 			"Bronze falls into Level 2 pile with soft elastic deformation and settles cleanly")

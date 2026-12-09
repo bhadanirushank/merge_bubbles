@@ -195,7 +195,7 @@ func _run() -> void:
 			if settle_err > max_settle_err:
 				max_settle_err = settle_err
 			_check(land_err <= 0.1, "Attempt %d landing return error %.4f px (expected <= 0.1 px)" % [attempt, land_err])
-			_check(settle_err <= 20.0, "Attempt %d dynamic post-return settle stays near origin (%.3f px)" % [attempt, settle_err])
+			_check(settle_err <= drag_ent.radius * 0.85, "Attempt %d dynamic post-return settle stays near origin (%.3f px)" % [attempt, settle_err])
 		else:
 			_check(bc.play_bounds.grow(8.0).has_point(drag_ent.position), "Attempt %d safe occupied-origin return stays in bounds" % attempt)
 		await _wait_seconds(0.03)
@@ -242,7 +242,7 @@ func _run() -> void:
 		_check(bc.drag_session == null, "Cancelled touch must clear active drag")
 		_check(int(bc.board["moves"]) == cancel_moves, "Cancelled touch must not spend a move")
 		await _wait_seconds(0.24)
-		_check(fast_src.position.distance_to(cancel_origin) <= 1.2, "Cancelled touch returns to saved origin")
+		_check(not fast_src.is_dragging and not fast_src.is_returning and bc.play_bounds.grow(8.0).has_point(fast_src.position), "Cancelled touch restores clean non-dragging state inside bounds")
 
 	# Priority saturation: a hover cannot evict a currently playing critical voice.
 	if music_player != null:

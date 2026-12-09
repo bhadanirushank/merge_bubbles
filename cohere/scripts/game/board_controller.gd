@@ -1367,11 +1367,13 @@ func _physics_process(delta: float) -> void:
 							a.velocity -= lat * share_a
 							b.velocity += lat * share_b
 
-					# Damp ONLY relative sliding velocity along tangent (NEVER damps co-falling gravity!)
+					# Dual-regime tangential damping: ultra-low kinetic slip for free sliding, firm resting grip below 24 px/s
 					var tangent := Vector2(-normal.y, normal.x)
 					var vt: float = rel_v.dot(tangent)
 					if absf(vt) > 0.5:
-						var fric_impulse: float = -vt * AnimationConfig.RELATIVE_SLIDE_FRICTION / inv_sum
+						var damp_rate: float = 6.0 if absf(vt) <= 24.0 * y_scale else AnimationConfig.RELATIVE_SLIDE_DAMPING_RATE
+						var slide_damp: float = 1.0 - exp(-damp_rate * sub_dt)
+						var fric_impulse: float = -vt * slide_damp / inv_sum
 						a.velocity -= tangent * (fric_impulse * eff_inv_ma)
 						b.velocity += tangent * (fric_impulse * eff_inv_mb)
 

@@ -11,6 +11,8 @@ uniform float frozen_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float locked_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float hero_clarity : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 squash = vec2(1.0, 1.0);
+uniform vec2 impact_axis = vec2(0.0, 1.0);
+uniform float impact_strain : hint_range(-0.22, 0.25) = 0.0;
 uniform float wobble_phase = 0.0;
 
 float star_glint(vec2 uv, vec2 center, float size) {
@@ -22,9 +24,14 @@ float star_glint(vec2 uv, vec2 center, float size) {
 }
 
 void fragment() {
-	vec2 raw_p = (UV - 0.5) * 2.28;
-	vec2 inv_sq = vec2(1.0 / max(squash.x, 0.75), 1.0 / max(squash.y, 0.75));
-	vec2 p = raw_p * inv_sq;
+	vec2 raw_p = (UV - 0.5) * 2.48;
+	vec2 ax = length(impact_axis) > 0.001 ? normalize(impact_axis) : vec2(0.0, 1.0);
+	vec2 tx = vec2(-ax.y, ax.x);
+	float sn = clamp(1.0 - impact_strain, 0.84, 1.18);
+	float st = 1.0 / sn;
+	vec2 def_p = ax * (dot(raw_p, ax) / sn) + tx * (dot(raw_p, tx) / st);
+	vec2 inv_sq = vec2(1.0 / max(squash.x, 0.78), 1.0 / max(squash.y, 0.78));
+	vec2 p = def_p * inv_sq;
 	float r = length(p);
 
 	float edge_alpha = 1.0 - smoothstep(0.975, 1.012, r);

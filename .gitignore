@@ -33,6 +33,10 @@ reports/free_drag_physics_refinement/ref1_frames/
 reports/free_drag_physics_refinement/ref2_frames/
 reports/free_drag_physics_refinement/before_frames/
 reports/free_drag_physics_refinement/after_frames/
+reports/soft_elastic_physics_refinement/cur_frames/
+reports/soft_elastic_physics_refinement/orig_frames/
+reports/soft_elastic_physics_refinement/before_frames/
+reports/soft_elastic_physics_refinement/after_frames/
 *.apk
 *.aab
 *.mp4

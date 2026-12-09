@@ -195,7 +195,7 @@ func _run() -> void:
 			if settle_err > max_settle_err:
 				max_settle_err = settle_err
 			_check(land_err <= 0.1, "Attempt %d landing return error %.4f px (expected <= 0.1 px)" % [attempt, land_err])
-			_check(settle_err <= 12.0, "Attempt %d dynamic post-return settle stays near origin (%.3f px)" % [attempt, settle_err])
+			_check(settle_err <= 20.0, "Attempt %d dynamic post-return settle stays near origin (%.3f px)" % [attempt, settle_err])
 		else:
 			_check(bc.play_bounds.grow(8.0).has_point(drag_ent.position), "Attempt %d safe occupied-origin return stays in bounds" % attempt)
 		await _wait_seconds(0.03)

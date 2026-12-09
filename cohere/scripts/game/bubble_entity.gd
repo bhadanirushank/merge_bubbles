@@ -50,6 +50,12 @@ var _cat_tween: Tween
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
+var _elast_axis := Vector2.DOWN
+var _elast_strain: float = 0.0
+var _elast_vel: float = 0.0
+var _elast_peak: float = 0.0
+var _elast_pushed_strain: float = -99.0
+var _elast_pushed_axis := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -179,6 +185,8 @@ func cancel_active_tweens() -> void:
 func set_dragging(dragging: bool) -> void:
 	is_dragging = dragging
 	z_index = 45 if dragging else 1
+	if dragging:
+		reset_impact_deformation()
 	if _mat == null:
 		return
 	_kill_tween(_drag_tween)
@@ -338,18 +346,98 @@ func play_pop_shrink() -> Tween:
 	return tw
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Words stay 100% locked inside _word_container with zero independent bobbing/drift.
 	if is_visual_proxy:
 		if _mat != null:
 			_mat.set_shader_parameter("squash", Vector2.ONE)
+			_mat.set_shader_parameter("impact_strain", 0.0)
 		return
-	if _mat != null and not is_dragging and not is_returning:
-		var spd: float = clampf(velocity.length() / 420.0, 0.0, 0.11)
-		var sx: float = 1.0 - spd * 0.40
-		var sy: float = 1.0 + spd * 0.40
-		_mat.set_shader_parameter("squash", Vector2(sx, sy))
-		_mat.set_shader_parameter("wobble_phase", float(bubble_id) + velocity.length() * 0.01)
+
+	# Integrate continuous damped elastic impact spring (frame-rate independent at 30/60/120 FPS)
+	if absf(_elast_strain) > 0.0001 or absf(_elast_vel) > 0.0001:
+		var rem: float = minf(delta, 0.05)
+		while rem > 0.0001:
+			var sub_dt: float = minf(rem, 1.0 / 90.0)
+			var acc: float = -AnimationConfig.ELASTIC_SPRING_STIFFNESS * _elast_strain - AnimationConfig.ELASTIC_SPRING_DAMPING * _elast_vel
+			_elast_vel += acc * sub_dt
+			_elast_strain = clampf(_elast_strain + _elast_vel * sub_dt, -AnimationConfig.IMPACT_MAX_STRAIN * 0.65, AnimationConfig.IMPACT_MAX_STRAIN)
+			rem -= sub_dt
+		if absf(_elast_strain) < 0.0006 and absf(_elast_vel) < 0.008:
+			_elast_strain = 0.0
+			_elast_vel = 0.0
+
+	if _word_container != null and not (_error_tween != null and _error_tween.is_valid()):
+		if absf(_elast_strain) > 0.0006:
+			_word_container.position = -_elast_axis * (_elast_strain * radius * 0.07)
+			var w_sc: float = 1.0 - absf(_elast_strain) * 0.14
+			_word_container.scale = Vector2(w_sc, w_sc)
+		else:
+			_word_container.position = Vector2.ZERO
+			_word_container.scale = Vector2.ONE
+
+	if _mat != null:
+		if is_dragging or is_returning:
+			_mat.set_shader_parameter("squash", Vector2.ONE)
+		else:
+			var impact_suppress: float = clampf(1.0 - absf(_elast_strain) * 14.0, 0.0, 1.0)
+			var spd: float = clampf(velocity.length() / 580.0, 0.0, 0.045) * impact_suppress
+			var sx: float = 1.0 - spd * 0.45
+			var sy: float = 1.0 + spd * 0.45
+			_mat.set_shader_parameter("squash", Vector2(sx, sy))
+			_mat.set_shader_parameter("wobble_phase", float(bubble_id) + velocity.length() * 0.01)
+		if absf(_elast_strain - _elast_pushed_strain) > 0.0003 or _elast_axis.distance_squared_to(_elast_pushed_axis) > 0.0001:
+			_mat.set_shader_parameter("impact_axis", _elast_axis)
+			_mat.set_shader_parameter("impact_strain", _elast_strain)
+			_elast_pushed_strain = _elast_strain
+			_elast_pushed_axis = _elast_axis
+
+
+func apply_impact_deformation(world_normal: Vector2, impact_speed: float) -> void:
+	if is_visual_proxy or is_dragging or is_returning or is_transforming:
+		return
+	if impact_speed < AnimationConfig.IMPACT_DEFORM_MIN_SPEED:
+		return
+	var norm_dir: Vector2 = world_normal.normalized() if world_normal.length_squared() > 0.0001 else Vector2.DOWN
+	var t_norm: float = clampf((impact_speed - AnimationConfig.IMPACT_DEFORM_MIN_SPEED) / (AnimationConfig.IMPACT_DEFORM_MAX_SPEED - AnimationConfig.IMPACT_DEFORM_MIN_SPEED), 0.0, 1.0)
+	var peak_strain: float = clampf(0.022 + pow(t_norm, 0.72) * 0.123, 0.0, AnimationConfig.IMPACT_MAX_STRAIN)
+	if absf(_elast_strain) > 0.012:
+		var aligned: Vector2 = -norm_dir if _elast_axis.dot(norm_dir) < 0.0 else norm_dir
+		_elast_axis = _elast_axis.lerp(aligned, clampf(peak_strain / (absf(_elast_strain) + peak_strain + 0.01), 0.25, 0.88)).normalized()
+	else:
+		_elast_axis = norm_dir
+	# Kick normalized for (k=380, c=14.5) so actual first compression peak cleanly hits peak_strain (~55ms)
+	_elast_vel = clampf(_elast_vel + peak_strain * 29.8, -AnimationConfig.IMPACT_MAX_STRAIN * 24.0, AnimationConfig.IMPACT_MAX_STRAIN * 34.0)
+	_elast_peak = maxf(_elast_peak, peak_strain)
+
+
+func reset_impact_deformation() -> void:
+	_elast_strain = 0.0
+	_elast_vel = 0.0
+	_elast_peak = 0.0
+	_elast_axis = Vector2.DOWN
+	_elast_pushed_strain = -99.0
+	if _mat != null:
+		_mat.set_shader_parameter("impact_strain", 0.0)
+	if _word_container != null:
+		_word_container.position = Vector2.ZERO
+		_word_container.scale = Vector2.ONE
+
+
+func get_impact_strain() -> float:
+	return _elast_strain
+
+
+func get_impact_axis() -> Vector2:
+	return _elast_axis
+
+
+func get_impact_peak_observed() -> float:
+	return _elast_peak
+
+
+func reset_impact_peak_observed() -> void:
+	_elast_peak = 0.0
 
 
 func _ensure_visuals() -> void:
@@ -410,7 +498,7 @@ func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> v
 
 
 func _apply_surface_geometry(prev_r: float, smooth_growth: bool) -> void:
-	var quad_size: float = radius * 2.28
+	var quad_size: float = radius * 2.48
 	_sphere_rect.size = Vector2(quad_size, quad_size)
 	_sphere_rect.position = -_sphere_rect.size * 0.5
 

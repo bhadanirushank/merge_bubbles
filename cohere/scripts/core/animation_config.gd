@@ -5,14 +5,23 @@ extends RefCounted
 ## Physics timings calibrated to VID_20261207_162939.mp4 (30fps reference).
 ## Drag-return timings calibrated to Screenrecorder-2026-12-03-17-40-41-614.mp4.
 
-# Physics tuning (Top-entry cluster wave fall, soft glass pile bounce & graph-support sleep)
+# Physics tuning (Soft lightweight soap-bubble bounce, elastic deformation & graph-support sleep)
 const GRAVITY := 1280.0
 const PHYSICS_SUBSTEPS := 8
-const WALL_BOUNCE := 0.26
-const FLOOR_BOUNCE := 0.28
-const BUBBLE_RESTITUTION := 0.26
+const WALL_BOUNCE := 0.32
+const FLOOR_BOUNCE := 0.36
+const BUBBLE_RESTITUTION := 0.38
 const AIR_DAMPING := 0.996
-const RELATIVE_SLIDE_FRICTION := 0.025
+const RELATIVE_SLIDE_FRICTION := 0.032
+const COLLISION_POS_COMPLIANCE := 0.64
+const RESTITUTION_DEADZONE_VN := 42.0
+const RESTITUTION_FULL_VN := 115.0
+const FLOOR_STOP_VY := 54.0
+const IMPACT_DEFORM_MIN_SPEED := 44.0
+const IMPACT_DEFORM_MAX_SPEED := 620.0
+const IMPACT_MAX_STRAIN := 0.145
+const ELASTIC_SPRING_STIFFNESS := 380.0
+const ELASTIC_SPRING_DAMPING := 14.5
 const SLEEP_SPEED_THRESHOLD := 16.0
 const SLEEP_POS_DELTA_MAX := 0.35
 const SLEEP_CALM_FRAMES := 8

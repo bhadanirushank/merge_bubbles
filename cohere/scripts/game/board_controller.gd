@@ -42,6 +42,7 @@ var _settle_timer: float = 0.0
 var _active_cat_anims: int = 0
 var debug_physics_draw: bool = false
 var _debug_contacts: Array[Dictionary] = []
+var _contact_gates: Dictionary = {}
 
 
 func _ready() -> void:
@@ -82,6 +83,7 @@ func start_level(index: int) -> void:
 	_is_board_settled = false
 	_settle_timer = 0.0
 	_active_cat_anims = 0
+	_contact_gates.clear()
 	for id in _entities.keys():
 		var node: BubbleEntity = _entities[id]
 		if is_instance_valid(node):
@@ -1230,6 +1232,9 @@ func _physics_process(delta: float) -> void:
 	if debug_physics_draw:
 		_debug_contacts.clear()
 
+	var frame_impacts: Dictionary = {}
+	var seen_contacts: Dictionary = {}
+
 	for _step in AnimationConfig.PHYSICS_SUBSTEPS:
 		for n in nodes:
 			if n.is_returning:
@@ -1255,20 +1260,41 @@ func _physics_process(delta: float) -> void:
 			if not n.has_entered_board and n.position.y >= play_bounds.position.y + n.radius * 0.72:
 				n.has_entered_board = true
 
+			var floor_key: int = -n.bubble_id - 1
 			if n.position.y > floor_y - n.radius:
 				n.position.y = floor_y - n.radius
-				if absf(n.velocity.y) < 92.0 * y_scale:
-					n.velocity.y = 0.0
-				else:
-					n.velocity.y *= -AnimationConfig.FLOOR_BOUNCE
+				seen_contacts[floor_key] = true
+				if n.velocity.y > 0.0:
+					var vy_in: float = n.velocity.y
+					if vy_in >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(floor_key):
+						_contact_gates[floor_key] = true
+						_record_frame_impact(frame_impacts, n.bubble_id, Vector2.DOWN, vy_in)
+					if vy_in < AnimationConfig.FLOOR_STOP_VY * y_scale:
+						n.velocity.y = 0.0
+					else:
+						n.velocity.y = -vy_in * AnimationConfig.FLOOR_BOUNCE
 				n.velocity.x *= 0.94
+			elif n.position.y < floor_y - n.radius - 2.0:
+				_contact_gates.erase(floor_key)
 
 			if n.position.x < left_w + n.radius:
 				n.position.x = left_w + n.radius
-				n.velocity.x = absf(n.velocity.x) * AnimationConfig.WALL_BOUNCE
+				var vx_l: float = absf(n.velocity.x)
+				var lw_key: int = -100000 - n.bubble_id
+				seen_contacts[lw_key] = true
+				if n.velocity.x < 0.0 and vx_l >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(lw_key):
+					_contact_gates[lw_key] = true
+					_record_frame_impact(frame_impacts, n.bubble_id, Vector2.LEFT, vx_l)
+				n.velocity.x = vx_l * AnimationConfig.WALL_BOUNCE
 			elif n.position.x > right_w - n.radius:
 				n.position.x = right_w - n.radius
-				n.velocity.x = -absf(n.velocity.x) * AnimationConfig.WALL_BOUNCE
+				var vx_r: float = absf(n.velocity.x)
+				var rw_key: int = -200000 - n.bubble_id
+				seen_contacts[rw_key] = true
+				if n.velocity.x > 0.0 and vx_r >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(rw_key):
+					_contact_gates[rw_key] = true
+					_record_frame_impact(frame_impacts, n.bubble_id, Vector2.RIGHT, vx_r)
+				n.velocity.x = -vx_r * AnimationConfig.WALL_BOUNCE
 
 			# Prevent upward bounce behind top HUD only after entering play area
 			if n.has_entered_board and n.position.y < play_bounds.position.y + n.radius and n.velocity.y < 0.0:
@@ -1288,42 +1314,56 @@ func _physics_process(delta: float) -> void:
 					continue
 				if a.is_sleeping and b.is_sleeping:
 					continue
+				var pair_key: int = mini(a.bubble_id, b.bubble_id) * 100000 + maxi(a.bubble_id, b.bubble_id)
 				var diff: Vector2 = b.position - a.position
 				var dist_sq: float = diff.length_squared()
 				var min_dist: float = (a.radius + b.radius) * AnimationConfig.SOFT_OVERLAP_FACTOR
 				if dist_sq < min_dist * min_dist:
+					seen_contacts[pair_key] = true
 					var dist: float = sqrt(dist_sq)
 					var normal: Vector2 = diff / dist if dist > 0.01 else Vector2(0.15, 0.988).normalized()
 					var overlap: float = min_dist - dist
 
 					var rel_v: Vector2 = b.velocity - a.velocity
 					var vn: float = rel_v.dot(normal)
-					if vn < -48.0 or overlap > 3.5 or (overlap > 1.2 and absf(normal.x) > 0.72 and (a.is_sleeping != b.is_sleeping)):
+					if vn < -34.0 * y_scale or overlap > 3.5 or (overlap > 1.2 and absf(normal.x) > 0.72 and (a.is_sleeping != b.is_sleeping)):
 						a.wake()
 						b.wake()
 
 					var inv_mb: float = 1.0 / b.get_mass()
-					var eff_inv_ma: float = 0.0 if a.is_sleeping else inv_ma
-					var eff_inv_mb: float = 0.0 if b.is_sleeping else inv_mb
+					# Floor-braced supporters softly transfer part of downward vertical shock into the floor so falling bubbles rebound naturally
+					var a_floor: bool = a.position.y >= floor_y - a.radius - 3.5
+					var b_floor: bool = b.position.y >= floor_y - b.radius - 3.5
+					var eff_inv_ma: float = 0.0 if a.is_sleeping else (inv_ma * (0.58 if (a_floor and normal.y < -0.25) else 1.0))
+					var eff_inv_mb: float = 0.0 if b.is_sleeping else (inv_mb * (0.58 if (b_floor and normal.y > 0.25) else 1.0))
 					var inv_sum: float = eff_inv_ma + eff_inv_mb
 					if inv_sum <= 0.0001:
 						continue
 					var share_a: float = eff_inv_ma / inv_sum
 					var share_b: float = eff_inv_mb / inv_sum
-					var push_vec: Vector2 = normal * (overlap * 0.70)
+					var push_vec: Vector2 = normal * (overlap * AnimationConfig.COLLISION_POS_COMPLIANCE)
 					a.position -= push_vec * share_a
 					b.position += push_vec * share_b
 
 					if vn < 0.0:
-						var rest: float = AnimationConfig.BUBBLE_RESTITUTION if vn < -95.0 else 0.0
+						var impact_spd: float = -vn
+						var rest_ramp: float = clampf((impact_spd - AnimationConfig.RESTITUTION_DEADZONE_VN * y_scale) / (AnimationConfig.RESTITUTION_FULL_VN * y_scale), 0.0, 1.0)
+						var rest: float = AnimationConfig.BUBBLE_RESTITUTION * rest_ramp
 						var impulse_mag: float = -(1.0 + rest) * vn / inv_sum
 						a.velocity -= normal * (impulse_mag * eff_inv_ma)
 						b.velocity += normal * (impulse_mag * eff_inv_mb)
 
+						if impact_spd >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(pair_key):
+							_contact_gates[pair_key] = true
+							var scale_a: float = clampf(share_a * 1.25 + 0.35, 0.42, 1.0)
+							var scale_b: float = clampf(share_b * 1.25 + 0.35, 0.42, 1.0)
+							_record_frame_impact(frame_impacts, a.bubble_id, normal, impact_spd * scale_a)
+							_record_frame_impact(frame_impacts, b.bubble_id, -normal, impact_spd * scale_b)
+
 						# Natural lateral deflection when hitting near top-dead-center of a lower sphere
-						if absf(normal.x) < 0.22 and vn < -90.0:
+						if absf(normal.x) < 0.24 and vn < -75.0 * y_scale:
 							var sign_x: float = -1.0 if (normal.x < -0.02 or (absf(normal.x) <= 0.02 and (a.bubble_id + b.bubble_id) % 2 == 0)) else 1.0
-							var lat := Vector2(sign_x, 0.0) * clampf(absf(vn) * 0.15, 22.0, 68.0)
+							var lat := Vector2(sign_x, 0.0) * clampf(absf(vn) * 0.16, 20.0, 68.0)
 							a.velocity -= lat * share_a
 							b.velocity += lat * share_b
 
@@ -1337,6 +1377,16 @@ func _physics_process(delta: float) -> void:
 
 					if debug_physics_draw and _step == AnimationConfig.PHYSICS_SUBSTEPS - 1:
 						_debug_contacts.append({"a": a.position, "b": b.position, "n": normal})
+
+	# Prune separated contacts from gate table and dispatch strongest visual deformation per bubble this tick
+	for g_key in _contact_gates.keys():
+		if not seen_contacts.has(g_key):
+			_contact_gates.erase(g_key)
+	for imp_id in frame_impacts.keys():
+		var ent_imp: BubbleEntity = _entities.get(int(imp_id))
+		if ent_imp != null and is_instance_valid(ent_imp):
+			var d_imp: Dictionary = frame_impacts[imp_id]
+			ent_imp.apply_impact_deformation(d_imp["normal"], float(d_imp["speed"]) / y_scale)
 
 	# Recompute authoritative floor-rooted support graph AFTER step
 	var supported_graph: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
@@ -1397,6 +1447,12 @@ func _physics_process(delta: float) -> void:
 
 	if debug_physics_draw:
 		queue_redraw()
+
+
+func _record_frame_impact(impacts: Dictionary, bid: int, normal: Vector2, speed: float) -> void:
+	if impacts.has(bid) and float((impacts[bid] as Dictionary)["speed"]) >= speed:
+		return
+	impacts[bid] = {"normal": normal, "speed": speed}
 
 
 func _draw() -> void:

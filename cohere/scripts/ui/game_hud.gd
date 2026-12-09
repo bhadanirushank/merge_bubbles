@@ -345,7 +345,7 @@ func _build_ui() -> void:
 	_coins_btn = Button.new()
 	_coins_btn.name = "HudCoinsButton"
 	_coins_btn.custom_minimum_size = Vector2(102, 28)
-	UITheme.style_button(_coins_btn, "pill", 14, 13)
+	UITheme.style_button(_coins_btn, "violet", 14, 13)
 	_coins_btn.pressed.connect(func() -> void: coins_pressed.emit())
 	right_col.add_child(_coins_btn)
 
@@ -358,7 +358,7 @@ func _build_ui() -> void:
 	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(18, 18)))
 	_coins_lbl = UITheme.make_label("1500", 14, Color.WHITE, 2)
 	c_row.add_child(_coins_lbl)
-	c_row.add_child(UITheme.make_label("+", 15, Color("#49EB77"), 2))
+	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_plus_green.png", Vector2(14, 14)))
 
 	# 5-slot Streak pill
 	_streak_pill = PanelContainer.new()

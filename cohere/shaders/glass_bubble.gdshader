@@ -9,6 +9,7 @@ uniform float category_cyan : hint_range(0.0, 1.0) = 0.0;
 uniform float error_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float frozen_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float locked_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float hero_clarity : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 squash = vec2(1.0, 1.0);
 uniform float wobble_phase = 0.0;
 
@@ -114,7 +115,15 @@ void fragment() {
 	}
 
 	float center_alpha = clamp(0.28 + state_fill, 0.28, 0.78);
-	float body_alpha = clamp(center_alpha + fresnel * 0.38 + soft_rim * 0.24 + dome_soft * 0.34 + gloss_spot * 0.28, 0.0, 0.92) * sphere_mask;
+	center_alpha = mix(center_alpha, 0.04, hero_clarity);
+	if (hero_clarity > 0.01) {
+		float diag = clamp(dot(normalize(p + vec2(1e-4)), vec2(0.68, 0.73)) * 0.5 + 0.5, 0.0, 1.0);
+		vec3 hero_irid = mix(vec3(0.30, 0.95, 1.0), vec3(1.0, 0.46, 0.96), diag);
+		float rim_band = pow(clamp(r, 0.0, 1.0), 2.8);
+		col = mix(col, hero_irid, hero_clarity * rim_band * 0.85);
+		col = mix(col, vec3(1.0), hero_clarity * gloss_spot * 0.70);
+	}
+	float body_alpha = clamp(center_alpha + fresnel * mix(0.38, 0.72, hero_clarity) + soft_rim * 0.24 + dome_soft * 0.34 + gloss_spot * mix(0.28, 0.65, hero_clarity), 0.0, 0.95) * sphere_mask;
 	float final_alpha = clamp(body_alpha + outer_aura * (1.0 - edge_alpha * 0.85), 0.0, 0.94) * drag_alpha;
 	vec3 final_col = mix(aura_col, col, clamp(sphere_mask, 0.0, 1.0));
 

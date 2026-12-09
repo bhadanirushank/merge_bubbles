@@ -1,9 +1,12 @@
 class_name HomeView
 extends Control
 
-## Home / Main Hub screen matching reference cosmic layout:
-## Top status bar (Profile, Hearts + timer, Coins, Settings), floating mascot,
-## Daily Spin prompt, and Bottom deck (Gallery, Level N Play button, Leaderboard).
+## Commercial Main Menu reconstruction matching reference proportions & hierarchy:
+## - Top bar: Locked Feature Avatar Card, Overlapping Heart+Timer Pill with Green +,
+##            Overlapping Coin Wallet Pill with Green +, Circular Lavender Settings Gear
+## - Center hero stage: Large transparent iridescent glass bubble, seated 3D helmet mascot,
+##                      and gently orbiting small glass bubbles
+## - Bottom deck: Sculpted Gallery Notebook | Framed Green Level N | Sculpted Trophy Rank
 
 signal play_pressed
 signal settings_pressed
@@ -16,15 +19,28 @@ signal leaderboard_pressed
 
 var _top_margin: MarginContainer
 var _bottom_margin: MarginContainer
+var _top_bar: HBoxContainer
+var _action_row: HBoxContainer
+
+var _prof_btn: Button
+var _prof_badge_lbl: Label
+var _hearts_btn: Button
 var _hearts_lbl: Label
 var _hearts_timer_lbl: Label
+var _coins_btn: Button
 var _coins_lbl: Label
+var _gear_btn: Button
 var _play_btn: Button
-var _spin_btn: Button
+var _gal_btn: Button
+var _lb_btn: Button
+var _lb_badge_lbl: Label
+var _lb_lock_ic: TextureRect
+
+var _hero_stage: Control
+var _big_bubble: ColorRect
 var _mascot: TextureRect
-var _progress_sub_lbl: Label
-var _ambient_orbs: Array[Dictionary] = []
 var _orb_layer: Control
+var _ambient_orbs: Array[Dictionary] = []
 var _bob_time := 0.0
 var _gm: Node
 
@@ -38,7 +54,9 @@ func _ready() -> void:
 		_gm.connect("hearts_changed", Callable(self, "_on_hearts_updated"))
 		_gm.connect("progression_changed", Callable(self, "_on_economy_updated"))
 		_gm.connect("theme_changed", Callable(self, "_on_economy_updated"))
+	resized.connect(_apply_responsive_layout)
 	refresh()
+	call_deferred("_apply_responsive_layout")
 
 
 func refresh() -> void:
@@ -51,21 +69,18 @@ func refresh() -> void:
 	var max_h: int = _gm.call("get_max_hearts")
 	var secs: int = _gm.call("get_seconds_to_next_heart")
 	var lvl_num: int = _gm.call("get_current_level_number")
-	var done: int = _gm.call("get_completed_count")
-	var spin_ready: bool = _gm.call("is_daily_spin_ready")
+	var unlocked_social: bool = lvl_num >= 21
 
 	_coins_lbl.text = str(coins)
 	_hearts_lbl.text = str(hearts)
 	_hearts_timer_lbl.text = "Full" if hearts >= max_h else UITheme.format_mmss(secs)
 	_play_btn.text = "Level %d" % lvl_num
-	_spin_btn.text = "Daily Spin  NEW!" if spin_ready else "Daily Spin"
-	_spin_btn.modulate = Color.WHITE if spin_ready else Color(0.82, 0.85, 0.96, 0.85)
-	var next_t: Dictionary = ThemeCatalog.next_unlock_target(done)
-	if next_t.is_empty():
-		_progress_sub_lbl.text = "All %d cosmic themes unlocked!" % ThemeCatalog.all_themes().size()
-	else:
-		var req: int = int(next_t["unlock_levels"])
-		_progress_sub_lbl.text = "Next Theme (%s): %d/%d" % [str(next_t["name"]), mini(done, req), req]
+	if _prof_badge_lbl != null:
+		_prof_badge_lbl.text = "Hub" if unlocked_social else "Lvl 21"
+	if _lb_badge_lbl != null:
+		_lb_badge_lbl.text = "Rank" if unlocked_social else "Lvl 21"
+	if _lb_lock_ic != null:
+		_lb_lock_ic.visible = not unlocked_social
 
 
 func _on_economy_updated(_arg: Variant = null) -> void:
@@ -74,6 +89,28 @@ func _on_economy_updated(_arg: Variant = null) -> void:
 
 func _on_hearts_updated(_h: int, _m: int, _s: int) -> void:
 	refresh()
+
+
+func _make_transparent_hit_button(node_name: String, min_size: Vector2) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.flat = true
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var empty := StyleBoxEmpty.new()
+	b.add_theme_stylebox_override("normal", empty)
+	b.add_theme_stylebox_override("hover", empty)
+	b.add_theme_stylebox_override("pressed", empty)
+	b.add_theme_stylebox_override("disabled", empty)
+	var focus_st := StyleBoxFlat.new()
+	focus_st.draw_center = false
+	focus_st.border_color = Color(1, 1, 1, 0.45)
+	focus_st.set_border_width_all(2)
+	focus_st.set_corner_radius_all(18)
+	b.add_theme_stylebox_override("focus", focus_st)
+	UITheme.attach_press_bounce(b)
+	return b
 
 
 func _build_ui() -> void:
@@ -87,225 +124,301 @@ func _build_ui() -> void:
 	root_vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root_vbox)
 
-	# Top Bar
+	# 1. Top Status Bar
 	_top_margin = MarginContainer.new()
-	_top_margin.add_theme_constant_override("margin_left", 8)
-	_top_margin.add_theme_constant_override("margin_right", 8)
-	_top_margin.add_theme_constant_override("margin_top", 12)
+	_top_margin.add_theme_constant_override("margin_left", 12)
+	_top_margin.add_theme_constant_override("margin_right", 12)
+	_top_margin.add_theme_constant_override("margin_top", 14)
 	root_vbox.add_child(_top_margin)
 
-	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 6)
-	top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	_top_margin.add_child(top_bar)
+	_top_bar = HBoxContainer.new()
+	_top_bar.add_theme_constant_override("separation", 6)
+	_top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_top_margin.add_child(_top_bar)
 
-	# Profile button
-	var prof_btn := UITheme.make_button("", "pill", Vector2(40, 42), 14, 21)
-	prof_btn.name = "ProfileButton"
-	prof_btn.tooltip_text = "Player Profile"
-	prof_btn.pressed.connect(func() -> void: profile_pressed.emit())
-	top_bar.add_child(prof_btn)
-	var prof_center := CenterContainer.new()
-	prof_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	prof_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prof_btn.add_child(prof_center)
-	var prof_icon := UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(26, 26))
-	prof_center.add_child(prof_icon)
+	# 1a. Top-Left Feature Card + Badge
+	_prof_btn = _make_transparent_hit_button("ProfileButton", Vector2(68, 72))
+	_prof_btn.tooltip_text = "Explorer Hub & Daily Spin"
+	_prof_btn.pressed.connect(func() -> void: profile_pressed.emit())
+	_top_bar.add_child(_prof_btn)
 
-	# Hearts Pill
-	var hearts_btn := Button.new()
-	hearts_btn.name = "HeartsPillButton"
-	hearts_btn.custom_minimum_size = Vector2(96, 42)
-	hearts_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_button(hearts_btn, "pill", 21, 14)
-	hearts_btn.pressed.connect(func() -> void: lives_pressed.emit())
-	top_bar.add_child(hearts_btn)
+	var card_box := PanelContainer.new()
+	card_box.position = Vector2(4, 0)
+	card_box.size = Vector2(60, 58)
+	card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_box.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	card_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#321B8A"), Color("#8F7AF7"), 16, 2, 4))
+	_prof_btn.add_child(card_box)
+	var card_art := UITheme.make_icon("res://assets/textures/icon_home_feature_card.png", Vector2(56, 54))
+	card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	card_box.add_child(card_art)
 
-	var h_row := HBoxContainer.new()
-	h_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	h_row.add_theme_constant_override("separation", 4)
-	h_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hearts_btn.add_child(h_row)
-	h_row.add_child(UITheme.make_icon("res://assets/textures/icon_heart.png", Vector2(20, 20)))
-	_hearts_lbl = UITheme.make_label("5", 15, Color.WHITE, 2)
-	h_row.add_child(_hearts_lbl)
-	_hearts_timer_lbl = UITheme.make_label("Full", 12, UITheme.COL_LAVENDER, 1)
-	h_row.add_child(_hearts_timer_lbl)
-	var h_plus := UITheme.make_label("+", 16, Color("#49EB77"), 2)
-	h_row.add_child(h_plus)
+	var prof_pill := PanelContainer.new()
+	prof_pill.position = Vector2(0, 48)
+	prof_pill.size = Vector2(68, 22)
+	prof_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prof_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#9F91E8"), 11, 1, 3))
+	_prof_btn.add_child(prof_pill)
+	var pp_row := HBoxContainer.new()
+	pp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pp_row.add_theme_constant_override("separation", 3)
+	pp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prof_pill.add_child(pp_row)
+	var pp_lock := UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(11, 11))
+	pp_lock.modulate = UITheme.COL_INDIGO_TEXT
+	pp_row.add_child(pp_lock)
+	_prof_badge_lbl = UITheme.make_label("Lvl 21", 11, UITheme.COL_INDIGO_TEXT, 0)
+	pp_row.add_child(_prof_badge_lbl)
 
-	# Coins Pill
-	var coins_btn := Button.new()
-	coins_btn.name = "CoinsPillButton"
-	coins_btn.custom_minimum_size = Vector2(96, 42)
-	coins_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_button(coins_btn, "pill", 21, 14)
-	coins_btn.pressed.connect(func() -> void: shop_pressed.emit())
-	top_bar.add_child(coins_btn)
+	var left_sp := Control.new()
+	left_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.add_child(left_sp)
 
-	var c_row := HBoxContainer.new()
-	c_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	c_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	c_row.add_theme_constant_override("separation", 4)
-	c_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coins_btn.add_child(c_row)
-	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(20, 20)))
-	_coins_lbl = UITheme.make_label("1500", 14, Color.WHITE, 2)
-	c_row.add_child(_coins_lbl)
-	var c_plus := UITheme.make_label("+", 16, Color("#49EB77"), 2)
-	c_row.add_child(c_plus)
+	# 1b. Hearts Counter + Overlapping Lavender Timer Pill + Green +
+	_hearts_btn = _make_transparent_hit_button("HeartsPillButton", Vector2(108, 48))
+	_hearts_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hearts_btn.pressed.connect(func() -> void: lives_pressed.emit())
+	_top_bar.add_child(_hearts_btn)
 
-	# Settings Gear
-	var gear_btn := UITheme.make_button("", "light_circle", Vector2(42, 42), 14, 21)
-	gear_btn.name = "HomeSettingsButton"
-	gear_btn.pressed.connect(func() -> void: settings_pressed.emit())
-	top_bar.add_child(gear_btn)
+	var h_pill := PanelContainer.new()
+	h_pill.position = Vector2(22, 9)
+	h_pill.size = Vector2(84, 30)
+	h_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#6C52DA"), 15, 2, 4))
+	_hearts_btn.add_child(h_pill)
+	var hp_pad := MarginContainer.new()
+	hp_pad.add_theme_constant_override("margin_left", 22)
+	hp_pad.add_theme_constant_override("margin_right", 6)
+	hp_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_pill.add_child(hp_pad)
+	_hearts_timer_lbl = UITheme.make_label("Full", 14, UITheme.COL_INDIGO_TEXT, 0)
+	hp_pad.add_child(_hearts_timer_lbl)
+
+	var heart_ic := UITheme.make_icon("res://assets/textures/icon_heart.png", Vector2(44, 44))
+	heart_ic.position = Vector2(0, 2)
+	heart_ic.size = Vector2(44, 44)
+	_hearts_btn.add_child(heart_ic)
+	_hearts_lbl = UITheme.make_label("5", 19, Color.WHITE, 3)
+	_hearts_lbl.position = Vector2(0, 1)
+	_hearts_lbl.size = Vector2(44, 42)
+	_hearts_btn.add_child(_hearts_lbl)
+	var h_plus := UITheme.make_icon("res://assets/textures/icon_plus_green.png", Vector2(20, 20))
+	h_plus.position = Vector2(28, 28)
+	h_plus.size = Vector2(20, 20)
+	_hearts_btn.add_child(h_plus)
+
+	# 1c. Coin Wallet Counter + Overlapping Lavender Pill + Green +
+	_coins_btn = _make_transparent_hit_button("CoinsPillButton", Vector2(114, 48))
+	_coins_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_coins_btn.pressed.connect(func() -> void: shop_pressed.emit())
+	_top_bar.add_child(_coins_btn)
+
+	var c_pill := PanelContainer.new()
+	c_pill.position = Vector2(22, 9)
+	c_pill.size = Vector2(90, 30)
+	c_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#6C52DA"), 15, 2, 4))
+	_coins_btn.add_child(c_pill)
+	var cp_pad := MarginContainer.new()
+	cp_pad.add_theme_constant_override("margin_left", 22)
+	cp_pad.add_theme_constant_override("margin_right", 8)
+	cp_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c_pill.add_child(cp_pad)
+	_coins_lbl = UITheme.make_label("1500", 14, UITheme.COL_INDIGO_TEXT, 0)
+	cp_pad.add_child(_coins_lbl)
+
+	var coin_ic := UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(44, 44))
+	coin_ic.position = Vector2(0, 2)
+	coin_ic.size = Vector2(44, 44)
+	_coins_btn.add_child(coin_ic)
+	var c_plus := UITheme.make_icon("res://assets/textures/icon_plus_green.png", Vector2(20, 20))
+	c_plus.position = Vector2(28, 28)
+	c_plus.size = Vector2(20, 20)
+	_coins_btn.add_child(c_plus)
+
+	var right_sp := Control.new()
+	right_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.add_child(right_sp)
+
+	# 1d. Top-Right Circular Settings Gear Button
+	_gear_btn = UITheme.make_button("", "light_circle", Vector2(46, 46), 14, 23)
+	_gear_btn.name = "HomeSettingsButton"
+	_gear_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_gear_btn.pressed.connect(func() -> void: settings_pressed.emit())
+	_top_bar.add_child(_gear_btn)
 	var gear_center := CenterContainer.new()
 	gear_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gear_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gear_btn.add_child(gear_center)
-	gear_center.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(24, 24)))
+	_gear_btn.add_child(gear_center)
+	gear_center.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(26, 26)))
 
-	# Compact Daily Spin bar neatly tucked below top bar
-	var spin_sub := MarginContainer.new()
-	spin_sub.add_theme_constant_override("margin_left", 14)
-	spin_sub.add_theme_constant_override("margin_right", 14)
-	spin_sub.add_theme_constant_override("margin_top", 6)
-	root_vbox.add_child(spin_sub)
-	var spin_row := HBoxContainer.new()
-	spin_row.alignment = BoxContainer.ALIGNMENT_END
-	spin_sub.add_child(spin_row)
-	_spin_btn = UITheme.make_button("Daily Spin", "gold", Vector2(138, 34), 13, 17)
-	_spin_btn.name = "DailySpinButton"
-	_spin_btn.pressed.connect(func() -> void: daily_spin_pressed.emit())
-	spin_row.add_child(_spin_btn)
-
-	# Middle Hero Section
+	# 2. Central Hero Stage (Large Transparent Glass Bubble + Seated 3D Helmet Mascot)
 	var hero_center := CenterContainer.new()
 	hero_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_vbox.add_child(hero_center)
 
-	var hero_col := VBoxContainer.new()
-	hero_col.add_theme_constant_override("separation", 10)
-	hero_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero_center.add_child(hero_col)
+	_hero_stage = Control.new()
+	_hero_stage.custom_minimum_size = Vector2(310, 360)
+	_hero_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_center.add_child(_hero_stage)
 
-	var mascot_stage := CenterContainer.new()
-	mascot_stage.custom_minimum_size = Vector2(256, 256)
-	hero_col.add_child(mascot_stage)
+	_big_bubble = UITheme.make_glass_orb(244.0, 0.25, 0.4, 1.0)
+	_big_bubble.position = Vector2(33, 114)
+	_hero_stage.add_child(_big_bubble)
 
-	var ring_panel := Panel.new()
-	ring_panel.custom_minimum_size = Vector2(220, 220)
-	ring_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.28, 0.45, 0.85, 0.12), Color(0.68, 0.84, 1.0, 0.32), 110, 3))
-	mascot_stage.add_child(ring_panel)
+	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(182, 182))
+	_mascot.position = Vector2(64, -4)
+	_mascot.size = Vector2(182, 182)
+	_hero_stage.add_child(_mascot)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(228, 228))
-	mascot_stage.add_child(_mascot)
+	# Foreground small lower-left overlapping rim bubble like reference
+	var fg_orb := UITheme.make_glass_orb(64.0, 0.25, 2.7)
+	fg_orb.position = Vector2(44, 278)
+	_hero_stage.add_child(fg_orb)
+	_ambient_orbs.append({"node": fg_orb, "local_base": Vector2(44, 278), "phase": 2.7, "is_hero_child": true})
 
-	_progress_sub_lbl = UITheme.make_label("Next Theme (Cloudy Blue): 0/10", 14, UITheme.COL_MUTED, 2)
-	hero_col.add_child(_progress_sub_lbl)
-
-	# Bottom Controls (matching Gallery | Play Frame | Rank symmetry)
+	# 3. Bottom Action Deck: Gallery | Level N | Leaderboard
 	_bottom_margin = MarginContainer.new()
-	_bottom_margin.add_theme_constant_override("margin_left", 12)
-	_bottom_margin.add_theme_constant_override("margin_right", 12)
-	_bottom_margin.add_theme_constant_override("margin_bottom", 22)
+	_bottom_margin.add_theme_constant_override("margin_left", 14)
+	_bottom_margin.add_theme_constant_override("margin_right", 14)
+	_bottom_margin.add_theme_constant_override("margin_bottom", 26)
 	root_vbox.add_child(_bottom_margin)
 
-	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 10)
-	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_bottom_margin.add_child(action_row)
+	_action_row = HBoxContainer.new()
+	_action_row.add_theme_constant_override("separation", 12)
+	_action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bottom_margin.add_child(_action_row)
 
-	# Gallery tile
-	var gal_btn := UITheme.make_button("", "violet", Vector2(72, 70), 12, 22)
-	gal_btn.name = "GalleryButton"
-	gal_btn.pressed.connect(func() -> void: gallery_pressed.emit())
-	action_row.add_child(gal_btn)
-	var gal_col := VBoxContainer.new()
-	gal_col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	gal_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	gal_col.add_theme_constant_override("separation", 2)
-	gal_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gal_btn.add_child(gal_col)
-	var gal_ic_wrap := CenterContainer.new()
-	gal_ic_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gal_ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(28, 28)))
-	gal_col.add_child(gal_ic_wrap)
-	gal_col.add_child(UITheme.make_label("Gallery", 12, Color.WHITE, 2))
+	# Gallery Icon + Pill
+	_gal_btn = _make_transparent_hit_button("GalleryButton", Vector2(82, 84))
+	_gal_btn.pressed.connect(func() -> void: gallery_pressed.emit())
+	_action_row.add_child(_gal_btn)
+	var gal_ic := UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(58, 58))
+	gal_ic.position = Vector2(12, 0)
+	gal_ic.size = Vector2(58, 58)
+	_gal_btn.add_child(gal_ic)
+	var gal_pill := PanelContainer.new()
+	gal_pill.position = Vector2(2, 56)
+	gal_pill.size = Vector2(78, 24)
+	gal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gal_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EBE5FF"), Color("#9F91E8"), 12, 1, 4))
+	_gal_btn.add_child(gal_pill)
+	gal_pill.add_child(UITheme.make_label("Gallery", 12, UITheme.COL_INDIGO_TEXT, 0))
 
-	# Primary Play Level N button framed by reference lavender-white bevel
-	var play_frame := PanelContainer.new()
-	play_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	play_frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#D8D0FF"), Color("#7B6AE0"), 28, 2, 8))
-	action_row.add_child(play_frame)
-	var pf_pad := MarginContainer.new()
-	pf_pad.add_theme_constant_override("margin_left", 4)
-	pf_pad.add_theme_constant_override("margin_right", 4)
-	pf_pad.add_theme_constant_override("margin_top", 4)
-	pf_pad.add_theme_constant_override("margin_bottom", 4)
-	play_frame.add_child(pf_pad)
+	# Center Primary Play Level Button (~48% screen width)
+	var play_holder := CenterContainer.new()
+	play_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_action_row.add_child(play_holder)
 
-	_play_btn = UITheme.make_button("Level 1", "green", Vector2(150, 62), 26, 24)
+	_play_btn = UITheme.make_button("Level 1", "framed_green", Vector2(216, 68), 27, 34)
 	_play_btn.name = "PlayLevelButton"
 	_play_btn.set_meta(&"ui_sound_override", "play_start")
-	_play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
-	pf_pad.add_child(_play_btn)
+	play_holder.add_child(_play_btn)
 
-	# Leaderboard / Trophy tile
-	var lb_btn := UITheme.make_button("", "violet", Vector2(72, 70), 12, 22)
-	lb_btn.name = "LeaderboardButton"
-	lb_btn.pressed.connect(func() -> void: leaderboard_pressed.emit())
-	action_row.add_child(lb_btn)
-	var lb_col := VBoxContainer.new()
-	lb_col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lb_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	lb_col.add_theme_constant_override("separation", 2)
-	lb_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lb_btn.add_child(lb_col)
-	var lb_ic_wrap := CenterContainer.new()
-	lb_ic_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lb_ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_trophy.png", Vector2(26, 26)))
-	lb_col.add_child(lb_ic_wrap)
-	lb_col.add_child(UITheme.make_label("Rank", 11, Color.WHITE, 2))
+	# Leaderboard Trophy Icon + Pill
+	_lb_btn = _make_transparent_hit_button("LeaderboardButton", Vector2(82, 84))
+	_lb_btn.pressed.connect(func() -> void: leaderboard_pressed.emit())
+	_action_row.add_child(_lb_btn)
+	var lb_ic := UITheme.make_icon("res://assets/textures/icon_trophy.png", Vector2(58, 58))
+	lb_ic.position = Vector2(12, 0)
+	lb_ic.size = Vector2(58, 58)
+	_lb_btn.add_child(lb_ic)
+	var lb_pill := PanelContainer.new()
+	lb_pill.position = Vector2(2, 56)
+	lb_pill.size = Vector2(78, 24)
+	lb_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#694EEA"), Color("#9E87F7"), 12, 1, 4))
+	_lb_btn.add_child(lb_pill)
+	var lb_row := HBoxContainer.new()
+	lb_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	lb_row.add_theme_constant_override("separation", 3)
+	lb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb_pill.add_child(lb_row)
+	_lb_lock_ic = UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(11, 11))
+	_lb_lock_ic.modulate = Color("#D8CEFF")
+	lb_row.add_child(_lb_lock_ic)
+	_lb_badge_lbl = UITheme.make_label("Lvl 21", 12, Color("#E9E2FF"), 1)
+	lb_row.add_child(_lb_badge_lbl)
 
 
 func _spawn_orbs() -> void:
 	var specs := [
-		{"a": Vector2(0.16, 0.34), "s": 54.0, "p": 0.3},
-		{"a": Vector2(0.84, 0.38), "s": 44.0, "p": 1.6},
-		{"a": Vector2(0.22, 0.62), "s": 68.0, "p": 2.8},
-		{"a": Vector2(0.80, 0.60), "s": 52.0, "p": 4.1},
+		{"a": Vector2(0.24, 0.35), "s": 44.0, "p": 0.4, "tint": 0.30},
+		{"a": Vector2(0.79, 0.42), "s": 34.0, "p": 1.9, "tint": 0.15},
 	]
 	for sp in specs:
-		var orb := Panel.new()
-		var sz := float(sp["s"])
-		orb.custom_minimum_size = Vector2(sz, sz)
-		orb.size = Vector2(sz, sz)
-		orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		orb.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.35, 0.60, 0.92, 0.12), Color(0.75, 0.90, 1.0, 0.30), int(sz * 0.5), 2))
+		var orb: ColorRect = UITheme.make_glass_orb(float(sp["s"]), float(sp["tint"]), float(sp["p"]))
 		_orb_layer.add_child(orb)
-		_ambient_orbs.append({"node": orb, "anchor": sp["a"], "phase": float(sp["p"])})
+		_ambient_orbs.append({"node": orb, "anchor": sp["a"], "phase": float(sp["p"]), "is_hero_child": false})
+
+
+func _apply_responsive_layout() -> void:
+	var vis := get_viewport_rect().size
+	if vis.x <= 1.0:
+		vis = Vector2(540.0, 960.0)
+	var compact: bool = vis.x < 420.0
+	if _top_margin != null:
+		_top_margin.add_theme_constant_override("margin_left", 6 if compact else 12)
+		_top_margin.add_theme_constant_override("margin_right", 6 if compact else 12)
+	if _bottom_margin != null:
+		_bottom_margin.add_theme_constant_override("margin_left", 8 if compact else 14)
+		_bottom_margin.add_theme_constant_override("margin_right", 8 if compact else 14)
+	if _top_bar != null:
+		_top_bar.add_theme_constant_override("separation", 3 if compact else 8)
+	if _action_row != null:
+		_action_row.add_theme_constant_override("separation", 6 if compact else 12)
+	if _prof_btn != null:
+		_prof_btn.custom_minimum_size = Vector2(58, 68) if compact else Vector2(68, 72)
+	if _hearts_btn != null:
+		_hearts_btn.custom_minimum_size = Vector2(98, 46) if compact else Vector2(108, 48)
+	if _coins_btn != null:
+		_coins_btn.custom_minimum_size = Vector2(102, 46) if compact else Vector2(114, 48)
+	if _gear_btn != null:
+		_gear_btn.custom_minimum_size = Vector2(40, 40) if compact else Vector2(46, 46)
+	if _hero_stage != null:
+		var hero_h: float = clampf(vis.y * 0.38, 220.0, 360.0)
+		_hero_stage.custom_minimum_size = Vector2(260.0 if compact else 310.0, hero_h)
+		var sc: float = clampf(hero_h / 360.0, 0.72, 1.0)
+		_hero_stage.pivot_offset = _hero_stage.custom_minimum_size * 0.5
+		_hero_stage.scale = Vector2(sc, sc)
+	if _gal_btn != null:
+		_gal_btn.custom_minimum_size = Vector2(68, 80) if compact else Vector2(82, 84)
+	if _lb_btn != null:
+		_lb_btn.custom_minimum_size = Vector2(68, 80) if compact else Vector2(82, 84)
+	if _play_btn != null:
+		var w_play := clampf(vis.x * 0.45, 148.0, 290.0)
+		_play_btn.custom_minimum_size = Vector2(w_play, clampf(vis.y * 0.072, 56.0, 74.0))
 
 
 func apply_safe_area(vp: Viewport) -> void:
 	var m := UITheme.get_safe_margins(vp)
-	_top_margin.add_theme_constant_override("margin_top", int(m["top"]) + 4)
-	_bottom_margin.add_theme_constant_override("margin_bottom", int(m["bottom"]) + 14)
+	_top_margin.add_theme_constant_override("margin_top", int(m["top"]) + 6)
+	_bottom_margin.add_theme_constant_override("margin_bottom", int(m["bottom"]) + 18)
+	_apply_responsive_layout()
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_bob_time += delta
+	if _big_bubble != null:
+		_big_bubble.position.y = 114.0 + sin(_bob_time * 1.45) * 4.5
 	if _mascot != null:
-		_mascot.position.y = sin(_bob_time * 2.4) * 7.0
+		_mascot.position.y = -4.0 + sin(_bob_time * 1.85 + 0.45) * 6.0
+		_mascot.pivot_offset = _mascot.size * 0.5
+		var br := 1.0 + sin(_bob_time * 2.1) * 0.014
+		_mascot.scale = Vector2(br, br)
 	var vis := get_viewport_rect().size
 	for item in _ambient_orbs:
 		var orb: Control = item["node"]
-		var a: Vector2 = item["anchor"]
-		var ph: float = float(item["phase"]) + _bob_time * 0.9
-		orb.position = Vector2(a.x * vis.x - orb.size.x * 0.5 + sin(ph) * 9.0, a.y * vis.y - orb.size.y * 0.5 + cos(ph * 0.7) * 11.0)
+		var ph: float = float(item["phase"]) + _bob_time * 0.95
+		if bool(item.get("is_hero_child", false)):
+			var base: Vector2 = item["local_base"]
+			orb.position = Vector2(base.x + sin(ph) * 4.0, base.y + cos(ph * 0.85) * 5.0)
+		else:
+			var a: Vector2 = item["anchor"]
+			orb.position = Vector2(a.x * vis.x - orb.size.x * 0.5 + sin(ph) * 8.0, a.y * vis.y - orb.size.y * 0.5 + cos(ph * 0.72) * 10.0)

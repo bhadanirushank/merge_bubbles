@@ -30,6 +30,7 @@ var _gm: Node
 var _am: Node
 var _level_active := false
 var _win_flow_busy := false
+var _quit_busy := false
 
 
 func _ready() -> void:
@@ -219,6 +220,7 @@ func show_home() -> void:
 	current_screen = "home"
 	_level_active = false
 	_win_flow_busy = false
+	_quit_busy = false
 	if _tutorial_controller != null:
 		_tutorial_controller.stop_and_reset()
 	_modals.close_all()
@@ -241,6 +243,7 @@ func start_level(index: int) -> void:
 	current_screen = "game"
 	_level_active = true
 	_win_flow_busy = false
+	_quit_busy = false
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = false
@@ -286,7 +289,7 @@ func _on_home_play_pressed() -> void:
 func _on_leaderboard_pressed() -> void:
 	var lvl: int = int(_gm.call("get_current_level_number")) if _gm != null else 1
 	if lvl < 21:
-		_modals.show_toast("Leaderboard unlocks at Level 21!")
+		_modals.show_center_notice("Reach level 21 to unlock\nLeaderboard")
 	else:
 		_modals.show_profile_modal()
 
@@ -305,9 +308,27 @@ func _on_in_game_settings() -> void:
 
 
 func _quit_current_level() -> void:
+	if _quit_busy:
+		return
+	_quit_busy = true
 	if _gm != null:
 		_gm.call("spend_heart")
-	show_home()
+	if _am != null:
+		_am.call("play_sfx", "fail")
+	var cur_idx: int = _board_controller.level_index
+	_modals.show_level_failed_modal(
+		func() -> void:
+			_quit_busy = false
+			if _gm != null and int(_gm.call("get_hearts")) <= 0:
+				show_home()
+				_modals.show_lives_modal()
+			else:
+				start_level(cur_idx),
+		func() -> void:
+			_quit_busy = false
+			show_home(),
+		cur_idx + 1
+	)
 
 
 func _on_booster_pressed(kind: String) -> void:

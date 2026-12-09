@@ -1,32 +1,46 @@
 class_name UITheme
 extends RefCounted
 
-## Reusable Cosmic Glass & Tactile 3D Pill UI builders for Cohere.
+## Centralized Commercial Cosmic Glass & Tactile 3D UI Design System for Cohere.
+## Uses statically cached 9-slice gradient textures with top bevel highlights,
+## dimensional lower lips, soft ambient shadows, and rounded bold typography.
 
-const COL_MODAL_VIOLET := Color("#5741D9")
-const COL_MODAL_BORDER := Color("#917FF7")
-const COL_TRAY_DEEP := Color("#3D28A3")
-const COL_PILL_HUD := Color("#5B42D8")
-const COL_PILL_BORDER := Color("#8B76F7")
-const COL_TRACK_DEEP := Color("#3B259E")
-const COL_DOCK_VIOLET := Color("#5F44E0")
-const COL_DOCK_BORDER := Color("#8E7AF8")
+const COL_MODAL_TOP := Color("#6946F6")
+const COL_MODAL_VIOLET := Color("#5630DC")
+const COL_MODAL_BOT := Color("#4521C2")
+const COL_MODAL_BORDER := Color("#9A84FF")
+const COL_TRAY_DEEP := Color("#4324B2")
+const COL_PILL_HUD := Color("#5A3EE0")
+const COL_PILL_BORDER := Color("#9680FF")
+const COL_TRACK_DEEP := Color("#351D8E")
+const COL_DOCK_VIOLET := Color("#5D3FE0")
+const COL_DOCK_BORDER := Color("#927EF8")
 
-const COL_GREEN := Color("#2CC95A")
-const COL_GREEN_LIP := Color("#1B873A")
-const COL_GOLD := Color("#F5B822")
-const COL_GOLD_LIP := Color("#B87D0B")
-const COL_CORAL := Color("#E65345")
-const COL_CORAL_LIP := Color("#9E2C22")
+const COL_GREEN := Color("#1ED959")
+const COL_GREEN_TOP := Color("#44F47B")
+const COL_GREEN_LIP := Color("#12963B")
+const COL_GOLD := Color("#F7BA25")
+const COL_GOLD_TOP := Color("#FFDC60")
+const COL_GOLD_LIP := Color("#B57708")
+const COL_CORAL := Color("#FA3E4D")
+const COL_CORAL_TOP := Color("#FF6E77")
+const COL_CORAL_LIP := Color("#B91E2D")
 const COL_BLUE := Color("#3895F0")
-const COL_BLUE_LIP := Color("#1E5FA8")
-const COL_LAVENDER := Color("#CAC4FC")
-const COL_LAVENDER_LIP := Color("#8F85D6")
-const COL_INDIGO_TEXT := Color("#281B6B")
+const COL_BLUE_TOP := Color("#68B5FF")
+const COL_BLUE_LIP := Color("#1D5CA4")
+const COL_LAVENDER := Color("#EBE5FF")
+const COL_LAVENDER_TOP := Color("#FFFFFF")
+const COL_LAVENDER_LIP := Color("#B4A8E6")
+const COL_INDIGO_TEXT := Color("#5436C9")
+const COL_DARK_INDIGO := Color("#231363")
 const COL_OFFWHITE := Color("#F5F7FF")
-const COL_MUTED := Color("#BAC3EB")
+const COL_MUTED := Color("#C1C8F0")
+
+const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 
 static var _font_cache: Dictionary = {}
+static var _style_cache: Dictionary = {}
+static var _tex_cache: Dictionary = {}
 
 
 static func get_rounded_font(weight: int = 700) -> Font:
@@ -37,12 +51,128 @@ static func get_rounded_font(weight: int = 700) -> Font:
 		return ThemeDB.fallback_font
 	var fv := FontVariation.new()
 	fv.base_font = base
-	# 2003265652 = 'wght' (300..700), 2003072104 = 'wdth' (75..125)
 	fv.variation_opentype = {2003265652: clampi(weight, 300, 700), 2003072104: 100}
 	if weight >= 650:
 		fv.variation_embolden = 0.08
 	_font_cache[weight] = fv
 	return fv
+
+
+static func _sd_round_box(p: Vector2, half_sz: Vector2, r: float) -> float:
+	var q: Vector2 = Vector2(absf(p.x), absf(p.y)) - half_sz + Vector2(r, r)
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - r
+
+
+static func _build_capsule_texture(
+	top_col: Color,
+	mid_col: Color,
+	bot_col: Color,
+	lip_col: Color,
+	rim_col: Color,
+	tex_size: int = 96,
+	corner_r: float = 28.0,
+	lip_h: float = 6.0,
+	shadow_pad: float = 7.0,
+	outer_frame_col: Color = Color(0, 0, 0, 0),
+	outer_frame_w: float = 0.0
+) -> ImageTexture:
+	var key := "%s|%s|%s|%s|%s|%d|%.1f|%.1f|%.1f|%s|%.1f" % [
+		top_col.to_html(), mid_col.to_html(), bot_col.to_html(),
+		lip_col.to_html(), rim_col.to_html(), tex_size, corner_r,
+		lip_h, shadow_pad, outer_frame_col.to_html(), outer_frame_w
+	]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+
+	var img := Image.create(tex_size, tex_size, false, Image.FORMAT_RGBA8)
+	var half_w: float = float(tex_size) * 0.5 - 3.0
+	var half_h: float = float(tex_size) * 0.5 - shadow_pad
+	var center := Vector2(float(tex_size) * 0.5, float(tex_size) * 0.5 - shadow_pad * 0.35)
+	var half_sz := Vector2(half_w, half_h)
+
+	for y in tex_size:
+		for x in tex_size:
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5) - center
+			var d: float = _sd_round_box(p, half_sz, corner_r)
+
+			# Soft drop shadow underneath shape
+			var sd: float = _sd_round_box(p - Vector2(0.0, shadow_pad * 0.62), half_sz, corner_r)
+			var sh_a: float = clampf(1.0 - smoothstep_f(-1.0, shadow_pad * 0.95, sd), 0.0, 1.0) * 0.44
+			var out_c := Color(0.04, 0.02, 0.14, sh_a)
+
+			var body_a: float = 1.0 - smoothstep_f(-0.75, 0.75, d)
+			if body_a > 0.002:
+				var v_t: float = clampf((p.y + half_h) / maxf(half_h * 2.0, 1.0), 0.0, 1.0)
+				var face_c: Color = top_col.lerp(mid_col, clampf(v_t * 1.45, 0.0, 1.0))
+				face_c = face_c.lerp(bot_col, clampf((v_t - 0.35) / 0.65, 0.0, 1.0))
+
+				# Top glossy pill highlight band
+				var gloss_t: float = clampf(1.0 - v_t / 0.24, 0.0, 1.0)
+				if p.y < 0.0 and d < -2.0:
+					face_c = face_c.lerp(top_col.lightened(0.24), gloss_t * 0.35)
+
+				# 3D bottom lip when below inner shifted boundary
+				var d_lip: float = _sd_round_box(p + Vector2(0.0, lip_h), half_sz, corner_r)
+				if lip_h > 0.5 and d_lip > 0.0 and p.y > 0.0:
+					var lip_mix := smoothstep_f(-0.5, 1.5, d_lip)
+					face_c = face_c.lerp(lip_col, lip_mix)
+
+				# Inner rim border
+				if rim_col.a > 0.01 and d > -2.4:
+					var rim_mix := smoothstep_f(-2.6, -0.8, d) * rim_col.a
+					face_c = face_c.lerp(rim_col, rim_mix)
+
+				# Optional thick outer frame (e.g. Level N / Retry lavender-white halo frame)
+				if outer_frame_w > 0.5 and d > -outer_frame_w:
+					var fr_mix := smoothstep_f(-outer_frame_w - 0.8, -outer_frame_w + 0.8, d)
+					var shaded_frame: Color = outer_frame_col.lerp(outer_frame_col.darkened(0.24), clampf(v_t * 1.15 - 0.25, 0.0, 1.0))
+					face_c = face_c.lerp(shaded_frame, fr_mix)
+
+				face_c.a = body_a
+				out_c = Color(
+					out_c.r * (1.0 - body_a) + face_c.r * body_a,
+					out_c.g * (1.0 - body_a) + face_c.g * body_a,
+					out_c.b * (1.0 - body_a) + face_c.b * body_a,
+					maxf(out_c.a, body_a)
+				)
+			img.set_pixel(x, y, out_c)
+
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+
+static func smoothstep_f(e0: float, e1: float, x: float) -> float:
+	var t := clampf((x - e0) / maxf(e1 - e0, 0.0001), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+static func make_modal_panel_style(radius: int = 32) -> StyleBoxTexture:
+	var key := "modal_panel_%d" % radius
+	if _style_cache.has(key):
+		return _style_cache[key]
+	var tex := _build_capsule_texture(
+		COL_MODAL_TOP, COL_MODAL_VIOLET, COL_MODAL_BOT,
+		Color("#3A1BA6"), COL_MODAL_BORDER,
+		112, float(radius), 5.0, 8.0
+	)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	var m: float = float(radius) + 8.0
+	sb.texture_margin_left = m
+	sb.texture_margin_right = m
+	sb.texture_margin_top = m
+	sb.texture_margin_bottom = m + 4.0
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 10.0
+	sb.expand_margin_left = 4.0
+	sb.expand_margin_right = 4.0
+	sb.expand_margin_top = 4.0
+	sb.expand_margin_bottom = 8.0
+	_style_cache[key] = sb
+	return sb
 
 
 static func make_panel_style(
@@ -58,44 +188,110 @@ static func make_panel_style(
 	sb.set_border_width_all(border_width)
 	sb.set_corner_radius_all(radius)
 	if shadow_size > 0:
-		sb.shadow_color = Color(0.02, 0.03, 0.08, 0.45)
+		sb.shadow_color = Color(0.02, 0.02, 0.10, 0.44)
 		sb.shadow_size = shadow_size
 		sb.shadow_offset = Vector2(0, 4)
 	return sb
 
 
-static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.08) -> Dictionary:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = base
-	normal.border_color = lip
-	normal.border_width_left = 2
-	normal.border_width_right = 2
-	normal.border_width_top = 2
-	normal.border_width_bottom = 6
-	normal.set_corner_radius_all(radius)
-	normal.content_margin_left = 14
-	normal.content_margin_right = 14
-	normal.content_margin_top = 8
-	normal.content_margin_bottom = 10
-	normal.shadow_color = Color(0.02, 0.02, 0.08, 0.35)
-	normal.shadow_size = 5
-	normal.shadow_offset = Vector2(0, 3)
+static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_TRAY_DEEP
+	sb.border_color = Color("#7457E8")
+	sb.border_width_top = 2
+	sb.border_width_left = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(radius)
+	return sb
 
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = base.lightened(hover_boost)
 
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = base.darkened(0.10)
-	pressed.border_width_bottom = 2
-	pressed.border_width_top = 4
-	pressed.content_margin_top = 10
-	pressed.content_margin_bottom = 8
+static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.08, variant: String = "") -> Dictionary:
+	var key := "tactile|%s|%s|%d|%.2f|%s" % [base.to_html(), lip.to_html(), radius, hover_boost, variant]
+	if _style_cache.has(key):
+		return _style_cache[key]
 
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.32, 0.30, 0.45, 0.7)
-	disabled.border_color = Color(0.22, 0.20, 0.35, 0.7)
+	var top_c: Color = base.lightened(0.18)
+	var bot_c: Color = base.darkened(0.06)
+	var rim_c: Color = Color(1.0, 1.0, 1.0, 0.28)
+	var frame_c := Color(0, 0, 0, 0)
+	var frame_w := 0.0
+	if variant == "framed_green" or variant == "green":
+		top_c = COL_GREEN_TOP
+		base = COL_GREEN
+		bot_c = Color("#13C24B")
+		lip = COL_GREEN_LIP
+		if variant == "framed_green":
+			frame_c = Color("#EFEAFF")
+			frame_w = 5.5
+	elif variant == "coral":
+		top_c = COL_CORAL_TOP
+		bot_c = Color("#E8293A")
+	elif variant == "lavender" or variant == "light_circle":
+		top_c = COL_LAVENDER_TOP
+		bot_c = Color("#DFD6FF")
+		rim_c = Color(1.0, 1.0, 1.0, 0.72)
 
-	return {"normal": normal, "hover": hover, "pressed": pressed, "disabled": disabled}
+	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "blue" or variant == "squircle_unlocked" or variant == "squircle_locked":
+		var n_sb := StyleBoxFlat.new()
+		n_sb.bg_color = base
+		n_sb.border_color = lip
+		n_sb.border_width_left = 1
+		n_sb.border_width_right = 1
+		n_sb.border_width_top = 2
+		n_sb.border_width_bottom = 4
+		n_sb.set_corner_radius_all(radius)
+		n_sb.content_margin_left = 12
+		n_sb.content_margin_right = 12
+		n_sb.content_margin_top = 6
+		n_sb.content_margin_bottom = 8
+		n_sb.shadow_color = Color(0.05, 0.03, 0.22, 0.38)
+		n_sb.shadow_size = 5
+		n_sb.shadow_offset = Vector2(0, 3)
+
+		var h_sb := n_sb.duplicate() as StyleBoxFlat
+		h_sb.bg_color = base.lightened(hover_boost)
+		var p_sb := n_sb.duplicate() as StyleBoxFlat
+		p_sb.bg_color = base.darkened(0.08)
+		p_sb.border_width_bottom = 2
+		p_sb.border_width_top = 4
+		p_sb.content_margin_top = 8
+		p_sb.content_margin_bottom = 6
+		var d_sb := n_sb.duplicate() as StyleBoxFlat
+		d_sb.bg_color = Color("#595182")
+		d_sb.border_color = Color("#3D3760")
+		var flat_out := {"normal": n_sb, "hover": h_sb, "pressed": p_sb, "disabled": d_sb}
+		_style_cache[key] = flat_out
+		return flat_out
+
+	var r_f := clampf(float(radius), 14.0, 20.0)
+	var normal_tex := _build_capsule_texture(top_c, base, bot_c, lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
+	var hover_tex := _build_capsule_texture(top_c.lightened(hover_boost), base.lightened(hover_boost), bot_c.lightened(hover_boost * 0.6), lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
+	var pressed_tex := _build_capsule_texture(base, base.darkened(0.08), bot_c.darkened(0.10), lip, rim_c, 96, r_f, 2.0, 2.0, frame_c, frame_w)
+	var dis_tex := _build_capsule_texture(Color("#69638E"), Color("#534D78"), Color("#423D64"), Color("#322E50"), Color(1, 1, 1, 0.12), 96, r_f, 3.5, 2.5, frame_c, frame_w)
+
+	var m := clampf(r_f, 14.0, 20.0)
+	var make_sb := func(tx: ImageTexture, cm_top: int, cm_bot: int) -> StyleBoxTexture:
+		var s := StyleBoxTexture.new()
+		s.texture = tx
+		s.texture_margin_left = m
+		s.texture_margin_right = m
+		s.texture_margin_top = m
+		s.texture_margin_bottom = m
+		s.content_margin_left = 14
+		s.content_margin_right = 14
+		s.content_margin_top = cm_top
+		s.content_margin_bottom = cm_bot
+		return s
+
+	var out := {
+		"normal": make_sb.call(normal_tex, 8, 12),
+		"hover": make_sb.call(hover_tex, 8, 12),
+		"pressed": make_sb.call(pressed_tex, 11, 9),
+		"disabled": make_sb.call(dis_tex, 8, 11),
+	}
+	_style_cache[key] = out
+	return out
 
 
 static func style_button(btn: Button, variant: String = "green", radius: int = 22, font_size: int = 20) -> void:
@@ -118,11 +314,12 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 			lip = COL_LAVENDER_LIP
 			txt_col = COL_INDIGO_TEXT
 		"violet":
-			base = Color("#654EE8")
-			lip = Color("#3D2B9E")
+			base = Color("#654AE8")
+			lip = Color("#3B259E")
 		"pill":
-			base = COL_PILL_HUD
-			lip = Color("#3A239E")
+			base = Color("#EFEAFF")
+			lip = Color("#B4A8E8")
+			txt_col = COL_INDIGO_TEXT
 		"light_circle":
 			base = Color("#EFEAFF")
 			lip = Color("#B5ACEB")
@@ -138,12 +335,8 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 		_:
 			pass
 
-	var styles: Dictionary = make_tactile_style(base, lip, radius)
-	var focus_st := StyleBoxFlat.new()
-	focus_st.draw_center = false
-	focus_st.border_color = Color(1.0, 1.0, 1.0, 0.45)
-	focus_st.set_border_width_all(2)
-	focus_st.set_corner_radius_all(radius)
+	var styles: Dictionary = make_tactile_style(base, lip, radius, 0.08, variant)
+	var focus_st := StyleBoxEmpty.new()
 	btn.add_theme_stylebox_override("normal", styles["normal"])
 	btn.add_theme_stylebox_override("hover", styles["hover"])
 	btn.add_theme_stylebox_override("pressed", styles["pressed"])
@@ -154,12 +347,15 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 	btn.add_theme_color_override("font_pressed_color", txt_col)
 	btn.add_theme_color_override("font_focus_color", txt_col)
 	btn.add_theme_color_override("font_hover_pressed_color", txt_col)
-	btn.add_theme_color_override("font_disabled_color", Color(0.75, 0.78, 0.90, 0.6))
+	btn.add_theme_color_override("font_disabled_color", Color(0.84, 0.86, 0.96, 0.72))
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_font_override("font", get_rounded_font(700))
 	if txt_col == Color.WHITE:
-		btn.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.16, 0.65))
-		btn.add_theme_constant_override("outline_size", 3)
+		btn.add_theme_color_override("font_shadow_color", Color(0.08, 0.04, 0.25, 0.45))
+		btn.add_theme_constant_override("shadow_offset_x", 0)
+		btn.add_theme_constant_override("shadow_offset_y", 2)
+		btn.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.20, 0.38))
+		btn.add_theme_constant_override("outline_size", 2)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.focus_mode = Control.FOCUS_ALL
 	attach_press_bounce(btn)
@@ -173,7 +369,7 @@ static func make_button(text: String, variant: String = "green", min_size: Vecto
 	return btn
 
 
-static func make_label(text: String, font_size: int = 18, color: Color = COL_OFFWHITE, outline_size: int = 2, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, weight: int = 700) -> Label:
+static func make_label(text: String, font_size: int = 18, color: Color = COL_OFFWHITE, shadow_strength: int = 2, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, weight: int = 700) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.horizontal_alignment = align
@@ -181,9 +377,11 @@ static func make_label(text: String, font_size: int = 18, color: Color = COL_OFF
 	lbl.add_theme_font_override("font", get_rounded_font(weight))
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
-	if outline_size > 0:
-		lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.12, 0.75))
-		lbl.add_theme_constant_override("outline_size", outline_size)
+	if shadow_strength > 0:
+		lbl.add_theme_color_override("font_shadow_color", Color(0.07, 0.04, 0.26, 0.58))
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", maxi(1, int(round(float(shadow_strength) * 0.65))))
+		lbl.add_theme_constant_override("shadow_outline_size", maxi(2, shadow_strength))
 	return lbl
 
 
@@ -196,6 +394,21 @@ static func make_icon(path: String, size: Vector2) -> TextureRect:
 	tr.custom_minimum_size = size
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return tr
+
+
+static func make_glass_orb(size_px: float, glow_tint: float = 0.0, wobble_phase: float = 0.0, clarity: float = 1.0) -> ColorRect:
+	var orb := ColorRect.new()
+	orb.custom_minimum_size = Vector2(size_px, size_px)
+	orb.size = Vector2(size_px, size_px)
+	orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = BUBBLE_SHADER
+	mat.set_shader_parameter("drag_alpha", 0.94)
+	mat.set_shader_parameter("stack_pink", glow_tint)
+	mat.set_shader_parameter("wobble_phase", wobble_phase)
+	mat.set_shader_parameter("hero_clarity", clarity)
+	orb.material = mat
+	return orb
 
 
 static func attach_press_bounce(btn: BaseButton) -> void:
@@ -219,7 +432,7 @@ static func attach_press_bounce(btn: BaseButton) -> void:
 		if hm != null:
 			hm.call("pulse_ui")
 		var tw := btn.create_tween()
-		tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "scale", Vector2(0.95, 0.95), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	)
 	btn.button_up.connect(func() -> void:
 		var tw := btn.create_tween()
@@ -235,7 +448,7 @@ static func attach_press_bounce(btn: BaseButton) -> void:
 static func animate_modal_in(overlay: Control, card: Control) -> void:
 	overlay.modulate.a = 0.0
 	card.modulate.a = 0.0
-	card.scale = Vector2(0.84, 0.84)
+	card.scale = Vector2(0.86, 0.86)
 	card.pivot_offset = card.custom_minimum_size * 0.5
 	if card.size.x > 0.0:
 		card.pivot_offset = card.size * 0.5
@@ -249,8 +462,16 @@ static func animate_modal_out(overlay: Control, card: Control, on_done: Callable
 	card.pivot_offset = card.size * 0.5
 	var tw := overlay.create_tween().set_parallel(true)
 	tw.tween_property(overlay, "modulate:a", 0.0, AnimationConfig.MODAL_CLOSE_TIME)
-	tw.tween_property(card, "scale", Vector2(0.88, 0.88), AnimationConfig.MODAL_CLOSE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(card, "scale", Vector2(0.90, 0.90), AnimationConfig.MODAL_CLOSE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.finished.connect(on_done)
+
+
+static func get_modal_width(vis_w: float, preferred: float = 368.0) -> float:
+	if vis_w <= 1.0:
+		vis_w = 540.0
+	if vis_w >= 680.0:
+		return clampf(preferred * 1.12, 340.0, minf(vis_w * 0.64, 468.0))
+	return clampf(vis_w * 0.87, 292.0, minf(preferred + 40.0, vis_w - 26.0))
 
 
 static func format_mmss(total_seconds: int) -> String:

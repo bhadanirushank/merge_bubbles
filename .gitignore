@@ -24,6 +24,11 @@ reports/text_animation_refinement/ref_frames/
 reports/text_animation_refinement/def_frames/
 reports/text_animation_refinement/before_frames/
 reports/text_animation_refinement/after_frames/
+reports/premium_ui_reconstruction/raw_gen/
+reports/premium_ui_reconstruction/ref_frames/
+reports/premium_ui_reconstruction/before_frames/
+reports/premium_ui_reconstruction/after_frames/
+reports/premium_ui_reconstruction/responsive/
 *.apk
 *.aab
 *.mp4

@@ -1,8 +1,8 @@
 class_name DragSession
 extends RefCounted
 
-## Immutable pre-drag snapshot and state machine for one bubble drag gesture.
-## Guarantees origin position reservation and exact return-to-origin on rejection or cancel.
+## Pre-drag snapshot and state machine for one bubble drag gesture.
+## Tracks historical origin for invalid-merge/cancel return without reserving empty board space.
 
 enum State {
 	IDLE,
@@ -11,6 +11,7 @@ enum State {
 	VALIDATING_DROP,
 	MERGING,
 	MERGE_COMPLETE,
+	FREE_RELEASED,
 	REJECTED,
 	RETURNING_TO_ORIGIN,
 	CANCELLED,
@@ -32,7 +33,7 @@ var origin_set_id: String = ""
 var drag_start_pos := Vector2.ZERO
 var drag_offset := Vector2.ZERO
 var moved_beyond_tap: bool = false
-var slot_reserved: bool = true
+var slot_reserved: bool = false
 var drop_target_id: int = -1
 var state: State = State.IDLE
 
@@ -53,7 +54,7 @@ static func capture(ent: BubbleEntity, local_pointer: Vector2, p_id: int) -> Dra
 	s.drag_start_pos = local_pointer
 	s.drag_offset = ent.position - local_pointer
 	s.moved_beyond_tap = false
-	s.slot_reserved = true
+	s.slot_reserved = false
 	s.state = State.PICKED_UP
 	return s
 
@@ -65,22 +66,22 @@ func transition_to(next_state: State) -> bool:
 				state = next_state
 				return true
 		State.PICKED_UP:
-			if next_state in [State.DRAGGING, State.VALIDATING_DROP, State.CANCELLED]:
+			if next_state in [State.DRAGGING, State.VALIDATING_DROP, State.FREE_RELEASED, State.CANCELLED]:
 				state = next_state
 				return true
 		State.DRAGGING:
-			if next_state in [State.VALIDATING_DROP, State.CANCELLED]:
+			if next_state in [State.VALIDATING_DROP, State.FREE_RELEASED, State.CANCELLED]:
 				state = next_state
 				return true
 		State.VALIDATING_DROP:
-			if next_state in [State.MERGING, State.REJECTED, State.CANCELLED]:
+			if next_state in [State.MERGING, State.FREE_RELEASED, State.REJECTED, State.CANCELLED]:
 				state = next_state
 				return true
 		State.MERGING:
 			if next_state in [State.MERGE_COMPLETE, State.IDLE]:
 				state = next_state
 				return true
-		State.MERGE_COMPLETE:
+		State.MERGE_COMPLETE, State.FREE_RELEASED:
 			if next_state == State.IDLE:
 				state = next_state
 				return true

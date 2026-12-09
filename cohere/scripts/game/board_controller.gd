@@ -14,6 +14,7 @@ signal category_popped(title: String, world_pos: Vector2)
 signal streak_reward_triggered(bonus: int)
 signal tutorial_step_advanced(step: String)
 signal bubble_returned(bubble_id: int, origin_pos: Vector2, landed_pos: Vector2)
+signal bubble_free_released(bubble_id: int, release_pos: Vector2, release_vel: Vector2)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -402,9 +403,13 @@ func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 
 	drag_session = DragSession.capture(hit, local_pos, pointer_id)
 	_drag_pointer_pos = local_pos
+	var chain_dependents := _collect_upper_contact_chain(hit.bubble_id)
 	hit.wake()
 	hit.set_dragging(true)
-	_wake_near(hit.position, hit.radius * 4.0)
+	for dep in chain_dependents:
+		if is_instance_valid(dep) and not dep.is_dragging and not dep.is_returning:
+			dep.wake()
+	_wake_unsupported_and_near(hit.bubble_id, hit.position, hit.radius * 4.5)
 	_is_board_settled = false
 	_settle_timer = 0.0
 	player_drag_started.emit()
@@ -448,10 +453,12 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		var tap_assist: bool = bool(gm.call("get_setting", "tap_assist", false)) if gm != null else false
 		if tap_assist:
 			if _tap_selected_id == -1 or _tap_selected_id == session.bubble_id:
-				session.transition_to(DragSession.State.CANCELLED)
+				session.transition_to(DragSession.State.FREE_RELEASED)
 				_tap_selected_id = session.bubble_id
 				drag_ent.play_nudge_bounce()
-				_return_bubble(session, drag_ent, 0.08)
+				drag_ent.release_free(Vector2.ZERO)
+				_wake_unsupported_and_near(drag_ent.bubble_id, drag_ent.position, drag_ent.radius * 3.5)
+				session.transition_to(DragSession.State.IDLE)
 			else:
 				var prev_id: int = _tap_selected_id
 				_tap_selected_id = -1
@@ -460,19 +467,24 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 					session.transition_to(DragSession.State.VALIDATING_DROP)
 					_resolve_drop(session, drag_ent, prev_ent)
 				else:
-					session.transition_to(DragSession.State.CANCELLED)
-					_return_bubble(session, drag_ent, 0.08)
+					session.transition_to(DragSession.State.FREE_RELEASED)
+					drag_ent.release_free(Vector2.ZERO)
+					_wake_unsupported_and_near(drag_ent.bubble_id, drag_ent.position, drag_ent.radius * 3.5)
+					session.transition_to(DragSession.State.IDLE)
 		else:
-			session.transition_to(DragSession.State.CANCELLED)
+			session.transition_to(DragSession.State.FREE_RELEASED)
 			drag_ent.play_nudge_bounce()
-			_return_bubble(session, drag_ent, 0.09)
+			drag_ent.release_free(Vector2.ZERO)
+			_wake_unsupported_and_near(drag_ent.bubble_id, drag_ent.position, drag_ent.radius * 3.5)
+			session.transition_to(DragSession.State.IDLE)
 		player_drag_finished.emit()
 		return
 
 	_tap_selected_id = -1
 
-	# Released outside playable board bounds -> clean cancel & exact return
-	if not play_bounds.grow(10.0).has_point(local_pos):
+	# OUTCOME D: Released clearly outside playable board bounds (e.g., off-screen or over bottom tray)
+	var playable_release_zone := play_bounds.grow_individual(24.0, 44.0, 24.0, 12.0)
+	if not playable_release_zone.has_point(local_pos):
 		session.transition_to(DragSession.State.CANCELLED)
 		var am_out := get_node_or_null("/root/AudioManager")
 		if am_out != null:
@@ -482,14 +494,11 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		return
 
 	# Resolve at the final finger position, not the smoothed visual position.
-	var target: BubbleEntity = _pick_drop_target(drag_ent, _drag_center(drag_ent, session, local_pos))
+	var release_center: Vector2 = _drag_center(drag_ent, session, local_pos)
+	var target: BubbleEntity = _pick_drop_target(drag_ent, release_center)
 	if target == null or target.bubble_id == session.bubble_id:
-		# Empty space or self drop -> clean cancel & exact return
-		session.transition_to(DragSession.State.CANCELLED)
-		var am_emp := get_node_or_null("/root/AudioManager")
-		if am_emp != null:
-			am_emp.call("play_sfx", "deselect")
-		_return_bubble(session, drag_ent, AnimationConfig.CANCEL_RETURN_TIME)
+		# OUTCOME C: Free release in empty playable space -> restore physics & let gravity take over
+		_release_bubble_free(session, drag_ent, release_center)
 		player_drag_finished.emit()
 		return
 
@@ -512,14 +521,18 @@ func cancel_active_drag(instant: bool = false) -> void:
 	if ent == null or not is_instance_valid(ent):
 		return
 	if instant:
+		var safe_instant: Vector2 = _find_safe_return_pos(session.origin_pos, ent)
 		ent.is_dragging = false
 		ent.is_returning = false
-		ent.position = session.origin_pos
+		ent.position = safe_instant
+		ent.prev_stable_pos = safe_instant
 		ent.rotation = session.origin_rotation
 		ent.scale = session.origin_scale
 		ent.z_index = session.origin_z_index
 		ent.velocity = Vector2.ZERO
 		ent.cancel_active_tweens()
+		ent.wake()
+		_wake_unsupported_and_near(ent.bubble_id, safe_instant, ent.radius * 3.5)
 		session.transition_to(DragSession.State.IDLE)
 	else:
 		_return_bubble(session, ent, AnimationConfig.CANCEL_RETURN_TIME)
@@ -639,16 +652,121 @@ func _resolve_drop(session: DragSession, drag_ent: BubbleEntity, target: BubbleE
 	session.transition_to(DragSession.State.IDLE)
 
 
+func _release_bubble_free(session: DragSession, drag_ent: BubbleEntity, release_center: Vector2) -> void:
+	session.transition_to(DragSession.State.FREE_RELEASED)
+	var final_pos := _resolve_free_release_pos(release_center, drag_ent)
+	var rel_vel := drag_ent.velocity * AnimationConfig.FREE_RELEASE_INHERIT_GAIN
+	if rel_vel.length() > AnimationConfig.FREE_RELEASE_MAX_SPEED:
+		rel_vel = rel_vel.normalized() * AnimationConfig.FREE_RELEASE_MAX_SPEED
+	drag_ent.position = final_pos
+	drag_ent.prev_stable_pos = final_pos
+	drag_ent.calm_frames = 0
+	drag_ent.release_free(rel_vel)
+	drag_ent.reset_physics_interpolation()
+	_wake_unsupported_and_near(drag_ent.bubble_id, final_pos, drag_ent.radius * 4.0)
+	_is_board_settled = false
+	_settle_timer = 0.0
+	session.transition_to(DragSession.State.IDLE)
+	bubble_free_released.emit(drag_ent.bubble_id, final_pos, rel_vel)
+
+
+func _resolve_free_release_pos(desired: Vector2, ent: BubbleEntity) -> Vector2:
+	var left_w: float = play_bounds.position.x + 6.0
+	var right_w: float = play_bounds.end.x - 6.0
+	var top_w: float = play_bounds.position.y + ent.radius * 0.45
+	var floor_y: float = play_bounds.end.y - 4.0
+	var p := Vector2(
+		clampf(desired.x, left_w + ent.radius, right_w - ent.radius),
+		clampf(desired.y, top_w, floor_y - ent.radius)
+	)
+	for _pass in 3:
+		for id in _entities.keys():
+			var bid: int = int(id)
+			if bid == ent.bubble_id:
+				continue
+			var other: BubbleEntity = _entities[bid]
+			if not is_instance_valid(other) or other.is_dragging or other.is_transforming:
+				continue
+			var diff: Vector2 = p - other.position
+			var min_d: float = (ent.radius + other.radius) * 0.90
+			var dist_sq: float = diff.length_squared()
+			if dist_sq < min_d * min_d:
+				var dist: float = sqrt(dist_sq)
+				var nrm: Vector2 = diff / dist if dist > 0.01 else Vector2.UP
+				p += nrm * (min_d - dist + 1.0)
+				p.x = clampf(p.x, left_w + ent.radius, right_w - ent.radius)
+				p.y = clampf(p.y, top_w, floor_y - ent.radius)
+	return p
+
+
+func _find_safe_return_pos(desired: Vector2, ent: BubbleEntity) -> Vector2:
+	var left_w: float = play_bounds.position.x + 6.0
+	var right_w: float = play_bounds.end.x - 6.0
+	var top_w: float = play_bounds.position.y + ent.radius * 0.45
+	var floor_y: float = play_bounds.end.y - 4.0
+	var base := Vector2(
+		clampf(desired.x, left_w + ent.radius, right_w - ent.radius),
+		clampf(desired.y, top_w, floor_y - ent.radius)
+	)
+	var occupied_pen := 0.0
+	for id in _entities.keys():
+		var bid: int = int(id)
+		if bid == ent.bubble_id:
+			continue
+		var other: BubbleEntity = _entities[bid]
+		if not is_instance_valid(other) or other.is_dragging or other.is_transforming:
+			continue
+		var occupy_thresh: float = (ent.radius + other.radius) * 0.68
+		var ov: float = occupy_thresh - base.distance_to(other.position)
+		if ov > occupied_pen:
+			occupied_pen = ov
+	if occupied_pen <= 0.0:
+		return desired
+
+	# Origin was filled by moving neighbors while dragged; pick closest non-overlapping safe spot
+	var best_pos := base
+	var best_score := 1e9
+	var radii: Array[float] = [24.0, 48.0, 76.0, 108.0, 144.0, 184.0]
+	for rad_step in radii:
+		for k in 16:
+			var ang: float = (float(k) / 16.0) * TAU - PI * 0.5
+			var cand := Vector2(
+				clampf(base.x + cos(ang) * rad_step, left_w + ent.radius, right_w - ent.radius),
+				clampf(base.y + sin(ang) * rad_step, top_w, floor_y - ent.radius)
+			)
+			var pen := 0.0
+			for id in _entities.keys():
+				var bid: int = int(id)
+				if bid == ent.bubble_id:
+					continue
+				var other: BubbleEntity = _entities[bid]
+				if not is_instance_valid(other) or other.is_dragging or other.is_transforming:
+					continue
+				var min_d: float = (ent.radius + other.radius) * 0.96
+				var d: float = cand.distance_to(other.position)
+				if d < min_d:
+					pen = maxf(pen, min_d - d)
+			var score: float = cand.distance_to(base) + pen * 12.0
+			if score < best_score:
+				best_score = score
+				best_pos = cand
+				if pen <= 0.5:
+					return best_pos
+	return best_pos
+
+
 func _return_bubble(session: DragSession, drag_ent: BubbleEntity, duration: float, emit_fail_after: bool = false) -> void:
 	session.transition_to(DragSession.State.RETURNING_TO_ORIGIN)
-	_returning_slots[session.bubble_id] = {"pos": session.origin_pos, "radius": session.origin_radius}
-	drag_ent.play_return_to_origin(session, duration, func() -> void:
+	_returning_slots[session.bubble_id] = true
+	var return_target: Vector2 = _find_safe_return_pos(session.origin_pos, drag_ent)
+	drag_ent.play_return_to_pos(return_target, session, duration, func() -> void:
 		_returning_slots.erase(session.bubble_id)
 		session.transition_to(DragSession.State.IDLE)
-		var landed := drag_ent.position if is_instance_valid(drag_ent) else session.origin_pos
+		var landed := drag_ent.position if is_instance_valid(drag_ent) else return_target
 		if is_instance_valid(drag_ent):
+			drag_ent.prev_stable_pos = landed
 			drag_ent.wake()
-			_wake_near(drag_ent.position, drag_ent.radius * 3.5)
+			_wake_unsupported_and_near(drag_ent.bubble_id, landed, drag_ent.radius * 3.5)
 		bubble_returned.emit(session.bubble_id, session.origin_pos, landed)
 		if emit_fail_after and not board.is_empty():
 			level_failed.emit()
@@ -927,6 +1045,49 @@ func _push_neighbors(origin_id: int, origin_pos: Vector2, reach: float, strength
 			ent.velocity += (diff / d) * strength * falloff
 
 
+func _collect_upper_contact_chain(source_id: int) -> Array[BubbleEntity]:
+	var out: Array[BubbleEntity] = []
+	var src: BubbleEntity = _entities.get(source_id)
+	if src == null or not is_instance_valid(src):
+		return out
+	var visited: Dictionary = {source_id: true}
+	var queue: Array[BubbleEntity] = [src]
+	var head := 0
+	while head < queue.size():
+		var cur: BubbleEntity = queue[head]
+		head += 1
+		for id in _entities.keys():
+			var bid: int = int(id)
+			if visited.has(bid):
+				continue
+			var cand: BubbleEntity = _entities[bid]
+			if not is_instance_valid(cand):
+				continue
+			var contact_d: float = (cur.radius + cand.radius) * 1.12
+			if cand.position.y <= cur.position.y + cur.radius * 0.35 and cand.position.distance_to(cur.position) <= contact_d:
+				visited[bid] = true
+				out.append(cand)
+				queue.append(cand)
+	return out
+
+
+func _wake_unsupported_and_near(exclude_id: int, center: Vector2, reach: float) -> void:
+	var nodes: Array[BubbleEntity] = []
+	for id in _entities.keys():
+		var ent: BubbleEntity = _entities[id]
+		if is_instance_valid(ent):
+			nodes.append(ent)
+	var left_w: float = play_bounds.position.x + 6.0
+	var right_w: float = play_bounds.end.x - 6.0
+	var floor_y: float = play_bounds.end.y - 4.0
+	var supported: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
+	for n in nodes:
+		if n.bubble_id == exclude_id or n.is_dragging or n.is_returning or n.is_transforming:
+			continue
+		if not supported.has(n.bubble_id) or n.position.distance_to(center) <= reach:
+			n.wake()
+
+
 func _wake_near(center: Vector2, reach: float) -> void:
 	for id in _entities.keys():
 		var ent: BubbleEntity = _entities[id]
@@ -1053,12 +1214,6 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(ent):
 			nodes.append(ent)
 
-	var reserved_slots: Array[Dictionary] = []
-	if drag_session != null and drag_session.slot_reserved:
-		reserved_slots.append({"pos": drag_session.origin_pos, "radius": drag_session.origin_radius})
-	for slot in _returning_slots.values():
-		reserved_slots.append(slot)
-
 	var sub_dt: float = delta / float(AnimationConfig.PHYSICS_SUBSTEPS)
 	var left_w: float = play_bounds.position.x + 6.0
 	var right_w: float = play_bounds.end.x - 6.0
@@ -1182,21 +1337,6 @@ func _physics_process(delta: float) -> void:
 
 					if debug_physics_draw and _step == AnimationConfig.PHYSICS_SUBSTEPS - 1:
 						_debug_contacts.append({"a": a.position, "b": b.position, "n": normal})
-
-			# Keep reserved origin slots clear using symmetric contact compliance
-			for slot in reserved_slots:
-				var s_pos: Vector2 = slot["pos"]
-				var s_rad: float = float(slot["radius"])
-				var s_diff: Vector2 = a.position - s_pos
-				var s_min: float = (a.radius + s_rad) * AnimationConfig.SOFT_OVERLAP_FACTOR
-				var s_dist_sq: float = s_diff.length_squared()
-				if s_dist_sq < s_min * s_min:
-					var s_dist: float = sqrt(s_dist_sq)
-					var s_norm: Vector2 = s_diff / s_dist if s_dist > 0.01 else Vector2.UP
-					a.position += s_norm * ((s_min - s_dist) * 0.46)
-					var svn: float = a.velocity.dot(s_norm)
-					if svn < 0.0:
-						a.velocity -= s_norm * svn * 0.92
 
 	# Recompute authoritative floor-rooted support graph AFTER step
 	var supported_graph: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)

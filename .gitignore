@@ -29,6 +29,10 @@ reports/premium_ui_reconstruction/ref_frames/
 reports/premium_ui_reconstruction/before_frames/
 reports/premium_ui_reconstruction/after_frames/
 reports/premium_ui_reconstruction/responsive/
+reports/free_drag_physics_refinement/ref1_frames/
+reports/free_drag_physics_refinement/ref2_frames/
+reports/free_drag_physics_refinement/before_frames/
+reports/free_drag_physics_refinement/after_frames/
 *.apk
 *.aab
 *.mp4

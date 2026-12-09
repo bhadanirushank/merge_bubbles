@@ -188,7 +188,30 @@ func set_dragging(dragging: bool) -> void:
 	_drag_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 1.0 if dragging else 0.0, AnimationConfig.DRAG_PICKUP_TIME)
 
 
+func release_free(release_velocity: Vector2) -> void:
+	is_dragging = false
+	is_returning = false
+	z_index = 1
+	rotation = 0.0
+	velocity = release_velocity
+	has_entered_board = true
+	wake()
+	_kill_tween(_drag_tween)
+	_kill_tween(_return_tween)
+	if _mat == null:
+		scale = Vector2.ONE
+		return
+	_drag_tween = create_tween().set_parallel(true)
+	_drag_tween.tween_property(self, "scale", Vector2.ONE, AnimationConfig.DRAG_PICKUP_TIME * 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_drag_tween.tween_method(_set_shader_float.bind("drag_alpha"), _get_shader_float("drag_alpha", 1.0), 1.0, AnimationConfig.DRAG_PICKUP_TIME * 1.1)
+	_drag_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 0.0, AnimationConfig.DRAG_PICKUP_TIME * 1.1)
+
+
 func play_return_to_origin(session: DragSession, duration: float, on_finished: Callable) -> void:
+	play_return_to_pos(session.origin_pos, session, duration, on_finished)
+
+
+func play_return_to_pos(target_pos: Vector2, session: DragSession, duration: float, on_finished: Callable) -> void:
 	is_dragging = false
 	is_returning = true
 	velocity = Vector2.ZERO
@@ -196,7 +219,7 @@ func play_return_to_origin(session: DragSession, duration: float, on_finished: C
 	_kill_tween(_drag_tween)
 	_kill_tween(_return_tween)
 	_return_tween = create_tween().set_parallel(true)
-	_return_tween.tween_property(self, "position", session.origin_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_return_tween.tween_property(self, "position", target_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_return_tween.tween_property(self, "scale", session.origin_scale, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_return_tween.tween_property(self, "rotation", session.origin_rotation, duration)
 	if _mat != null:
@@ -204,7 +227,7 @@ func play_return_to_origin(session: DragSession, duration: float, on_finished: C
 		_return_tween.tween_method(_set_shader_float.bind("select_glow"), _get_shader_float("select_glow", 0.0), 0.0, duration * 0.6)
 	_return_tween.chain().tween_callback(func() -> void:
 		if is_instance_valid(self):
-			position = session.origin_pos
+			position = target_pos
 			rotation = session.origin_rotation
 			scale = session.origin_scale
 			z_index = session.origin_z_index

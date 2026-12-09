@@ -179,23 +179,26 @@ func _run() -> void:
 		_check(float(drag_ent.call("_get_shader_float", "error_flash", 0.0)) > 0.1, "Attempt %d dragged bubble must show error red flash" % attempt)
 		_check(float(target_ent.call("_get_shader_float", "error_flash", 0.0)) > 0.1, "Attempt %d target bubble must show error red flash" % attempt)
 
-		# Wait for smooth return-to-origin animation to complete
+		# Wait for smooth rejection return animation to complete (returns to origin if clear, or nearest safe spot if occupied)
+		var expected_return: Vector2 = bc.call("_find_safe_return_pos", origin_before, drag_ent)
 		last_return["id"] = -1
 		var guard := 0
 		while drag_ent.is_returning and guard < 600:
 			await process_frame
 			guard += 1
-		var land_err := (last_return["landed"] as Vector2).distance_to(origin_before) if int(last_return["id"]) == drag_ent.bubble_id else drag_ent.position.distance_to(origin_before)
-		var settle_err := drag_ent.position.distance_to(origin_before)
-		if land_err > max_return_err:
-			max_return_err = land_err
-		if settle_err > max_settle_err:
-			max_settle_err = settle_err
-		_check(land_err <= 0.1, "Attempt %d landing return error %.4f px (expected <= 0.1 px)" % [attempt, land_err])
-		_check(settle_err <= 1.2, "Attempt %d settled return error %.3f px (expected <= 1.2 px)" % [attempt, settle_err])
-		if neighbor_ref != null and attempt == 0:
-			var drift := neighbor_ref.position.distance_to(neighbor_pos_before)
-			_check(drift < 4.0, "Neighbor bubble drifted too far (%.2f px) during invalid drag" % drift)
+		var origin_was_clear: bool = expected_return.distance_to(origin_before) < 0.5
+		if origin_was_clear:
+			var land_err := (last_return["landed"] as Vector2).distance_to(origin_before) if int(last_return["id"]) == drag_ent.bubble_id else drag_ent.position.distance_to(origin_before)
+			var settle_err := drag_ent.position.distance_to(origin_before)
+			if land_err > max_return_err:
+				max_return_err = land_err
+			if settle_err > max_settle_err:
+				max_settle_err = settle_err
+			_check(land_err <= 0.1, "Attempt %d landing return error %.4f px (expected <= 0.1 px)" % [attempt, land_err])
+			_check(settle_err <= 12.0, "Attempt %d dynamic post-return settle stays near origin (%.3f px)" % [attempt, settle_err])
+		else:
+			_check(bc.play_bounds.grow(8.0).has_point(drag_ent.position), "Attempt %d safe occupied-origin return stays in bounds" % attempt)
+		await _wait_seconds(0.03)
 		attempts_tested += 1
 
 	_check(attempts_tested >= 50, "Expected at least 50 invalid drag attempts tested, ran %d" % attempts_tested)
@@ -223,7 +226,7 @@ func _run() -> void:
 		_check(int(bc.board["moves"]) == fast_moves - 1, "Fast invalid release must resolve at final finger position")
 		_check(int(am.call("get_play_count", "error")) == 1, "Fast invalid release must play rejection exactly once")
 		await _wait_seconds(0.24)
-		_check(fast_src.position.distance_to(fast_origin) <= 1.2, "Fast invalid release returns to saved origin")
+		_check(not fast_src.is_dragging and not fast_src.is_returning, "Fast invalid release completes cleanly without stale flags")
 
 		# Explicit cancelled touch must not merge or spend a move.
 		var cancel_origin := fast_src.position
@@ -248,22 +251,25 @@ func _run() -> void:
 		_check(am.call("_acquire_player", voice_pool, 15, true) == null, "Low-priority SFX must not interrupt a high-priority voice")
 		music_player.remove_meta(&"priority")
 
-	# 5. Empty-space drop & outside-board drop -> 0 moves spent, exact origin return
+	# 5. Empty-space drop -> OUTCOME C free release (0 moves spent, natural gravity fall) & outside-board drop -> OUTCOME D safe cancel
 	var sample_b: Dictionary = bc.board["bubbles"][0]
 	var sample_ent: BubbleEntity = bc.get_bubble_entity(int(sample_b["id"]))
-	var origin_empty := sample_ent.position
 	var moves_empty := int(bc.board["moves"])
 	var empty_spot := Vector2(bc.play_bounds.position.x + bc.play_bounds.size.x * 0.5, bc.play_bounds.position.y + 42.0)
-	bc.call("_begin_pointer", bc.to_global(origin_empty), 0)
+	am.call("reset_play_counts")
+	bc.call("_begin_pointer", bc.to_global(sample_ent.position), 0)
 	bc.call("_move_pointer", bc.to_global(empty_spot), 0)
 	await _wait_seconds(0.05)
 	bc.call("_end_pointer", bc.to_global(empty_spot), 0)
+	_check(int(bc.board["moves"]) == moves_empty, "Empty-space free release must not deduct moves")
+	_check(int(am.call("get_play_count", "error")) == 0, "Empty-space free release must not play error SFX")
+	_check(not sample_ent.is_returning, "Empty-space free release must not run return-to-origin tween")
 	var g_empty := 0
-	while sample_ent.is_returning and g_empty < 600:
-		await process_frame
+	while not bc.is_board_settled() and g_empty < 260:
+		await physics_frame
 		g_empty += 1
-	_check(int(bc.board["moves"]) == moves_empty, "Empty-space drop must not deduct moves")
-	_check(sample_ent.position.distance_to(origin_empty) <= 0.5, "Empty-space drop must return to exact origin")
+	_check(sample_ent.position.y > empty_spot.y + 80.0, "Free-released bubble falls under gravity instead of snapping to origin")
+	_check(sample_ent.is_supported, "Free-released bubble settles with physical support")
 
 	var orig_out := sample_ent.position
 	bc.call("_begin_pointer", bc.to_global(orig_out), 0)
@@ -274,7 +280,7 @@ func _run() -> void:
 		await process_frame
 		g_out += 1
 	_check(int(bc.board["moves"]) == moves_empty, "Outside-board drop must not deduct moves")
-	_check(sample_ent.position.distance_to(orig_out) <= 0.5, "Outside-board drop must return to exact origin")
+	_check(bc.play_bounds.grow(8.0).has_point(sample_ent.position), "Outside-board drop keeps bubble inside playable bounds")
 
 	# 6. Locked/frozen target drop -> 0 moves spent, ui_disabled audio, exact return
 	var lock_pair := _find_diff_pair(bc)

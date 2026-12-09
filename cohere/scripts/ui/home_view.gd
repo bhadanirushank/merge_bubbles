@@ -274,11 +274,23 @@ func _build_ui() -> void:
 	_mascot.size = Vector2(182, 182)
 	_hero_stage.add_child(_mascot)
 
-	# Foreground small lower-left overlapping rim bubble like reference
-	var fg_orb := UITheme.make_glass_orb(64.0, 0.25, 2.7)
+	# Bubble 1: Foreground lower-left overlapping rim glass bubble (64px)
+	var fg_orb := UITheme.make_glass_orb(64.0, 0.25, 0.45)
+	fg_orb.name = "DecorOrb_1"
 	fg_orb.position = Vector2(44, 278)
+	fg_orb.pivot_offset = fg_orb.size * 0.5
 	_hero_stage.add_child(fg_orb)
-	_ambient_orbs.append({"node": fg_orb, "local_base": Vector2(44, 278), "phase": 2.7, "is_hero_child": true})
+	_ambient_orbs.append({
+		"node": fg_orb,
+		"local_base": Vector2(44, 278),
+		"phase": 0.45,
+		"period": 3.2,
+		"amp_y": 10.0,
+		"amp_x": 4.0,
+		"scale_amp": 0.022,
+		"scale_period": 3.9,
+		"is_hero_child": true,
+	})
 
 	# 3. Bottom Action Deck: Gallery | Level N | Leaderboard
 	_bottom_margin = MarginContainer.new()
@@ -347,13 +359,47 @@ func _build_ui() -> void:
 
 func _spawn_orbs() -> void:
 	var specs := [
-		{"a": Vector2(0.24, 0.35), "s": 44.0, "p": 0.4, "tint": 0.30},
-		{"a": Vector2(0.79, 0.42), "s": 34.0, "p": 1.9, "tint": 0.15},
+		{
+			"name": "DecorOrb_2",
+			"a": Vector2(0.24, 0.35),
+			"s": 44.0,
+			"p": 2.35,
+			"tint": 0.30,
+			"period": 4.1,
+			"amp_y": 15.0,
+			"amp_x": 6.5,
+			"scale_amp": 0.028,
+			"scale_period": 4.7,
+		},
+		{
+			"name": "DecorOrb_3",
+			"a": Vector2(0.79, 0.42),
+			"s": 34.0,
+			"p": 4.65,
+			"tint": 0.15,
+			"period": 2.8,
+			"amp_y": 8.5,
+			"amp_x": 4.5,
+			"scale_amp": 0.025,
+			"scale_period": 3.4,
+		},
 	]
 	for sp in specs:
 		var orb: ColorRect = UITheme.make_glass_orb(float(sp["s"]), float(sp["tint"]), float(sp["p"]))
+		orb.name = str(sp["name"])
+		orb.pivot_offset = orb.size * 0.5
 		_orb_layer.add_child(orb)
-		_ambient_orbs.append({"node": orb, "anchor": sp["a"], "phase": float(sp["p"]), "is_hero_child": false})
+		_ambient_orbs.append({
+			"node": orb,
+			"anchor": sp["a"],
+			"phase": float(sp["p"]),
+			"period": float(sp["period"]),
+			"amp_y": float(sp["amp_y"]),
+			"amp_x": float(sp["amp_x"]),
+			"scale_amp": float(sp["scale_amp"]),
+			"scale_period": float(sp["scale_period"]),
+			"is_hero_child": false,
+		})
 
 
 func _apply_responsive_layout() -> void:
@@ -413,12 +459,26 @@ func _process(delta: float) -> void:
 		var br := 1.0 + sin(_bob_time * 2.1) * 0.014
 		_mascot.scale = Vector2(br, br)
 	var vis := get_viewport_rect().size
+	var ui_s: float = clampf(minf(vis.x / 540.0, vis.y / 960.0), 0.78, 1.45)
 	for item in _ambient_orbs:
 		var orb: Control = item["node"]
-		var ph: float = float(item["phase"]) + _bob_time * 0.95
+		var ph0: float = float(item["phase"])
+		var period: float = maxf(float(item.get("period", 3.2)), 0.5)
+		var amp_x: float = float(item.get("amp_x", 5.0)) * ui_s
+		var amp_y: float = float(item.get("amp_y", 10.0)) * ui_s
+		var omega: float = TAU / period
+		var ang_y: float = ph0 + _bob_time * omega
+		var ang_x: float = ph0 * 0.73 + _bob_time * (omega * 0.87)
+		var dx: float = cos(ang_x) * amp_x
+		var dy: float = sin(ang_y) * amp_y
+		var sc_amp: float = float(item.get("scale_amp", 0.02))
+		var sc_omega: float = TAU / maxf(float(item.get("scale_period", period * 1.18)), 0.5)
+		var sc := 1.0 + sin(ph0 * 1.37 + _bob_time * sc_omega) * sc_amp
+		orb.pivot_offset = orb.size * 0.5
+		orb.scale = Vector2(sc, sc)
 		if bool(item.get("is_hero_child", false)):
 			var base: Vector2 = item["local_base"]
-			orb.position = Vector2(base.x + sin(ph) * 4.0, base.y + cos(ph * 0.85) * 5.0)
+			orb.position = Vector2(base.x + dx, base.y + dy)
 		else:
 			var a: Vector2 = item["anchor"]
-			orb.position = Vector2(a.x * vis.x - orb.size.x * 0.5 + sin(ph) * 8.0, a.y * vis.y - orb.size.y * 0.5 + cos(ph * 0.72) * 10.0)
+			orb.position = Vector2(a.x * vis.x - orb.size.x * 0.5 + dx, a.y * vis.y - orb.size.y * 0.5 + dy)

@@ -26,6 +26,8 @@ const DRAG_PICKUP_TIME := 0.065
 const DRAG_ALPHA := 0.92
 const DRAG_FOLLOW_SPEED := 32.0
 const DRAG_MIN_DISTANCE := 10.0
+const FREE_RELEASE_MAX_SPEED := 360.0
+const FREE_RELEASE_INHERIT_GAIN := 0.55
 
 # Merge, text transition & error timings
 const MERGE_CONVERGE_TIME := 0.14

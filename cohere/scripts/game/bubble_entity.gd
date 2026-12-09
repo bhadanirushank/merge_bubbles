@@ -38,6 +38,7 @@ var _mat: ShaderMaterial
 var _word_container: Node2D
 var _word_labels: Array[Label] = []
 var _word_keys: Array[String] = []
+var _category_title_label: Label
 var _lock_icon: Sprite2D
 
 var _state_tween: Tween
@@ -47,6 +48,9 @@ var _return_tween: Tween
 var _error_tween: Tween
 var _layout_tween: Tween
 var _cat_tween: Tween
+var _cat_absorb_tween: Tween
+var _cat_title_tween: Tween
+var _cat_mat_tween: Tween
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
@@ -65,9 +69,14 @@ func _ready() -> void:
 func setup_from_data(data: Dictionary, spec: Dictionary, base_r: float = 48.0) -> void:
 	var prev_r: float = radius
 	_apply_logical_data(data, spec, base_r)
+	if form != "category_pop" and form != "subcat_transform":
+		_display_override = ""
 	_ensure_visuals()
 	_apply_surface_geometry(prev_r, false)
-	_apply_word_layout_immediate()
+	if _display_override != "":
+		_apply_category_title_immediate(_display_override)
+	else:
+		_apply_word_layout_immediate()
 	_refresh_shader_state()
 	wake()
 
@@ -107,14 +116,22 @@ func capture_word_handoffs_into(target_ent: BubbleEntity) -> Array[Dictionary]:
 func hide_words_immediately() -> void:
 	_kill_tween(_layout_tween)
 	_kill_tween(_cat_tween)
+	_kill_tween(_cat_absorb_tween)
+	_kill_tween(_cat_title_tween)
 	for lbl in _word_labels:
 		if is_instance_valid(lbl):
 			lbl.visible = false
 			lbl.modulate.a = 0.0
+	if _category_title_label != null and is_instance_valid(_category_title_label):
+		_category_title_label.visible = false
+		_category_title_label.modulate.a = 0.0
 
 
 func get_word_labels() -> Array[Label]:
 	var active: Array[Label] = []
+	if _category_title_label != null and is_instance_valid(_category_title_label) and _category_title_label.visible:
+		active.append(_category_title_label)
+		return active
 	for lbl in _word_labels:
 		if is_instance_valid(lbl) and lbl.visible:
 			active.append(lbl)
@@ -122,13 +139,19 @@ func get_word_labels() -> Array[Label]:
 
 
 func has_active_text_animation() -> bool:
-	return (_layout_tween != null and _layout_tween.is_valid()) or (_cat_tween != null and _cat_tween.is_valid())
+	return (_layout_tween != null and _layout_tween.is_valid()) \
+		or (_cat_tween != null and _cat_tween.is_valid()) \
+		or (_cat_absorb_tween != null and _cat_absorb_tween.is_valid()) \
+		or (_cat_title_tween != null and _cat_title_tween.is_valid())
 
 
 func set_display_override(text_override: String) -> void:
 	_display_override = text_override
 	_ensure_visuals()
-	_apply_word_layout_immediate()
+	if _display_override != "":
+		_apply_category_title_immediate(_display_override)
+	else:
+		_apply_word_layout_immediate()
 
 
 func is_interactable() -> bool:
@@ -169,7 +192,7 @@ func _update_proxy_word_dim() -> void:
 
 
 func cancel_active_tweens() -> void:
-	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween]:
+	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween, _cat_absorb_tween, _cat_title_tween, _cat_mat_tween]:
 		_kill_tween(tw)
 	if _visual_root != null:
 		_visual_root.scale = Vector2.ONE
@@ -291,11 +314,20 @@ func play_error_flash() -> void:
 
 func play_category_transform(title_text: String) -> void:
 	is_transforming = true
+	reset_impact_deformation()
+	_kill_tween(_cat_mat_tween)
 	if _mat != null:
-		var tw := create_tween()
-		tw.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
+		_cat_mat_tween = create_tween()
+		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
 
 	_kill_tween(_cat_tween)
+	_kill_tween(_cat_absorb_tween)
+	_kill_tween(_cat_title_tween)
+	_ensure_visuals()
+	if _category_title_label != null:
+		_category_title_label.visible = false
+		_category_title_label.modulate.a = 0.0
+
 	_cat_tween = create_tween()
 	# Let brief incoming word convergence settle before absorbing words into category title
 	_cat_tween.tween_interval(AnimationConfig.CAT_WORDS_ABSORB_DELAY)
@@ -303,35 +335,39 @@ func play_category_transform(title_text: String) -> void:
 		if not is_instance_valid(self):
 			return
 		_kill_tween(_layout_tween)
-		var absorb_tw := create_tween().set_parallel(true)
+		_kill_tween(_cat_absorb_tween)
+		_cat_absorb_tween = create_tween().set_parallel(true)
+		var absorb_dur: float = AnimationConfig.CAT_WORDS_FADE_TIME * 0.42
 		for lbl in _word_labels:
 			if is_instance_valid(lbl) and lbl.visible:
-				absorb_tw.tween_property(lbl, "position", -lbl.pivot_offset, AnimationConfig.CAT_WORDS_FADE_TIME * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				absorb_tw.tween_property(lbl, "scale", lbl.scale * 0.65, AnimationConfig.CAT_WORDS_FADE_TIME * 0.45)
-				absorb_tw.tween_property(lbl, "modulate:a", 0.0, AnimationConfig.CAT_WORDS_FADE_TIME * 0.42)
+				_cat_absorb_tween.tween_property(lbl, "position", -lbl.pivot_offset, absorb_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				_cat_absorb_tween.tween_property(lbl, "scale", lbl.scale * 0.65, absorb_dur)
+				_cat_absorb_tween.tween_property(lbl, "modulate:a", 0.0, absorb_dur * 0.92)
 	)
 	_cat_tween.tween_interval(AnimationConfig.CAT_WORDS_FADE_TIME * 0.48)
 	_cat_tween.tween_callback(func() -> void:
 		if not is_instance_valid(self):
 			return
+		_kill_tween(_layout_tween)
+		_kill_tween(_cat_absorb_tween)
+		_kill_tween(_cat_title_tween)
+		for lbl in _word_labels:
+			if is_instance_valid(lbl):
+				lbl.visible = false
+				lbl.modulate.a = 0.0
 		_display_override = title_text
-		var specs: Array[Dictionary] = _compute_word_layout_specs()
-		if specs.is_empty():
-			return
-		var title_lbl: Label = _ensure_slot(0)
-		for i in range(1, _word_labels.size()):
-			_word_labels[i].visible = false
-			_word_labels[i].modulate.a = 0.0
-		_word_keys = [str(specs[0]["key"])]
-		_configure_word_label_text(title_lbl, str(specs[0]["text"]))
-		var target_s: Vector2 = specs[0]["scale"]
-		title_lbl.position = Vector2(specs[0]["center"]) - title_lbl.pivot_offset
+		_word_keys = ["title:" + title_text]
+		var spec := _compute_category_title_spec(title_text)
+		var title_lbl: Label = _ensure_category_title_label()
+		_configure_category_label_from_spec(title_lbl, spec)
+		var target_s: Vector2 = spec["scale"]
+		title_lbl.position = -title_lbl.pivot_offset
 		title_lbl.scale = target_s * 0.65
 		title_lbl.modulate.a = 0.0
 		title_lbl.visible = true
-		var pop_in := create_tween().set_parallel(true)
-		pop_in.tween_property(title_lbl, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		pop_in.tween_property(title_lbl, "scale", target_s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_cat_title_tween = create_tween().set_parallel(true)
+		_cat_title_tween.tween_property(title_lbl, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_cat_title_tween.tween_property(title_lbl, "scale", target_s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	)
 
 
@@ -339,6 +375,8 @@ func play_pop_shrink() -> Tween:
 	_kill_tween(_punch_tween)
 	_kill_tween(_layout_tween)
 	_kill_tween(_cat_tween)
+	_kill_tween(_cat_absorb_tween)
+	_kill_tween(_cat_title_tween)
 	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -375,6 +413,8 @@ func _process(delta: float) -> void:
 		else:
 			_word_container.position = Vector2.ZERO
 			_word_container.scale = Vector2.ONE
+	if _category_title_label != null and is_instance_valid(_category_title_label) and _category_title_label.visible:
+		_category_title_label.position = -_category_title_label.pivot_offset
 
 	if _mat != null:
 		if is_dragging or is_returning:
@@ -571,6 +611,12 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 
 func _apply_word_layout_immediate() -> void:
 	_kill_tween(_layout_tween)
+	if _display_override != "":
+		_apply_category_title_immediate(_display_override)
+		return
+	if _category_title_label != null and is_instance_valid(_category_title_label):
+		_category_title_label.visible = false
+		_category_title_label.modulate.a = 0.0
 	var specs: Array[Dictionary] = _compute_word_layout_specs()
 	_word_keys.clear()
 	for i in specs.size():
@@ -681,6 +727,103 @@ func _configure_word_label_text(lbl: Label, txt: String) -> void:
 	var box := Vector2(maxf(sz.x + 28.0, 80.0), maxf(sz.y + 12.0, 38.0))
 	lbl.size = box
 	lbl.pivot_offset = box * 0.5
+
+
+func _ensure_category_title_label() -> Label:
+	if _category_title_label == null or not is_instance_valid(_category_title_label):
+		var lbl := Label.new()
+		lbl.name = "CategoryTitleLabel"
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
+		lbl.add_theme_font_size_override("font_size", BASE_WORD_FONT_PX)
+		lbl.add_theme_color_override("font_color", Color(0.99, 0.995, 1.0))
+		lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.24, 0.90))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.03, 0.12, 0.70))
+		lbl.add_theme_constant_override("outline_size", 5)
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 2)
+		lbl.add_theme_constant_override("shadow_outline_size", 2)
+		lbl.visible = false
+		_word_container.add_child(lbl)
+		_category_title_label = lbl
+	return _category_title_label
+
+
+func _compute_category_title_spec(title_text: String) -> Dictionary:
+	var clean_title := title_text.strip_edges()
+	var font: Font = UITheme.get_rounded_font(700)
+	# Reserve 15-17% radial margin for rim, outline/shadow ink, and pop-overshoot safety
+	var safe_r: float = maxf(radius * 0.83, 18.0)
+
+	var sz_1: Vector2 = font.get_string_size(clean_title, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+	var half_1 := Vector2(sz_1.x * 0.5 + 7.0, sz_1.y * 0.5 + 4.0)
+	var scale_1: float = clampf(safe_r / maxf(half_1.length(), 1.0), 0.22, 0.86)
+
+	var chosen_txt := clean_title
+	var chosen_sz := sz_1
+	var chosen_scale := scale_1
+
+	if scale_1 < 0.58 and clean_title.contains(" "):
+		var best_s2 := 0.0
+		var best_txt := clean_title
+		var best_sz := sz_1
+		for idx in range(clean_title.length()):
+			if clean_title.substr(idx, 1) != " ":
+				continue
+			var l1 := clean_title.substr(0, idx).strip_edges()
+			var l2 := clean_title.substr(idx + 1).strip_edges()
+			if l1.is_empty() or l2.is_empty():
+				continue
+			var cand := l1 + "\n" + l2
+			var s_top: Vector2 = font.get_string_size(l1, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+			var s_bot: Vector2 = font.get_string_size(l2, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+			var s_m: Vector2 = font.get_multiline_string_size(cand, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
+			var half_m_w: float = maxf(s_top.x, s_bot.x) * 0.5 + 7.0
+			var half_m_h: float = s_m.y * 0.5 + 4.0
+			var cand_scale: float = clampf(safe_r / maxf(Vector2(half_m_w, half_m_h).length(), 1.0), 0.22, 0.78)
+			if cand_scale > best_s2:
+				best_s2 = cand_scale
+				best_txt = cand
+				best_sz = Vector2(maxf(s_top.x, s_bot.x), s_m.y)
+		if best_s2 > scale_1 * 1.04:
+			chosen_txt = best_txt
+			chosen_sz = best_sz
+			chosen_scale = best_s2
+
+	return {
+		"text": chosen_txt,
+		"size": chosen_sz,
+		"scale": Vector2(chosen_scale, chosen_scale),
+	}
+
+
+func _configure_category_label_from_spec(lbl: Label, spec: Dictionary) -> void:
+	lbl.text = str(spec["text"])
+	var measured: Vector2 = spec["size"]
+	var box := Vector2(maxf(ceilf(measured.x) + 18.0, 64.0), maxf(ceilf(measured.y) + 10.0, 34.0))
+	lbl.custom_minimum_size = box
+	lbl.size = box
+	lbl.pivot_offset = box * 0.5
+	lbl.position = -lbl.pivot_offset
+
+
+func _apply_category_title_immediate(title_text: String) -> void:
+	_kill_tween(_layout_tween)
+	_kill_tween(_cat_absorb_tween)
+	_kill_tween(_cat_title_tween)
+	for lbl in _word_labels:
+		if is_instance_valid(lbl):
+			lbl.visible = false
+			lbl.modulate.a = 0.0
+	_word_keys = ["title:" + title_text]
+	var spec := _compute_category_title_spec(title_text)
+	var title_lbl := _ensure_category_title_label()
+	_configure_category_label_from_spec(title_lbl, spec)
+	title_lbl.scale = spec["scale"]
+	title_lbl.modulate.a = 1.0
+	title_lbl.visible = true
 
 
 func _refresh_shader_state() -> void:

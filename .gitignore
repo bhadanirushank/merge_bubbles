@@ -40,6 +40,8 @@ reports/soft_elastic_physics_refinement/after_frames/
 reports/angled_collision_fix/ref_defect_frames/
 reports/angled_collision_fix/before_frames/
 reports/angled_collision_fix/after_frames/
+reports/category_title_fix/before_frames/
+reports/category_title_fix/after_frames/
 *.apk
 *.aab
 *.mp4

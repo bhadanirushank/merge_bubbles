@@ -130,7 +130,7 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		out["settings"]["music"] = bool(s.get("music", true))
 		out["settings"]["sfx"] = bool(s.get("sfx", true))
 		out["settings"]["haptics"] = bool(s.get("haptics", true))
-		out["settings"]["language"] = str(s.get("language", "English"))
+		out["settings"]["language"] = Localization.normalize_language_name(str(s.get("language", "English")))
 		out["settings"]["tap_assist"] = bool(s.get("tap_assist", false))
 
 	out["last_daily_spin_unix"] = maxi(int(raw.get("last_daily_spin_unix", 0)), 0)

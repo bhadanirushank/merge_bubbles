@@ -14,6 +14,7 @@ var _notice_tween: Tween
 var _spin_busy := false
 var _last_push_ms := 0
 var _last_push_tag := ""
+var last_copied_user_id := ""
 
 
 func _ready() -> void:
@@ -43,6 +44,20 @@ func close_top() -> void:
 		if is_instance_valid(overlay):
 			overlay.queue_free()
 	)
+	if not _stack.is_empty():
+		var prev: Dictionary = _stack.back()
+		var prev_ov: Control = prev.get("overlay")
+		if is_instance_valid(prev_ov):
+			prev_ov.visible = true
+			prev_ov.modulate.a = 1.0
+			prev_ov.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+			prev_ov.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+		var prev_focus: Control = prev.get("default_focus")
+		if is_instance_valid(prev_focus):
+			prev_focus.grab_focus()
+		var on_resume: Callable = prev.get("on_resume", Callable())
+		if on_resume.is_valid():
+			on_resume.call()
 	modal_count_changed.emit(_stack.size())
 
 
@@ -82,29 +97,29 @@ func show_toast(msg: String) -> void:
 	_clear_notices()
 	var wrap := CenterContainer.new()
 	wrap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	wrap.offset_top = -170
-	wrap.offset_bottom = -110
+	wrap.offset_top = -152
+	wrap.offset_bottom = -96
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_layer.add_child(wrap)
 
 	var pill := PanelContainer.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.11, 0.08, 0.30, 0.94), UITheme.COL_MODAL_BORDER, 20, 2, 6))
+	pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.98, 0.98, 1.0, 0.98), Color("#C2B8F2"), 18, 1, 8))
 	wrap.add_child(pill)
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 18)
-	pad.add_theme_constant_override("margin_right", 18)
+	pad.add_theme_constant_override("margin_left", 22)
+	pad.add_theme_constant_override("margin_right", 22)
 	pad.add_theme_constant_override("margin_top", 10)
 	pad.add_theme_constant_override("margin_bottom", 10)
 	pill.add_child(pad)
 
-	pad.add_child(UITheme.make_label(msg, 14, Color.WHITE, 1))
+	pad.add_child(UITheme.make_label(msg, 15, Color("#20125E"), 0, HORIZONTAL_ALIGNMENT_CENTER, 700))
 	wrap.modulate.a = 0.0
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_tween = create_tween()
-	_toast_tween.tween_property(wrap, "modulate:a", 1.0, 0.14)
+	_toast_tween.tween_property(wrap, "modulate:a", 1.0, 0.08)
 	_toast_tween.tween_interval(1.8)
 	_toast_tween.tween_property(wrap, "modulate:a", 0.0, 0.25)
 	_toast_tween.finished.connect(func() -> void:
@@ -153,7 +168,7 @@ func _prevent_duplicate_open(tag: String) -> bool:
 
 
 func _make_close_button(on_pressed: Callable) -> Button:
-	var close_btn := UITheme.make_button("", "light_circle", Vector2(40, 40), 16, 20)
+	var close_btn := UITheme.make_button("", "light_circle", Vector2(44, 44), 16, 22)
 	close_btn.name = "ModalCloseButton"
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -164,11 +179,18 @@ func _make_close_button(on_pressed: Callable) -> Button:
 	return close_btn
 
 
-func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool = true, on_cancel: Callable = Callable(), tag: String = "") -> Dictionary:
+func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool = true, on_cancel: Callable = Callable(), tag: String = "", pad_bottom: int = 24) -> Dictionary:
 	_clear_notices()
+	if not _stack.is_empty():
+		var prev_ov: Control = _stack.back().get("overlay")
+		if is_instance_valid(prev_ov):
+			prev_ov.visible = false
+			prev_ov.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+			prev_ov.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+
 	var overlay := ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.015, 0.02, 0.08, 0.78)
+	overlay.color = Color(0.012, 0.016, 0.055, 0.76)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 40 + _stack.size() * 2
 	add_child(overlay)
@@ -188,10 +210,10 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 	center.add_child(card)
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 18)
-	pad.add_theme_constant_override("margin_right", 18)
-	pad.add_theme_constant_override("margin_top", 16)
-	pad.add_theme_constant_override("margin_bottom", 22)
+	pad.add_theme_constant_override("margin_left", 20)
+	pad.add_theme_constant_override("margin_right", 20)
+	pad.add_theme_constant_override("margin_top", 18)
+	pad.add_theme_constant_override("margin_bottom", pad_bottom)
 	card.add_child(pad)
 
 	var vbox := VBoxContainer.new()
@@ -203,10 +225,10 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 	vbox.add_child(header)
 
 	var left_sp := Control.new()
-	left_sp.custom_minimum_size = Vector2(40, 40)
+	left_sp.custom_minimum_size = Vector2(44, 44)
 	header.add_child(left_sp)
 
-	var title_lbl := UITheme.make_label(title, 28, Color.WHITE, 4)
+	var title_lbl := UITheme.make_label(title, 30, Color.WHITE, 4)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_lbl)
 
@@ -221,7 +243,7 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 		header.add_child(close_btn)
 	else:
 		var right_sp := Control.new()
-		right_sp.custom_minimum_size = Vector2(40, 40)
+		right_sp.custom_minimum_size = Vector2(44, 44)
 		header.add_child(right_sp)
 
 	_stack.append({"overlay": overlay, "card": card, "tag": tag if tag != "" else title, "dismissible": dismissible, "on_cancel": on_cancel})
@@ -230,13 +252,13 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 	if am_open != null:
 		am_open.call("play_ui", "popup_open")
 	UITheme.animate_modal_in(overlay, card)
-	return {"overlay": overlay, "card": card, "body": vbox, "close_btn": close_btn}
+	return {"overlay": overlay, "card": card, "body": vbox, "close_btn": close_btn, "title_lbl": title_lbl, "card_w": card_w}
 
 
-func _make_toggle_row(gm: Node, btn_sz: float = 68.0) -> HBoxContainer:
+func _make_toggle_row(gm: Node, btn_sz: float = 80.0, sep: int = 18) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12 if btn_sz < 64.0 else 16)
+	row.add_theme_constant_override("separation", sep)
 	var items := [
 		{"key": "music", "icon": "res://assets/textures/icon_music.png"},
 		{"key": "sfx", "icon": "res://assets/textures/icon_sfx.png"},
@@ -244,7 +266,7 @@ func _make_toggle_row(gm: Node, btn_sz: float = 68.0) -> HBoxContainer:
 	]
 	for item in items:
 		var k: String = str(item["key"])
-		var btn := UITheme.make_button("", "light_circle", Vector2(btn_sz, btn_sz), 14, int(btn_sz * 0.5))
+		var btn := UITheme.make_button("", "light_circle", Vector2(btn_sz, btn_sz), 14, int(round(btn_sz * 0.5)))
 		btn.name = "Toggle_%s" % k
 		btn.set_meta(&"suppress_default_click", true)
 		row.add_child(btn)
@@ -253,28 +275,61 @@ func _make_toggle_row(gm: Node, btn_sz: float = 68.0) -> HBoxContainer:
 		cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(cc)
-		var ic_sz: float = roundf(btn_sz * 0.52)
+		var ic_sz: float = roundf(btn_sz * 0.54)
 		var ic := UITheme.make_icon(str(item["icon"]), Vector2(ic_sz, ic_sz))
 		cc.add_child(ic)
 
-		# Crisp diagonal mute slash when setting is disabled
-		var slash := ColorRect.new()
-		slash.color = UITheme.COL_CORAL
-		var sw: float = roundf(btn_sz * 0.62)
-		slash.size = Vector2(sw, 5)
-		slash.position = Vector2((btn_sz - sw) * 0.5, btn_sz * 0.5 - 2.5)
-		slash.pivot_offset = Vector2(sw * 0.5, 2.5)
+		# Smooth rounded coral-red diagonal slash (lower-left -> upper-right) preserving button luminance
+		var slash := Panel.new()
+		slash.name = "DisabledSlash_%s" % k
+		var sw: float = roundf(btn_sz * 0.68)
+		var sh: float = clampf(btn_sz * 0.088, 5.5, 8.0)
+		slash.size = Vector2(sw, sh)
+		slash.position = Vector2((btn_sz - sw) * 0.5, (btn_sz - sh) * 0.5)
+		slash.pivot_offset = Vector2(sw * 0.5, sh * 0.5)
 		slash.rotation_degrees = -42.0
 		slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var slash_st := StyleBoxFlat.new()
+		slash_st.bg_color = Color("#EF354A")
+		slash_st.border_color = Color("#9B1528")
+		slash_st.border_width_bottom = 1
+		slash_st.set_corner_radius_all(int(ceil(sh * 0.5)))
+		slash_st.shadow_color = Color(0.18, 0.02, 0.10, 0.35)
+		slash_st.shadow_size = 3
+		slash_st.shadow_offset = Vector2(0, 1)
+		slash.add_theme_stylebox_override("panel", slash_st)
 		btn.add_child(slash)
 
-		var sync_fn := func() -> void:
+		var slash_tw := [null]
+		var sync_fn := func(animate: bool = false) -> void:
 			var on: bool = bool(gm.call("get_setting", k, true)) if gm != null else true
-			btn.modulate = Color.WHITE if on else Color(0.76, 0.74, 0.92, 0.78)
-			ic.modulate = Color.WHITE if on else Color(0.55, 0.52, 0.75, 0.70)
-			slash.visible = not on
+			btn.modulate = Color.WHITE
+			ic.modulate = Color.WHITE
+			if slash_tw[0] != null and (slash_tw[0] as Tween).is_valid():
+				(slash_tw[0] as Tween).kill()
+			if not animate:
+				slash.visible = not on
+				slash.scale = Vector2.ONE
+				slash.modulate.a = 1.0
+			elif not on:
+				slash.visible = true
+				slash.scale = Vector2(0.25, 1.0)
+				slash.modulate.a = 0.0
+				var tw := btn.create_tween().set_parallel(true)
+				tw.tween_property(slash, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(slash, "modulate:a", 1.0, 0.11)
+				slash_tw[0] = tw
+			else:
+				var tw := btn.create_tween().set_parallel(true)
+				tw.tween_property(slash, "scale", Vector2(0.25, 1.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_property(slash, "modulate:a", 0.0, 0.11)
+				tw.finished.connect(func() -> void:
+					if is_instance_valid(slash) and (gm == null or bool(gm.call("get_setting", k, true))):
+						slash.visible = false
+				)
+				slash_tw[0] = tw
 
-		sync_fn.call()
+		sync_fn.call(false)
 		btn.pressed.connect(func() -> void:
 			if gm == null:
 				return
@@ -284,7 +339,7 @@ func _make_toggle_row(gm: Node, btn_sz: float = 68.0) -> HBoxContainer:
 			var am_tog := get_node_or_null("/root/AudioManager")
 			if am_tog != null:
 				am_tog.call("play_ui", "toggle_on" if next_state else "toggle_off")
-			sync_fn.call()
+			sync_fn.call(true)
 		)
 	return row
 
@@ -293,21 +348,21 @@ func show_in_game_settings(on_themes: Callable, on_quit_request: Callable) -> vo
 	if _prevent_duplicate_open("in_game_settings"):
 		return
 	var gm := get_node_or_null("/root/GameManager")
-	var dlg := _push_card("Settings", 364.0, true, Callable(), "in_game_settings")
+	var dlg := _push_card(tr("Settings"), 364.0, true, Callable(), "in_game_settings")
 	var body: VBoxContainer = dlg["body"]
 
 	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", UITheme.make_tray_style(24))
+	tray.add_theme_stylebox_override("panel", UITheme.make_recessed_purple_tray_style(24))
 	body.add_child(tray)
 	var tray_pad := MarginContainer.new()
 	tray_pad.add_theme_constant_override("margin_left", 14)
 	tray_pad.add_theme_constant_override("margin_right", 14)
-	tray_pad.add_theme_constant_override("margin_top", 22)
-	tray_pad.add_theme_constant_override("margin_bottom", 22)
+	tray_pad.add_theme_constant_override("margin_top", 20)
+	tray_pad.add_theme_constant_override("margin_bottom", 20)
 	tray.add_child(tray_pad)
 	var vis_w: float = get_viewport_rect().size.x
 	var tog_sz: float = 58.0 if (vis_w > 1.0 and vis_w < 400.0) else 68.0
-	tray_pad.add_child(_make_toggle_row(gm, tog_sz))
+	tray_pad.add_child(_make_toggle_row(gm, tog_sz, 14))
 
 	# Compact centered lavender pill THEMES button (direct child of body for focus/layout tree parity)
 	var themes_btn := UITheme.make_button("", "lavender", Vector2(168, 44), 16, 22)
@@ -319,134 +374,341 @@ func show_in_game_settings(on_themes: Callable, on_quit_request: Callable) -> vo
 	tb_row.add_theme_constant_override("separation", 6)
 	tb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	themes_btn.add_child(tb_row)
-	tb_row.add_child(UITheme.make_label("THEMES", 16, UITheme.COL_INDIGO_TEXT, 0))
+	tb_row.add_child(UITheme.make_label(tr("THEMES"), 16, UITheme.COL_INDIGO_TEXT, 0))
 	tb_row.add_child(UITheme.make_icon("res://assets/textures/icon_palette.png", Vector2(18, 18)))
 	themes_btn.pressed.connect(func() -> void:
 		on_themes.call()
 	)
 	body.add_child(themes_btn)
 
-	var quit_btn := UITheme.make_button("Quit Level", "coral", Vector2(246, 56), 22, 26)
+	var quit_btn := UITheme.make_button(tr("Quit Level"), "coral", Vector2(246, 56), 22, 26)
 	quit_btn.name = "QuitLevelButton"
 	quit_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	quit_btn.pressed.connect(func() -> void:
 		on_quit_request.call()
 	)
 	body.add_child(quit_btn)
+	_stack.back()["default_focus"] = themes_btn
 	themes_btn.grab_focus()
 
 
 func show_menu_settings() -> void:
+	## Reference-matched Home Settings modal:
+	## Recessed 3-circle toggle tray | Language | Privacy + Terms | Copy User-Id | Green Support
 	if _prevent_duplicate_open("menu_settings"):
 		return
 	var gm := get_node_or_null("/root/GameManager")
-	var dlg := _push_card("Settings", 364.0, true, Callable(), "menu_settings")
+	var vis := get_viewport_rect().size
+	if vis.x <= 1.0:
+		vis = Vector2(540.0, 960.0)
+	var pref_w := vis.x * 0.92 if vis.x < 680.0 else 480.0
+	var pad_bot := clampi(int(round(vis.y * 0.058)), 34, 62)
+	var dlg := _push_card(tr("Settings"), pref_w, true, Callable(), "menu_settings", pad_bot)
 	var body: VBoxContainer = dlg["body"]
+	body.add_theme_constant_override("separation", clampi(int(round(vis.y * 0.015)), 11, 16))
+	var title_lbl: Label = dlg["title_lbl"]
+	var card_w: float = float(dlg["card_w"])
 
+	# 1. Recessed lighter-purple container housing circular Music, Sound & Vibration toggles
 	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", UITheme.make_tray_style(24))
+	tray.name = "SettingsToggleTray"
+	tray.add_theme_stylebox_override("panel", UITheme.make_recessed_purple_tray_style(24))
 	body.add_child(tray)
 	var tray_pad := MarginContainer.new()
 	tray_pad.add_theme_constant_override("margin_left", 14)
 	tray_pad.add_theme_constant_override("margin_right", 14)
-	tray_pad.add_theme_constant_override("margin_top", 20)
-	tray_pad.add_theme_constant_override("margin_bottom", 20)
+	tray_pad.add_theme_constant_override("margin_top", clampi(int(round(vis.y * 0.022)), 14, 24))
+	tray_pad.add_theme_constant_override("margin_bottom", clampi(int(round(vis.y * 0.022)), 14, 24))
 	tray.add_child(tray_pad)
-	var vis_w: float = get_viewport_rect().size.x
-	var tog_sz: float = 58.0 if (vis_w > 1.0 and vis_w < 400.0) else 68.0
-	tray_pad.add_child(_make_toggle_row(gm, tog_sz))
+	var tog_sz := clampf(card_w * 0.215, 62.0, 88.0)
+	var tog_sep := clampi(int(round(card_w * 0.048)), 12, 24)
+	tray_pad.add_child(_make_toggle_row(gm, tog_sz, tog_sep))
 
-	var themes_btn := UITheme.make_button("", "lavender", Vector2(168, 44), 16, 22)
-	themes_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tb_row := HBoxContainer.new()
-	tb_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tb_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tb_row.add_theme_constant_override("separation", 6)
-	tb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	themes_btn.add_child(tb_row)
-	tb_row.add_child(UITheme.make_label("THEMES", 16, UITheme.COL_INDIGO_TEXT, 0))
-	tb_row.add_child(UITheme.make_icon("res://assets/textures/icon_palette.png", Vector2(18, 18)))
-	themes_btn.pressed.connect(func() -> void:
-		show_themes_modal()
-	)
-	body.add_child(themes_btn)
+	var btn_col_sp := Control.new()
+	btn_col_sp.custom_minimum_size = Vector2(0, 2)
+	body.add_child(btn_col_sp)
 
-	var lang_list := ["English", "Español", "Français"]
-	var cur_lang: String = str(gm.call("get_setting", "language", "English")) if gm != null else "English"
-	var lang_btn := UITheme.make_button("Language: %s" % cur_lang, "lavender", Vector2(256, 46), 16, 22)
+	var btn_w := clampf(card_w * 0.77, 232.0, 384.0)
+	var btn_h := clampf(vis.y * 0.064, 48.0, 66.0)
+	var btn_fs := clampi(int(round(btn_h * 0.41)), 19, 26)
+
+	var cur_lang: String = Localization.normalize_language_name(str(gm.call("get_setting", "language", "English")) if gm != null else "English")
+	var lang_btn := UITheme.make_button(cur_lang, "blue", Vector2(btn_w, btn_h), btn_fs, 20)
+	lang_btn.name = "SettingsLanguageButton"
 	lang_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lang_btn.pressed.connect(func() -> void:
-		if gm == null:
-			return
-		var idx := lang_list.find(str(gm.call("get_setting", "language", "English")))
-		var nxt: String = lang_list[(idx + 1) % lang_list.size()]
-		gm.call("set_setting", "language", nxt)
-		lang_btn.text = "Language: %s" % nxt
-		show_toast("Display preference saved (%s)" % nxt)
-	)
+	UITheme.fit_button_font_size(lang_btn, btn_w, btn_fs, 14)
 	body.add_child(lang_btn)
 
-	var tap_on: bool = bool(gm.call("get_setting", "tap_assist", false)) if gm != null else false
-	var tap_btn := UITheme.make_button("Tap-to-Merge Assist: %s" % ("ON" if tap_on else "OFF"), "blue", Vector2(256, 46), 15, 22)
-	tap_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tap_btn.pressed.connect(func() -> void:
-		if gm == null:
-			return
-		var nxt := not bool(gm.call("get_setting", "tap_assist", false))
-		gm.call("set_setting", "tap_assist", nxt)
-		tap_btn.text = "Tap-to-Merge Assist: %s" % ("ON" if nxt else "OFF")
-	)
-	body.add_child(tap_btn)
+	# Privacy | Terms side by side matching total width of full buttons
+	var pair_row := HBoxContainer.new()
+	pair_row.custom_minimum_size = Vector2(btn_w, btn_h)
+	pair_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pair_row.add_theme_constant_override("separation", 12)
+	body.add_child(pair_row)
 
-	var grid := HBoxContainer.new()
-	grid.add_theme_constant_override("separation", 10)
-	grid.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_child(grid)
-
-	var priv_btn := UITheme.make_button("Privacy", "blue", Vector2(124, 42), 15, 20)
+	var half_w := (btn_w - 12.0) * 0.5
+	var half_fs := clampi(btn_fs - 3, 17, 23)
+	var priv_btn := UITheme.make_button(tr("Privacy"), "blue", Vector2(0, btn_h), half_fs, 20)
+	priv_btn.name = "SettingsPrivacyButton"
+	priv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	priv_btn.clip_text = true
+	UITheme.fit_button_font_size(priv_btn, half_w, half_fs, 13)
 	priv_btn.pressed.connect(func() -> void:
-		show_toast("Offline save only. Zero tracking.")
+		show_legal_notice_modal("privacy")
 	)
-	grid.add_child(priv_btn)
+	pair_row.add_child(priv_btn)
+
+	var terms_btn := UITheme.make_button(tr("Terms"), "blue", Vector2(0, btn_h), half_fs, 20)
+	terms_btn.name = "SettingsTermsButton"
+	terms_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	terms_btn.clip_text = true
+	UITheme.fit_button_font_size(terms_btn, half_w, half_fs, 13)
+	terms_btn.pressed.connect(func() -> void:
+		show_legal_notice_modal("terms")
+	)
+	pair_row.add_child(terms_btn)
 
 	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
-	var id_btn := UITheme.make_button("Copy ID", "blue", Vector2(124, 42), 15, 20)
-	id_btn.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(uid)
-		show_toast("Copied User ID: %s" % uid)
+	var copy_fs := clampi(btn_fs - 2, 18, 24)
+	var copy_btn := UITheme.make_button(tr("Copy User-Id"), "blue", Vector2(btn_w, btn_h), copy_fs, 20)
+	copy_btn.name = "SettingsCopyIdButton"
+	copy_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	copy_btn.clip_text = true
+	UITheme.fit_button_font_size(copy_btn, btn_w, copy_fs, 13)
+	copy_btn.pressed.connect(func() -> void:
+		var live_uid: String = str(gm.call("get_user_id")) if gm != null else uid
+		last_copied_user_id = live_uid
+		if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+			DisplayServer.clipboard_set(live_uid)
+		show_toast(tr("User-Id copied: %s") % live_uid)
 	)
-	grid.add_child(id_btn)
+	body.add_child(copy_btn)
 
-	var uid_lbl := UITheme.make_label("Player ID: %s  •  v1.0 Cohere" % uid, 12, UITheme.COL_MUTED, 1)
-	body.add_child(uid_lbl)
-	themes_btn.grab_focus()
+	var sup_btn := UITheme.make_button("", "green", Vector2(btn_w, btn_h), btn_fs, 20)
+	sup_btn.name = "SettingsSupportButton"
+	sup_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var sup_row := HBoxContainer.new()
+	sup_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sup_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	sup_row.add_theme_constant_override("separation", 10)
+	sup_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sup_btn.add_child(sup_row)
+	var sup_ic_sz := roundf(btn_h * 0.54)
+	sup_row.add_child(UITheme.make_icon("res://assets/textures/icon_support.png", Vector2(sup_ic_sz, sup_ic_sz)))
+	var sup_lbl := UITheme.make_label(tr("Support"), btn_fs, Color.WHITE, 4)
+	sup_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.24, 0.09, 0.62))
+	sup_lbl.add_theme_constant_override("outline_size", 3)
+	sup_row.add_child(sup_lbl)
+	sup_btn.pressed.connect(func() -> void:
+		show_legal_notice_modal("support")
+	)
+	body.add_child(sup_btn)
+
+	var sync_texts := func() -> void:
+		if not is_instance_valid(title_lbl):
+			return
+		title_lbl.text = tr("Settings")
+		var active_lang := Localization.normalize_language_name(str(gm.call("get_setting", "language", "English")) if gm != null else "English")
+		lang_btn.text = active_lang
+		priv_btn.text = tr("Privacy")
+		terms_btn.text = tr("Terms")
+		copy_btn.text = tr("Copy User-Id")
+		sup_lbl.text = tr("Support")
+		UITheme.fit_button_font_size(lang_btn, btn_w, btn_fs, 14)
+		UITheme.fit_button_font_size(priv_btn, half_w, half_fs, 13)
+		UITheme.fit_button_font_size(terms_btn, half_w, half_fs, 13)
+		UITheme.fit_button_font_size(copy_btn, btn_w, copy_fs, 13)
+
+	lang_btn.pressed.connect(func() -> void:
+		show_languages_modal(sync_texts)
+	)
+	_stack.back()["default_focus"] = lang_btn
+	_stack.back()["on_resume"] = sync_texts
+	lang_btn.grab_focus()
+
+
+func show_languages_modal(on_language_updated: Callable = Callable()) -> void:
+	## Reference-matched Languages modal over dimmed Home Screen:
+	## Fixed header ("Languages" + close), recessed scroll tray with ~6 visible native buttons,
+	## selected item in bright green primary style and unselected items in cyan-blue style.
+	if _prevent_duplicate_open("languages"):
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var vis := get_viewport_rect().size
+	if vis.x <= 1.0:
+		vis = Vector2(540.0, 960.0)
+	var pref_w := vis.x * 0.92 if vis.x < 680.0 else 480.0
+	var dlg := _push_card(tr("Languages"), pref_w, true, Callable(), "languages", 22)
+	var body: VBoxContainer = dlg["body"]
+	var title_lbl: Label = dlg["title_lbl"]
+	var card_w: float = float(dlg["card_w"])
+
+	var tray := PanelContainer.new()
+	tray.name = "LanguagesScrollTray"
+	tray.clip_contents = true
+	tray.add_theme_stylebox_override("panel", UITheme.make_recessed_purple_tray_style(24))
+	body.add_child(tray)
+
+	var tray_pad := MarginContainer.new()
+	tray_pad.add_theme_constant_override("margin_left", 14)
+	tray_pad.add_theme_constant_override("margin_right", 14)
+	tray_pad.add_theme_constant_override("margin_top", 16)
+	tray_pad.add_theme_constant_override("margin_bottom", 16)
+	tray.add_child(tray_pad)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "LanguagesScroll"
+	scroll.custom_minimum_size = Vector2(0, clampf(vis.y * 0.45, 240.0, 428.0))
+	scroll.clip_contents = true
+	UITheme.attach_kinetic_scroll(scroll)
+	tray_pad.add_child(scroll)
+
+	var list_center := CenterContainer.new()
+	list_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(list_center)
+
+	var list_col := VBoxContainer.new()
+	list_col.name = "LanguagesList"
+	list_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	list_col.add_theme_constant_override("separation", clampi(int(round(vis.y * 0.012)), 9, 13))
+	list_center.add_child(list_col)
+
+	var btn_w := clampf(card_w * 0.77, 224.0, 384.0)
+	var btn_h := clampf(vis.y * 0.060, 46.0, 60.0)
+	var btn_fs := clampi(int(round(btn_h * 0.41)), 18, 25)
+	var cur_lang := Localization.normalize_language_name(str(gm.call("get_setting", "language", "English")) if gm != null else "English")
+
+	var lang_btns: Dictionary = {}
+	var first_focus: Button = null
+	var apply_btn_styles := func(selected_name: String) -> void:
+		for ln in lang_btns.keys():
+			var b: Button = lang_btns[ln]
+			var is_sel := str(ln) == selected_name
+			UITheme.style_button(b, "green" if is_sel else "blue", 20, btn_fs)
+			b.set_meta(&"selected", is_sel)
+
+	for lang_name in Localization.supported_languages():
+		var is_sel := lang_name == cur_lang
+		var b := UITheme.make_button(lang_name, "green" if is_sel else "blue", Vector2(btn_w, btn_h), btn_fs, 20)
+		b.name = "Lang_%s" % Localization.language_to_locale(lang_name)
+		b.set_meta(&"selected", is_sel)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		list_col.add_child(b)
+		lang_btns[lang_name] = b
+		if is_sel or first_focus == null:
+			first_focus = b
+		b.pressed.connect(func() -> void:
+			if UITheme.is_scroll_drag_suppressing_tap(scroll):
+				return
+			if gm != null:
+				gm.call("set_setting", "language", lang_name)
+			else:
+				Localization.apply_language(lang_name)
+			apply_btn_styles.call(lang_name)
+			if is_instance_valid(title_lbl):
+				title_lbl.text = tr("Languages")
+			if on_language_updated.is_valid():
+				on_language_updated.call()
+		)
+
+	_stack.back()["default_focus"] = first_focus
+	if first_focus != null:
+		first_focus.grab_focus()
+
+
+func show_legal_notice_modal(kind: String) -> void:
+	## Offline/honest in-app Privacy Policy, Terms of Use & Support notice dialog.
+	var tag := "notice_%s" % kind
+	if _prevent_duplicate_open(tag):
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
+	var title_key := "Privacy Policy"
+	var body_txt := tr("Privacy Notice")
+	if kind == "terms":
+		title_key = "Terms of Use"
+		body_txt = tr("Terms Notice")
+	elif kind == "support":
+		title_key = "Support"
+		body_txt = tr("Support Notice") % uid
+
+	var dlg := _push_card(tr(title_key), 368.0, true, Callable(), tag, 24)
+	var body: VBoxContainer = dlg["body"]
+
+	var tray := PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", UITheme.make_recessed_purple_tray_style(22))
+	body.add_child(tray)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 16)
+	pad.add_theme_constant_override("margin_right", 16)
+	pad.add_theme_constant_override("margin_top", 18)
+	pad.add_theme_constant_override("margin_bottom", 18)
+	tray.add_child(pad)
+
+	var desc := UITheme.make_label(body_txt, 15, Color.WHITE, 1)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pad.add_child(desc)
+
+	var focus_target: Button = null
+	if kind == "support":
+		var cp := UITheme.make_button(tr("Copy User-Id"), "blue", Vector2(236, 50), 17, 20)
+		cp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cp.pressed.connect(func() -> void:
+			last_copied_user_id = uid
+			if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				DisplayServer.clipboard_set(uid)
+			show_toast(tr("User-Id copied: %s") % uid)
+		)
+		body.add_child(cp)
+		focus_target = cp
+
+	var ok := UITheme.make_button(tr("Close"), "green", Vector2(210, 50), 18, 20)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.pressed.connect(func() -> void: close_top())
+	body.add_child(ok)
+	if focus_target == null:
+		focus_target = ok
+	_stack.back()["default_focus"] = focus_target
+	focus_target.grab_focus()
 
 
 func show_themes_modal() -> void:
-	## Full-screen scrollable 3-column tall portrait Theme Grid matching reference (44.5-47s).
+	## Full-screen scrollable 3-column tall portrait Theme Grid matching reference (1-5.5s).
 	if _prevent_duplicate_open("themes_grid"):
 		return
 	_clear_notices()
+	if not _stack.is_empty():
+		var prev_ov: Control = _stack.back().get("overlay")
+		if is_instance_valid(prev_ov):
+			prev_ov.visible = false
+			prev_ov.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+			prev_ov.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+
 	var gm := get_node_or_null("/root/GameManager")
 	var overlay := ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.01, 0.015, 0.05, 0.94)
+	overlay.color = Color(0.01, 0.015, 0.055, 0.78)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 40 + _stack.size() * 2
 	add_child(overlay)
 	_toast_layer.move_to_front()
 
+	var vis := get_viewport_rect().size
+	if vis.x <= 1.0:
+		vis = Vector2(540.0, 960.0)
 	var safe := UITheme.get_safe_margins(get_viewport())
+	var side_margin := clampi(int(round(vis.x * 0.025)), 8, 22)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_left", side_margin)
+	margin.add_theme_constant_override("margin_right", side_margin)
 	margin.add_theme_constant_override("margin_top", int(safe["top"]) + 10)
 	margin.add_theme_constant_override("margin_bottom", int(safe["bottom"]) + 8)
 	overlay.add_child(margin)
 
 	var root_col := VBoxContainer.new()
-	root_col.add_theme_constant_override("separation", 14)
+	root_col.add_theme_constant_override("separation", 12)
 	margin.add_child(root_col)
 
 	var hdr := HBoxContainer.new()
@@ -455,124 +717,150 @@ func show_themes_modal() -> void:
 	var sp_l := Control.new()
 	sp_l.custom_minimum_size = Vector2(44, 44)
 	hdr.add_child(sp_l)
-	var title_lbl := UITheme.make_label("Theme", 34, Color.WHITE, 4)
+	var title_lbl := UITheme.make_label(tr("Theme"), 34, Color.WHITE, 5)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.28, 0.65))
+	title_lbl.add_theme_constant_override("outline_size", 4)
 	hdr.add_child(title_lbl)
 	var close_btn := _make_close_button(func() -> void: close_top())
 	hdr.add_child(close_btn)
 
 	var scroll := ScrollContainer.new()
+	scroll.name = "ThemeGalleryScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = true
+	UITheme.attach_kinetic_scroll(scroll)
 	root_col.add_child(scroll)
 
 	var scroll_center := CenterContainer.new()
 	scroll_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(scroll_center)
 
-	var vis := get_viewport_rect().size
-	if vis.x <= 1.0:
-		vis = Vector2(540.0, 960.0)
 	var cols: int = 4 if vis.x >= 700.0 else 3
-	var usable_w: float = minf(vis.x - 32.0, 740.0)
-	var gap: float = 10.0
+	var gap: float = float(clampi(int(round(vis.x * 0.022)), 7, 14))
+	var usable_w: float = minf(vis.x - float(side_margin * 2) - 4.0, 760.0)
 	var card_w: float = floor((usable_w - gap * float(cols - 1)) / float(cols))
-	card_w = clampf(card_w, 96.0, 186.0)
-	var card_h: float = round(card_w * 1.54)
+	card_w = clampf(card_w, 96.0, 192.0)
+	var card_h: float = round(card_w * 1.55)
 
 	var grid := GridContainer.new()
+	grid.name = "ThemeGrid"
 	grid.columns = cols
 	grid.add_theme_constant_override("h_separation", int(gap))
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.add_theme_constant_override("v_separation", int(round(gap * 1.15)))
 	scroll_center.add_child(grid)
 
+	var selected: String = str(gm.call("get_selected_theme")) if gm != null else "space"
+	var card_refs: Dictionary = {}
 	var first_focus: Control = null
-	var rebuild_ref := [Callable()]
-	var build_items := func() -> void:
-		for ch in grid.get_children():
-			ch.queue_free()
-		var selected: String = str(gm.call("get_selected_theme")) if gm != null else "space"
-		first_focus = null
-		for t in ThemeCatalog.all_themes():
-			var tid: String = str(t["id"])
-			var unlocked: bool = bool(gm.call("is_theme_unlocked", tid)) if gm != null else (tid == "space")
-			var is_sel: bool = tid == selected
-			var card_btn := Button.new()
-			card_btn.custom_minimum_size = Vector2(card_w, card_h)
-			card_btn.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-			card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			card_btn.focus_mode = Control.FOCUS_ALL
 
-			var base_st := UITheme.make_panel_style(
-				Color("#542DE2") if not unlocked else t["mid"],
-				Color.WHITE if is_sel else Color("#876DF5"),
-				18,
-				3 if is_sel else 1,
-				6 if is_sel else 2
-			)
-			card_btn.add_theme_stylebox_override("normal", base_st)
-			card_btn.add_theme_stylebox_override("hover", base_st)
-			card_btn.add_theme_stylebox_override("pressed", base_st)
-			var focus_st := base_st.duplicate() as StyleBoxFlat
-			focus_st.border_color = Color.WHITE
-			focus_st.set_border_width_all(3)
-			card_btn.add_theme_stylebox_override("focus", focus_st)
+	var update_selection_rings := func(new_sel: String) -> void:
+		for tid_k in card_refs.keys():
+			var rec: Dictionary = card_refs[tid_k]
+			var is_s := str(tid_k) == new_sel
+			var ring: Panel = rec["ring"]
+			var btn: Button = rec["btn"]
+			var unl: bool = bool(rec["unlocked"])
+			ring.visible = is_s
+			btn.set_meta(&"theme_selected", is_s)
+			var base_col: Color = Color("#5830E6") if not unl else (rec["mid"] as Color)
+			var st := UITheme.make_panel_style(base_col, Color.WHITE if is_s else Color("#8E77F5"), 18, 3 if is_s else 2, 6 if is_s else 2)
+			btn.add_theme_stylebox_override("normal", st)
+			btn.add_theme_stylebox_override("hover", st)
+			btn.add_theme_stylebox_override("pressed", st)
+
+	for t in ThemeCatalog.all_themes():
+		var tid: String = str(t["id"])
+		var unlocked: bool = bool(gm.call("is_theme_unlocked", tid)) if gm != null else (tid == "space")
+		var is_sel: bool = tid == selected
+		var card_btn := Button.new()
+		card_btn.name = "ThemeCard_%s" % tid
+		card_btn.custom_minimum_size = Vector2(card_w, card_h)
+		card_btn.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		card_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card_btn.focus_mode = Control.FOCUS_ALL
+		card_btn.set_meta(&"theme_id", tid)
+		card_btn.set_meta(&"theme_unlocked", unlocked)
+		card_btn.set_meta(&"theme_selected", is_sel)
+
+		var base_col: Color = Color("#5830E6") if not unlocked else (t["mid"] as Color)
+		var base_st := UITheme.make_panel_style(
+			base_col,
+			Color.WHITE if is_sel else Color("#8E77F5"),
+			18,
+			3 if is_sel else 2,
+			6 if is_sel else 2
+		)
+		card_btn.add_theme_stylebox_override("normal", base_st)
+		card_btn.add_theme_stylebox_override("hover", base_st)
+		card_btn.add_theme_stylebox_override("pressed", base_st)
+		var focus_st := base_st.duplicate() as StyleBoxFlat
+		focus_st.border_color = Color.WHITE
+		focus_st.set_border_width_all(3)
+		card_btn.add_theme_stylebox_override("focus", focus_st)
+		if not unlocked:
+			card_btn.set_meta(&"ui_sound_override", "ui_disabled")
+		UITheme.attach_press_bounce(card_btn)
+		grid.add_child(card_btn)
+		if first_focus == null:
+			first_focus = card_btn
+
+		var strip_h := clampf(card_h * 0.165, 28.0, 38.0)
+		if unlocked:
+			var prev_path := "res://assets/textures/themes/%s.png" % tid
+			if ResourceLoader.exists(prev_path):
+				var bg_art := UITheme.make_icon(prev_path, Vector2(card_w, card_h))
+				bg_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				card_btn.add_child(bg_art)
+		else:
+			var lock_fs := clampi(int(round(card_w * 0.125)), 12, 18)
+			var lock_lbl := UITheme.make_label(tr("Complete\n%d levels") % int(t["unlock_levels"]), lock_fs, Color.WHITE, 2)
+			lock_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			lock_lbl.offset_bottom = -strip_h
+			lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			card_btn.add_child(lock_lbl)
+
+		# Dark purple bottom name strip matching reference proportions
+		var strip := PanelContainer.new()
+		strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		strip.offset_top = -strip_h
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.18, 0.08, 0.48, 0.90), Color(0, 0, 0, 0), 0, 0))
+		card_btn.add_child(strip)
+		var name_fs := clampi(int(round(card_w * 0.112)), 11, 16)
+		var nm := UITheme.make_label(str(t["name"]), name_fs, Color.WHITE, 2)
+		strip.add_child(nm)
+
+		# Crisp white inner/outer frame highlight if active
+		var sel_ring := Panel.new()
+		sel_ring.name = "SelectedBorder"
+		sel_ring.visible = is_sel
+		sel_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		sel_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ring_st := StyleBoxFlat.new()
+		ring_st.draw_center = false
+		ring_st.border_color = Color.WHITE
+		ring_st.set_border_width_all(4)
+		ring_st.set_corner_radius_all(18)
+		sel_ring.add_theme_stylebox_override("panel", ring_st)
+		card_btn.add_child(sel_ring)
+
+		card_refs[tid] = {"btn": card_btn, "ring": sel_ring, "unlocked": unlocked, "mid": t["mid"]}
+		card_btn.pressed.connect(func() -> void:
+			if UITheme.is_scroll_drag_suppressing_tap(scroll):
+				return
 			if not unlocked:
-				card_btn.set_meta(&"ui_sound_override", "ui_disabled")
-			UITheme.attach_press_bounce(card_btn)
-			grid.add_child(card_btn)
-			if first_focus == null:
-				first_focus = card_btn
+				show_toast(tr("Complete %d levels to unlock %s!") % [int(t["unlock_levels"]), str(t["name"])])
+				return
+			if gm != null:
+				gm.call("select_theme", tid)
+			update_selection_rings.call(tid)
+		)
 
-			if unlocked:
-				var prev_path := "res://assets/textures/themes/%s.png" % tid
-				if ResourceLoader.exists(prev_path):
-					var bg_art := UITheme.make_icon(prev_path, Vector2(card_w, card_h))
-					bg_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-					bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-					card_btn.add_child(bg_art)
-			else:
-				var lock_lbl := UITheme.make_label("Complete\n%d levels" % int(t["unlock_levels"]), 15, Color.WHITE, 2)
-				lock_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-				lock_lbl.offset_bottom = -34
-				lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				card_btn.add_child(lock_lbl)
-
-			# Dark purple bottom name strip matching reference
-			var strip := PanelContainer.new()
-			strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-			strip.offset_top = -34
-			strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.16, 0.08, 0.42, 0.88), Color(0, 0, 0, 0), 0, 0))
-			card_btn.add_child(strip)
-			var nm := UITheme.make_label(str(t["name"]), 13, Color.WHITE, 2)
-			strip.add_child(nm)
-
-			# Crisp white inner/outer frame highlight if active
-			if is_sel:
-				var sel_ring := Panel.new()
-				sel_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-				sel_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				var ring_st := StyleBoxFlat.new()
-				ring_st.draw_center = false
-				ring_st.border_color = Color.WHITE
-				ring_st.set_border_width_all(3)
-				ring_st.set_corner_radius_all(18)
-				sel_ring.add_theme_stylebox_override("panel", ring_st)
-				card_btn.add_child(sel_ring)
-
-			card_btn.pressed.connect(func() -> void:
-				if not unlocked:
-					show_toast("Complete %d levels to unlock %s!" % [int(t["unlock_levels"]), str(t["name"])])
-					return
-				if gm != null:
-					gm.call("select_theme", tid)
-				rebuild_ref[0].call()
-			)
-	rebuild_ref[0] = build_items
-	build_items.call()
-
-	_stack.append({"overlay": overlay, "card": root_col, "tag": "themes_grid", "dismissible": true, "on_cancel": Callable()})
+	_stack.append({"overlay": overlay, "card": root_col, "tag": "themes_grid", "dismissible": true, "on_cancel": Callable(), "default_focus": first_focus})
 	modal_count_changed.emit(_stack.size())
 	var am_open := get_node_or_null("/root/AudioManager")
 	if am_open != null:
@@ -583,54 +871,8 @@ func show_themes_modal() -> void:
 
 
 func show_gallery_modal() -> void:
-	if _prevent_duplicate_open("gallery"):
-		return
-	var gm := get_node_or_null("/root/GameManager")
-	var dlg := _push_card("Gallery", 376.0, true, Callable(), "gallery")
-	var body: VBoxContainer = dlg["body"]
-
-	var cats: Array = gm.call("get_discovered_categories") if gm != null else []
-	var top_row := HBoxContainer.new()
-	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_row.add_theme_constant_override("separation", 10)
-	body.add_child(top_row)
-	top_row.add_child(UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(42, 42)))
-	top_row.add_child(UITheme.make_label("Discovered Categories: %d" % cats.size(), 16, Color("#9FE7FF"), 2))
-
-	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", UITheme.make_tray_style(22))
-	body.add_child(tray)
-	var tray_pad := MarginContainer.new()
-	tray_pad.add_theme_constant_override("margin_left", 14)
-	tray_pad.add_theme_constant_override("margin_right", 14)
-	tray_pad.add_theme_constant_override("margin_top", 14)
-	tray_pad.add_theme_constant_override("margin_bottom", 14)
-	tray.add_child(tray_pad)
-
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(280, 240)
-	tray_pad.add_child(scroll)
-	var flow := VBoxContainer.new()
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flow.add_theme_constant_override("separation", 8)
-	scroll.add_child(flow)
-	if cats.is_empty():
-		flow.add_child(UITheme.make_label("Complete levels to collect categories\nand discover cosmic themes!", 15, UITheme.COL_MUTED, 1))
-	else:
-		for cat_title in cats:
-			var pill := PanelContainer.new()
-			pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#5632D8"), UITheme.COL_PILL_BORDER, 14, 1))
-			var p_lbl := UITheme.make_label(str(cat_title), 15, Color.WHITE, 1)
-			pill.add_child(p_lbl)
-			flow.add_child(pill)
-
-	var themes_btn := UITheme.make_button("Open Themes Grid", "lavender", Vector2(228, 48), 16, 22)
-	themes_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	themes_btn.pressed.connect(func() -> void:
-		show_themes_modal()
-	)
-	body.add_child(themes_btn)
-	themes_btn.grab_focus()
+	## Gallery shortcut directly opens the 3-column Theme selection grid matching reference.
+	show_themes_modal()
 
 
 func show_lives_modal() -> void:
@@ -895,7 +1137,7 @@ func show_quit_confirm_modal(on_confirm_quit: Callable, on_keep_playing: Callabl
 	## Reference Quit Level confirmation (40.1-41s): "Quit Level?", large tray with 3D Heart-X + "You will lose 1 Life!", red "Quit" button.
 	if _prevent_duplicate_open("quit_confirm"):
 		return
-	var dlg := _push_card("Quit Level?", 360.0, true, on_keep_playing, "quit_confirm")
+	var dlg := _push_card(tr("Quit Level?"), 360.0, true, on_keep_playing, "quit_confirm")
 	var body: VBoxContainer = dlg["body"]
 
 	var tray := PanelContainer.new()
@@ -917,11 +1159,11 @@ func show_quit_confirm_modal(on_confirm_quit: Callable, on_keep_playing: Callabl
 	tray_col.add_child(ic_wrap)
 	ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(124, 124)))
 
-	var warn := UITheme.make_label("You will lose 1 Life!", 20, Color.WHITE, 3)
+	var warn := UITheme.make_label(tr("You will lose 1 Life!"), 20, Color.WHITE, 3)
 	tray_col.add_child(warn)
 
 	var acted := [false]
-	var quit_btn := UITheme.make_button("Quit", "coral", Vector2(246, 56), 24, 26)
+	var quit_btn := UITheme.make_button(tr("Quit"), "coral", Vector2(246, 56), 24, 26)
 	quit_btn.name = "ConfirmQuitButton"
 	quit_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	quit_btn.pressed.connect(func() -> void:
@@ -939,7 +1181,7 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 	## Reference Level Failed popup (41-43s): "Level N", tray with 3D Heart-X + "Level failed!", framed green "Retry".
 	if _prevent_duplicate_open("level_failed"):
 		return
-	var dlg := _push_card("Level %d" % lvl_num, 360.0, true, on_home, "level_failed")
+	var dlg := _push_card(tr("Level %d") % lvl_num, 360.0, true, on_home, "level_failed")
 	var body: VBoxContainer = dlg["body"]
 
 	var tray := PanelContainer.new()
@@ -961,11 +1203,11 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 	tray_col.add_child(ic_wrap)
 	ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(118, 118)))
 
-	var msg := UITheme.make_label("Level failed!", 21, Color.WHITE, 3)
+	var msg := UITheme.make_label(tr("Level failed!"), 21, Color.WHITE, 3)
 	tray_col.add_child(msg)
 
 	var acted := [false]
-	var retry_btn := UITheme.make_button("Retry", "framed_green", Vector2(246, 62), 25, 30)
+	var retry_btn := UITheme.make_button(tr("Retry"), "framed_green", Vector2(246, 62), 25, 30)
 	retry_btn.name = "FailedRetryButton"
 	retry_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	retry_btn.set_meta(&"ui_sound_override", "play_start")

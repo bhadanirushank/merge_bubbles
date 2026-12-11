@@ -16,6 +16,7 @@ var _top_row: HBoxContainer
 var _dock_panel: PanelContainer
 var _bottom_margin: MarginContainer
 var _moves_lbl: Label
+var _moves_title_lbl: Label
 var _moves_pill: PanelContainer
 var _level_lbl: Label
 var _goal_lbl: Label
@@ -47,6 +48,16 @@ func _ready() -> void:
 	_build_ui()
 	_apply_responsive_sizes()
 	resized.connect(_apply_responsive_sizes)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm != null:
+		gm.connect("settings_changed", Callable(self, "_on_settings_changed"))
+
+
+func _on_settings_changed() -> void:
+	if _moves_title_lbl != null:
+		_moves_title_lbl.text = tr("MOVES")
+	if _board_controller != null and not _board_controller.board.is_empty():
+		_level_lbl.text = tr("Level %d") % int(_board_controller.board.get("level_id", 1))
 
 
 func bind_board(bc: BoardController) -> void:
@@ -118,7 +129,7 @@ func update_board(board: Dictionary) -> void:
 	else:
 		_moves_lbl.add_theme_color_override("font_color", Color.WHITE)
 
-	_level_lbl.text = "Level %d" % lvl_num
+	_level_lbl.text = tr("Level %d") % lvl_num
 	_goal_lbl.text = "%d/%d" % [cleared, total]
 	var pct := clampf(float(cleared) / float(total), 0.0, 1.0)
 	var track_w := maxf(_progress_track.size.x - 4.0, 110.0)
@@ -275,7 +286,8 @@ func _build_ui() -> void:
 	moves_top.add_child(UITheme.make_icon("res://assets/textures/icon_arrows.png", Vector2(20, 20)))
 	_moves_lbl = UITheme.make_label("50", 23, Color.WHITE, 2)
 	moves_top.add_child(_moves_lbl)
-	moves_col.add_child(UITheme.make_label("MOVES", 9, Color.WHITE, 1))
+	_moves_title_lbl = UITheme.make_label(tr("MOVES"), 9, Color.WHITE, 1)
+	moves_col.add_child(_moves_title_lbl)
 
 	var left_spacer := Control.new()
 	left_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL

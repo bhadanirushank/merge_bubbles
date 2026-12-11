@@ -41,6 +41,23 @@ const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 static var _font_cache: Dictionary = {}
 static var _style_cache: Dictionary = {}
 static var _tex_cache: Dictionary = {}
+static var _fallback_fonts: Array[Font] = []
+
+
+static func _get_unicode_fallbacks() -> Array[Font]:
+	if not _fallback_fonts.is_empty():
+		return _fallback_fonts
+	var sf_lat := SystemFont.new()
+	sf_lat.font_names = PackedStringArray(["Noto Sans", "Segoe UI", "Roboto", "Arial", "sans-serif"])
+	sf_lat.font_weight = 700
+	var sf_jp := SystemFont.new()
+	sf_jp.font_names = PackedStringArray(["Noto Sans CJK JP", "Yu Gothic", "Meiryo", "MS Gothic", "sans-serif"])
+	sf_jp.font_weight = 700
+	var sf_kr := SystemFont.new()
+	sf_kr.font_names = PackedStringArray(["Noto Sans CJK KR", "Malgun Gothic", "Gulim", "sans-serif"])
+	sf_kr.font_weight = 700
+	_fallback_fonts = [sf_lat, sf_jp, sf_kr]
+	return _fallback_fonts
 
 
 static func get_rounded_font(weight: int = 700) -> Font:
@@ -54,6 +71,7 @@ static func get_rounded_font(weight: int = 700) -> Font:
 	fv.variation_opentype = {2003265652: clampi(weight, 300, 700), 2003072104: 100}
 	if weight >= 650:
 		fv.variation_embolden = 0.08
+	fv.fallbacks = _get_unicode_fallbacks()
 	_font_cache[weight] = fv
 	return fv
 
@@ -206,6 +224,21 @@ static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
 	return sb
 
 
+static func make_recessed_purple_tray_style(radius: int = 24) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#5E38EA")
+	sb.border_color = Color("#7E5CF6")
+	sb.border_width_top = 2
+	sb.border_width_left = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(radius)
+	sb.shadow_color = Color(0.14, 0.05, 0.45, 0.30)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 2)
+	return sb
+
+
 static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.08, variant: String = "") -> Dictionary:
 	var key := "tactile|%s|%s|%d|%.2f|%s" % [base.to_html(), lip.to_html(), radius, hover_boost, variant]
 	if _style_cache.has(key):
@@ -224,6 +257,12 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		if variant == "framed_green":
 			frame_c = Color("#EFEAFF")
 			frame_w = 5.5
+	elif variant == "blue":
+		top_c = Color("#76E6FF")
+		base = Color("#4CBAFF")
+		bot_c = Color("#3996F4")
+		lip = Color("#1B58A4")
+		rim_c = Color(0.90, 0.98, 1.0, 0.36)
 	elif variant == "coral":
 		top_c = COL_CORAL_TOP
 		bot_c = Color("#E8293A")
@@ -232,7 +271,7 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		bot_c = Color("#DFD6FF")
 		rim_c = Color(1.0, 1.0, 1.0, 0.72)
 
-	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "blue" or variant == "squircle_unlocked" or variant == "squircle_locked":
+	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "squircle_unlocked" or variant == "squircle_locked":
 		var n_sb := StyleBoxFlat.new()
 		n_sb.bg_color = base
 		n_sb.border_color = lip
@@ -351,11 +390,19 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_font_override("font", get_rounded_font(700))
 	if txt_col == Color.WHITE:
-		btn.add_theme_color_override("font_shadow_color", Color(0.08, 0.04, 0.25, 0.45))
+		var out_c := Color(0.08, 0.05, 0.20, 0.42)
+		var out_sz := 2
+		if variant == "blue":
+			out_c = Color(0.04, 0.16, 0.44, 0.58)
+			out_sz = 3
+		elif variant == "green" or variant == "framed_green":
+			out_c = Color(0.03, 0.24, 0.09, 0.62)
+			out_sz = 3
+		btn.add_theme_color_override("font_shadow_color", Color(0.06, 0.04, 0.22, 0.48))
 		btn.add_theme_constant_override("shadow_offset_x", 0)
 		btn.add_theme_constant_override("shadow_offset_y", 2)
-		btn.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.20, 0.38))
-		btn.add_theme_constant_override("outline_size", 2)
+		btn.add_theme_color_override("font_outline_color", out_c)
+		btn.add_theme_constant_override("outline_size", out_sz)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.focus_mode = Control.FOCUS_ALL
 	attach_press_bounce(btn)
@@ -429,8 +476,8 @@ static func attach_press_bounce(btn: BaseButton) -> void:
 			var override_key: String = str(btn.get_meta(&"ui_sound_override", "click"))
 			am.call("play_ui", override_key)
 		var hm := btn.get_node_or_null("/root/HapticManager")
-		if hm != null:
-			hm.call("pulse_ui")
+		if hm != null and hm.has_method("pulse_button"):
+			hm.call("pulse_button")
 		var tw := btn.create_tween()
 		tw.tween_property(btn, "scale", Vector2(0.95, 0.95), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	)
@@ -466,12 +513,149 @@ static func animate_modal_out(overlay: Control, card: Control, on_done: Callable
 	tw.finished.connect(on_done)
 
 
+static func fit_button_font_size(btn: Button, avail_w: float, max_fs: int, min_fs: int = 13) -> int:
+	if btn == null:
+		return max_fs
+	var f: Font = btn.get_theme_font("font")
+	if f == null:
+		f = get_rounded_font(700)
+	var usable_w := maxf(avail_w - 26.0, 48.0)
+	var chosen := max_fs
+	while chosen > min_fs:
+		var sz := f.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, chosen)
+		if sz.x <= usable_w:
+			break
+		chosen -= 1
+	btn.add_theme_font_size_override("font_size", chosen)
+	return chosen
+
+
 static func get_modal_width(vis_w: float, preferred: float = 368.0) -> float:
 	if vis_w <= 1.0:
 		vis_w = 540.0
 	if vis_w >= 680.0:
-		return clampf(preferred * 1.12, 340.0, minf(vis_w * 0.64, 468.0))
-	return clampf(vis_w * 0.87, 292.0, minf(preferred + 40.0, vis_w - 26.0))
+		return clampf(preferred * 1.12, 340.0, minf(vis_w * 0.64, 520.0))
+	if preferred >= 400.0:
+		return clampf(vis_w * 0.92, 300.0, minf(preferred + 60.0, vis_w - 18.0))
+	return clampf(vis_w * 0.88, 292.0, minf(preferred + 40.0, vis_w - 24.0))
+
+
+static func attach_kinetic_scroll(scroll: ScrollContainer) -> void:
+	if scroll == null or scroll.has_meta(&"kinetic_wired"):
+		return
+	scroll.set_meta(&"kinetic_wired", true)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.follow_focus = false
+	var helper := _KineticScrollHelper.new()
+	helper.bind_scroll(scroll)
+	scroll.add_child(helper)
+
+
+static func is_scroll_drag_suppressing_tap(scroll: ScrollContainer) -> bool:
+	if scroll == null:
+		return false
+	if bool(scroll.get_meta(&"kinetic_dragging", false)):
+		return true
+	var last_ms: int = int(scroll.get_meta(&"last_drag_ms", -999999))
+	return (Time.get_ticks_msec() - last_ms) < 200
+
+
+class _KineticScrollHelper extends Node:
+	var _scroll: ScrollContainer
+	var _pressed := false
+	var _dragging := false
+	var _start_y := 0.0
+	var _last_y := 0.0
+	var _start_scroll_y := 0.0
+	var _vel_y := 0.0
+	var _scroll_f := 0.0
+	var _active_touch_idx := -1
+
+	func bind_scroll(s: ScrollContainer) -> void:
+		_scroll = s
+
+	func _input(event: InputEvent) -> void:
+		if _scroll == null or not _scroll.is_visible_in_tree():
+			return
+		var rect: Rect2 = _scroll.get_global_rect()
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP and rect.has_point(mb.position):
+				_vel_y = -420.0
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and rect.has_point(mb.position):
+				_vel_y = 420.0
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					if rect.has_point(mb.position):
+						_begin_drag(mb.position.y)
+				elif _pressed:
+					_end_drag()
+		elif event is InputEventMouseMotion and _pressed:
+			var mm := event as InputEventMouseMotion
+			_update_drag(mm.position.y)
+		elif event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.pressed and _active_touch_idx == -1 and rect.has_point(st.position):
+				_active_touch_idx = st.index
+				_begin_drag(st.position.y)
+			elif not st.pressed and st.index == _active_touch_idx:
+				_active_touch_idx = -1
+				_end_drag()
+		elif event is InputEventScreenDrag:
+			var sd := event as InputEventScreenDrag
+			if sd.index == _active_touch_idx and _pressed:
+				_update_drag(sd.position.y)
+
+	func _begin_drag(y: float) -> void:
+		_pressed = true
+		_dragging = false
+		_start_y = y
+		_last_y = y
+		_start_scroll_y = float(_scroll.scroll_vertical)
+		_scroll_f = _start_scroll_y
+		_vel_y = 0.0
+		_scroll.set_meta(&"kinetic_dragging", false)
+
+	func _update_drag(y: float) -> void:
+		var total_dy := y - _start_y
+		if not _dragging and absf(total_dy) > 9.0:
+			_dragging = true
+			_scroll.set_meta(&"kinetic_dragging", true)
+			_scroll.set_meta(&"last_drag_ms", Time.get_ticks_msec())
+		if _dragging:
+			var step_dy := y - _last_y
+			var dt := maxf(get_process_delta_time(), 0.008)
+			_vel_y = lerpf(_vel_y, -step_dy / dt, 0.55)
+			_scroll_f = clampf(_start_scroll_y - total_dy, 0.0, _max_scroll_y())
+			_scroll.scroll_vertical = int(round(_scroll_f))
+			_scroll.set_meta(&"last_drag_ms", Time.get_ticks_msec())
+		_last_y = y
+
+	func _end_drag() -> void:
+		if _dragging:
+			_scroll.set_meta(&"last_drag_ms", Time.get_ticks_msec())
+		_pressed = false
+		_dragging = false
+		_scroll.set_meta(&"kinetic_dragging", false)
+
+	func _max_scroll_y() -> float:
+		var vbar := _scroll.get_v_scroll_bar()
+		if vbar != null:
+			return maxf(vbar.max_value - vbar.page, 0.0)
+		return 0.0
+
+	func _process(delta: float) -> void:
+		if _scroll == null or _pressed:
+			return
+		if absf(_vel_y) > 8.0:
+			_scroll_f = clampf(float(_scroll.scroll_vertical) + _vel_y * delta, 0.0, _max_scroll_y())
+			_scroll.scroll_vertical = int(round(_scroll_f))
+			_vel_y *= exp(-7.5 * delta)
+			if _scroll_f <= 0.0 or _scroll_f >= _max_scroll_y():
+				_vel_y = 0.0
+		else:
+			_vel_y = 0.0
 
 
 static func format_mmss(total_seconds: int) -> String:

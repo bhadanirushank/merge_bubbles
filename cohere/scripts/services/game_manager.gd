@@ -65,6 +65,7 @@ func load_from_disk() -> void:
 	state["hearts"] = int(_heart_state["hearts"])
 	state["last_heart_refill_unix"] = int(_heart_state["last_refill_unix"])
 	_apply_audio_settings()
+	Localization.apply_language(str(get_setting("language", "English")))
 	emit_all()
 
 
@@ -327,6 +328,8 @@ func get_setting(key: String, fallback: Variant = true) -> Variant:
 
 
 func set_setting(key: String, value: Variant) -> void:
+	if key == "language":
+		value = Localization.apply_language(str(value))
 	state["settings"][key] = value
 	_apply_audio_settings()
 	settings_changed.emit()

@@ -191,9 +191,16 @@ func _on_economy_changed(_arg: Variant = null) -> void:
 
 
 func _on_modal_count_changed(count: int) -> void:
-	_board_controller.lock_input(count > 0 or current_screen != "game")
+	var bg_blocked := count > 0
+	_board_controller.lock_input(bg_blocked or current_screen != "game")
 	if _tutorial_controller != null:
-		_tutorial_controller.set_modal_blocked(count > 0 or current_screen != "game")
+		_tutorial_controller.set_modal_blocked(bg_blocked or current_screen != "game")
+	if _home_view != null:
+		_home_view.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
+		_home_view.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
+	if _game_hud != null:
+		_game_hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
+		_game_hud.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
 
 
 func show_splash(duration_sec: float = 1.35) -> void:
@@ -289,7 +296,7 @@ func _on_home_play_pressed() -> void:
 func _on_leaderboard_pressed() -> void:
 	var lvl: int = int(_gm.call("get_current_level_number")) if _gm != null else 1
 	if lvl < 21:
-		_modals.show_center_notice("Reach level 21 to unlock\nLeaderboard")
+		_modals.show_center_notice(tr("Reach level 21 to unlock\nLeaderboard"))
 	else:
 		_modals.show_profile_modal()
 

@@ -32,6 +32,7 @@ var _coins_lbl: Label
 var _gear_btn: Button
 var _play_btn: Button
 var _gal_btn: Button
+var _gal_pill_lbl: Label
 var _lb_btn: Button
 var _lb_badge_lbl: Label
 var _lb_lock_ic: TextureRect
@@ -54,6 +55,7 @@ func _ready() -> void:
 		_gm.connect("hearts_changed", Callable(self, "_on_hearts_updated"))
 		_gm.connect("progression_changed", Callable(self, "_on_economy_updated"))
 		_gm.connect("theme_changed", Callable(self, "_on_economy_updated"))
+		_gm.connect("settings_changed", Callable(self, "_on_economy_updated"))
 	resized.connect(_apply_responsive_layout)
 	refresh()
 	call_deferred("_apply_responsive_layout")
@@ -73,12 +75,14 @@ func refresh() -> void:
 
 	_coins_lbl.text = str(coins)
 	_hearts_lbl.text = str(hearts)
-	_hearts_timer_lbl.text = "Full" if hearts >= max_h else UITheme.format_mmss(secs)
-	_play_btn.text = "Level %d" % lvl_num
+	_hearts_timer_lbl.text = tr("Full") if hearts >= max_h else UITheme.format_mmss(secs)
+	_play_btn.text = tr("Level %d") % lvl_num
 	if _prof_badge_lbl != null:
-		_prof_badge_lbl.text = "Hub" if unlocked_social else "Lvl 21"
+		_prof_badge_lbl.text = tr("Hub") if unlocked_social else (tr("Lvl %d") % 21)
+	if _gal_pill_lbl != null:
+		_gal_pill_lbl.text = tr("Gallery")
 	if _lb_badge_lbl != null:
-		_lb_badge_lbl.text = "Rank" if unlocked_social else "Lvl 21"
+		_lb_badge_lbl.text = tr("Rank") if unlocked_social else (tr("Lvl %d") % 21)
 	if _lb_lock_ic != null:
 		_lb_lock_ic.visible = not unlocked_social
 
@@ -318,7 +322,8 @@ func _build_ui() -> void:
 	gal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gal_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EBE5FF"), Color("#9F91E8"), 12, 1, 4))
 	_gal_btn.add_child(gal_pill)
-	gal_pill.add_child(UITheme.make_label("Gallery", 12, UITheme.COL_INDIGO_TEXT, 0))
+	_gal_pill_lbl = UITheme.make_label(tr("Gallery"), 12, UITheme.COL_INDIGO_TEXT, 0)
+	gal_pill.add_child(_gal_pill_lbl)
 
 	# Center Primary Play Level Button (~48% screen width)
 	var play_holder := CenterContainer.new()

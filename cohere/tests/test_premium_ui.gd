@@ -42,7 +42,7 @@ func _run() -> void:
 		st["coins"] = 1500
 		st["hearts"] = 4
 		st["last_heart_refill_unix"] = now_u - 3
-		st["unlocked_themes"] = ["space", "cloudy_blue"]
+		st["unlocked_themes"] = ["coral_lagoon", "lost_atlantis"]
 		st["completed_levels"] = {"0": 1}
 		gm.set("state", st)
 		gm.set("_heart_state", HeartRules.init_with_data(4, now_u - 3, now_u))
@@ -107,19 +107,19 @@ func _run() -> void:
 			continue
 		if tb.custom_minimum_size.y >= 120.0:
 			for lbl in tb.find_children("", "Label", true, false):
-				if (lbl as Label).text == "Cloudy Blue":
+				if (lbl as Label).text == "Lost Atlantis":
 					unlocked_btn = tb as Button
-				elif (lbl as Label).text == "Golden Coast":
+				elif (lbl as Label).text == "Jellyfish Forest":
 					locked_btn = tb as Button
-	_check(unlocked_btn != null and locked_btn != null, "Theme grid renders unlocked & locked portrait cards")
+	_check(unlocked_btn != null and locked_btn != null, "Theme grid renders unlocked & locked Ocean portrait cards")
 	if unlocked_btn != null:
 		unlocked_btn.emit_signal("pressed")
 		await _wait_seconds(0.05)
-		_check(str(gm.call("get_selected_theme")) == "cloudy_blue", "Selecting unlocked Cloudy Blue theme persists in GameManager")
+		_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Selecting unlocked Lost Atlantis theme persists in GameManager")
 	if locked_btn != null:
 		locked_btn.emit_signal("pressed")
 		await _wait_seconds(0.05)
-		_check(str(gm.call("get_selected_theme")) == "cloudy_blue", "Locked theme tap must NOT overwrite active theme")
+		_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Locked theme tap must NOT overwrite active theme")
 	modals.close_all()
 	await _wait_seconds(0.05)
 

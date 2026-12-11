@@ -45,6 +45,9 @@ reports/category_title_fix/after_frames/
 reports/gallery_settings_refinement/ref_frames/
 reports/gallery_settings_refinement/before_frames/
 reports/gallery_settings_refinement/after_frames/
+reports/ocean_kingdom_transformation/raw_gen/
+reports/ocean_kingdom_transformation/before_frames/
+reports/ocean_kingdom_transformation/after_frames/
 *.apk
 *.aab
 *.mp4

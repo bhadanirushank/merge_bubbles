@@ -28,8 +28,8 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"compass": false,
 		},
 		"tutorials_seen": {},
-		"unlocked_themes": ["space"],
-		"selected_theme": "space",
+		"unlocked_themes": [ThemeCatalog.DEFAULT_THEME_ID],
+		"selected_theme": ThemeCatalog.DEFAULT_THEME_ID,
 		"discovered_categories": [],
 		"settings": {
 			"music": true,
@@ -111,16 +111,17 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 	if raw.get("unlocked_themes") is Array:
 		var themes: Array = []
 		for t in raw["unlocked_themes"]:
-			var ts: String = str(t)
+			var ts: String = ThemeCatalog.migrate_theme_id(str(t))
 			if ts != "" and not themes.has(ts):
 				themes.append(ts)
-		if not themes.has("space"):
-			themes.insert(0, "space")
+		if not themes.has(ThemeCatalog.DEFAULT_THEME_ID):
+			themes.insert(0, ThemeCatalog.DEFAULT_THEME_ID)
 		out["unlocked_themes"] = themes
 
-	out["selected_theme"] = str(raw.get("selected_theme", "space"))
+	var sel_raw := str(raw.get("selected_theme", ThemeCatalog.DEFAULT_THEME_ID))
+	out["selected_theme"] = ThemeCatalog.migrate_theme_id(sel_raw)
 	if not (out["unlocked_themes"] as Array).has(out["selected_theme"]):
-		out["selected_theme"] = "space"
+		out["selected_theme"] = ThemeCatalog.DEFAULT_THEME_ID
 
 	if raw.get("discovered_categories") is Array:
 		out["discovered_categories"] = (raw["discovered_categories"] as Array).duplicate()

@@ -164,9 +164,9 @@ func _run() -> void:
 
 	var tex_dir := ProjectSettings.globalize_path("res://assets/textures")
 	var jobs := [
-		{"kind": 0, "col": Color("#5935D9"), "path": tex_dir.path_join("icon_music.png")},
-		{"kind": 1, "col": Color("#5935D9"), "path": tex_dir.path_join("icon_sfx.png")},
-		{"kind": 2, "col": Color("#5935D9"), "path": tex_dir.path_join("icon_haptics.png")},
+		{"kind": 0, "col": Color("#087F96"), "path": tex_dir.path_join("icon_music.png")},
+		{"kind": 1, "col": Color("#087F96"), "path": tex_dir.path_join("icon_sfx.png")},
+		{"kind": 2, "col": Color("#087F96"), "path": tex_dir.path_join("icon_haptics.png")},
 		{"kind": 3, "col": Color.WHITE, "path": tex_dir.path_join("icon_support.png")},
 	]
 	for j in jobs:

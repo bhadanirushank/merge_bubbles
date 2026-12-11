@@ -1,47 +1,72 @@
 class_name ThemeCatalog
 extends RefCounted
 
-## Unlockable cosmic & sky themes with original palettes (30 themes across 0–2,300 levels).
+## Unlockable Ocean Kingdom underwater worlds across 0–2,300 levels.
+## First 6 flagship worlds include painted portrait illustrations plus shader ambience;
+## additional higher-milestone ocean trenches keep deep-level rewards & save compatibility intact.
+
+const DEFAULT_THEME_ID := "coral_lagoon"
+
+const LEGACY_THEME_MIGRATION := {
+	"space": "coral_lagoon",
+	"cloudy_blue": "lost_atlantis",
+	"golden_coast": "jellyfish_forest",
+	"violet_sky": "treasure_bay",
+	"blue_beam": "pearl_cavern",
+	"blush_dawn": "midnight_ocean",
+}
+
+
+static func migrate_theme_id(raw_id: String) -> String:
+	var tid := raw_id.strip_edges()
+	if LEGACY_THEME_MIGRATION.has(tid):
+		return str(LEGACY_THEME_MIGRATION[tid])
+	for t in all_themes():
+		if str(t["id"]) == tid:
+			return tid
+	return DEFAULT_THEME_ID
+
 
 static func all_themes() -> Array[Dictionary]:
 	return [
-		{"id": "space", "name": "Space", "unlock_levels": 0, "top": Color(0.018, 0.048, 0.125), "mid": Color(0.032, 0.145, 0.275), "glow": Color(0.058, 0.255, 0.415), "stars": Color(0.92, 0.96, 1.0)},
-		{"id": "cloudy_blue", "name": "Cloudy Blue", "unlock_levels": 10, "top": Color(0.055, 0.165, 0.380), "mid": Color(0.110, 0.310, 0.580), "glow": Color(0.240, 0.520, 0.800), "stars": Color(0.95, 0.98, 1.0)},
-		{"id": "golden_coast", "name": "Golden Coast", "unlock_levels": 20, "top": Color(0.125, 0.085, 0.215), "mid": Color(0.285, 0.155, 0.245), "glow": Color(0.560, 0.310, 0.220), "stars": Color(1.0, 0.91, 0.72)},
-		{"id": "violet_sky", "name": "Violet Sky", "unlock_levels": 35, "top": Color(0.085, 0.040, 0.210), "mid": Color(0.195, 0.095, 0.385), "glow": Color(0.360, 0.190, 0.580), "stars": Color(0.94, 0.86, 1.0)},
-		{"id": "blue_beam", "name": "Blue Beam", "unlock_levels": 60, "top": Color(0.020, 0.095, 0.220), "mid": Color(0.045, 0.220, 0.420), "glow": Color(0.110, 0.430, 0.650), "stars": Color(0.80, 0.97, 1.0)},
-		{"id": "emerald_fields", "name": "Emerald Fields", "unlock_levels": 80, "top": Color(0.025, 0.115, 0.125), "mid": Color(0.045, 0.235, 0.225), "glow": Color(0.110, 0.410, 0.340), "stars": Color(0.84, 1.0, 0.92)},
-		{"id": "blush_dawn", "name": "Blush Dawn", "unlock_levels": 100, "top": Color(0.150, 0.065, 0.180), "mid": Color(0.310, 0.120, 0.265), "glow": Color(0.520, 0.230, 0.350), "stars": Color(1.0, 0.88, 0.94)},
-		{"id": "twilight_mist", "name": "Twilight Mist", "unlock_levels": 130, "top": Color(0.055, 0.060, 0.165), "mid": Color(0.120, 0.135, 0.310), "glow": Color(0.240, 0.260, 0.480), "stars": Color(0.90, 0.92, 1.0)},
-		{"id": "foggy_forest", "name": "Foggy Forest", "unlock_levels": 160, "top": Color(0.035, 0.095, 0.095), "mid": Color(0.075, 0.185, 0.165), "glow": Color(0.155, 0.305, 0.255), "stars": Color(0.86, 0.96, 0.88)},
-		{"id": "neon_haze", "name": "Neon Haze", "unlock_levels": 200, "top": Color(0.080, 0.025, 0.220), "mid": Color(0.180, 0.065, 0.410), "glow": Color(0.380, 0.160, 0.640), "stars": Color(0.92, 0.88, 1.0)},
-		{"id": "night_harbor", "name": "Night Harbor", "unlock_levels": 250, "top": Color(0.015, 0.055, 0.150), "mid": Color(0.035, 0.135, 0.295), "glow": Color(0.090, 0.265, 0.460), "stars": Color(0.86, 0.95, 1.0)},
-		{"id": "moonlit_bay", "name": "Moonlit Bay", "unlock_levels": 310, "top": Color(0.045, 0.080, 0.195), "mid": Color(0.095, 0.175, 0.365), "glow": Color(0.195, 0.350, 0.560), "stars": Color(0.95, 0.98, 1.0)},
-		{"id": "solar_flare", "name": "Solar Flare", "unlock_levels": 370, "top": Color(0.165, 0.055, 0.125), "mid": Color(0.335, 0.115, 0.185), "glow": Color(0.580, 0.265, 0.210), "stars": Color(1.0, 0.92, 0.78)},
-		{"id": "crystal_reef", "name": "Crystal Reef", "unlock_levels": 440, "top": Color(0.015, 0.125, 0.215), "mid": Color(0.040, 0.265, 0.390), "glow": Color(0.120, 0.485, 0.590), "stars": Color(0.84, 1.0, 0.98)},
-		{"id": "aurora_veil", "name": "Aurora Veil", "unlock_levels": 520, "top": Color(0.025, 0.090, 0.185), "mid": Color(0.055, 0.240, 0.320), "glow": Color(0.145, 0.490, 0.435), "stars": Color(0.88, 1.0, 0.92)},
-		{"id": "velvet_dusk", "name": "Velvet Dusk", "unlock_levels": 600, "top": Color(0.105, 0.035, 0.195), "mid": Color(0.225, 0.085, 0.345), "glow": Color(0.415, 0.185, 0.495), "stars": Color(0.98, 0.88, 0.98)},
-		{"id": "jade_glow", "name": "Jade Glow", "unlock_levels": 700, "top": Color(0.020, 0.110, 0.115), "mid": Color(0.045, 0.245, 0.205), "glow": Color(0.115, 0.455, 0.325), "stars": Color(0.86, 1.0, 0.90)},
-		{"id": "deep_abyss", "name": "Deep Abyss", "unlock_levels": 800, "top": Color(0.012, 0.028, 0.105), "mid": Color(0.028, 0.075, 0.225), "glow": Color(0.065, 0.175, 0.390), "stars": Color(0.88, 0.94, 1.0)},
-		{"id": "summer_drift", "name": "Summer Drift", "unlock_levels": 900, "top": Color(0.065, 0.145, 0.320), "mid": Color(0.135, 0.285, 0.510), "glow": Color(0.275, 0.490, 0.720), "stars": Color(0.98, 0.96, 0.88)},
-		{"id": "amber_nebula", "name": "Amber Nebula", "unlock_levels": 1020, "top": Color(0.140, 0.075, 0.165), "mid": Color(0.295, 0.165, 0.235), "glow": Color(0.540, 0.335, 0.225), "stars": Color(1.0, 0.93, 0.76)},
-		{"id": "starlight_sea", "name": "Starlight Sea", "unlock_levels": 1140, "top": Color(0.022, 0.070, 0.195), "mid": Color(0.050, 0.170, 0.375), "glow": Color(0.125, 0.355, 0.595), "stars": Color(0.90, 0.98, 1.0)},
-		{"id": "pink_cosmos", "name": "Pink Cosmos", "unlock_levels": 1280, "top": Color(0.145, 0.045, 0.195), "mid": Color(0.305, 0.105, 0.340), "glow": Color(0.545, 0.225, 0.475), "stars": Color(1.0, 0.90, 0.96)},
-		{"id": "cobalt_prism", "name": "Cobalt Prism", "unlock_levels": 1420, "top": Color(0.025, 0.065, 0.240), "mid": Color(0.060, 0.155, 0.455), "glow": Color(0.145, 0.345, 0.710), "stars": Color(0.90, 0.95, 1.0)},
-		{"id": "silver_comet", "name": "Silver Comet", "unlock_levels": 1560, "top": Color(0.050, 0.070, 0.160), "mid": Color(0.120, 0.155, 0.295), "glow": Color(0.255, 0.310, 0.495), "stars": Color(0.96, 0.98, 1.0)},
-		{"id": "crimson_pulse", "name": "Crimson Pulse", "unlock_levels": 1700, "top": Color(0.155, 0.035, 0.140), "mid": Color(0.315, 0.080, 0.245), "glow": Color(0.555, 0.175, 0.355), "stars": Color(1.0, 0.88, 0.90)},
-		{"id": "glacial_arc", "name": "Glacial Arc", "unlock_levels": 1850, "top": Color(0.025, 0.130, 0.240), "mid": Color(0.065, 0.285, 0.455), "glow": Color(0.165, 0.525, 0.695), "stars": Color(0.92, 1.0, 1.0)},
-		{"id": "mystic_crown", "name": "Mystic Crown", "unlock_levels": 2000, "top": Color(0.095, 0.035, 0.235), "mid": Color(0.215, 0.085, 0.455), "glow": Color(0.415, 0.205, 0.695), "stars": Color(0.96, 0.90, 1.0)},
-		{"id": "astral_horizon", "name": "Astral Horizon", "unlock_levels": 2150, "top": Color(0.030, 0.085, 0.215), "mid": Color(0.075, 0.215, 0.415), "glow": Color(0.185, 0.435, 0.655), "stars": Color(0.94, 0.98, 1.0)},
-		{"id": "zenith_bloom", "name": "Zenith Bloom", "unlock_levels": 2225, "top": Color(0.115, 0.045, 0.220), "mid": Color(0.255, 0.110, 0.395), "glow": Color(0.480, 0.245, 0.595), "stars": Color(1.0, 0.92, 0.98)},
-		{"id": "celestial_vault", "name": "Celestial Vault", "unlock_levels": 2300, "top": Color(0.025, 0.060, 0.180), "mid": Color(0.075, 0.185, 0.385), "glow": Color(0.210, 0.445, 0.695), "stars": Color(0.98, 0.98, 1.0)},
+		{"id": "coral_lagoon", "name": "Coral Lagoon", "unlock_levels": 0, "preview_tex": "res://assets/textures/themes/coral_lagoon.png", "top": Color("#0A8EA4"), "mid": Color("#074E6B"), "glow": Color("#42D9D0"), "stars": Color("#E9FFF8")},
+		{"id": "lost_atlantis", "name": "Lost Atlantis", "unlock_levels": 10, "preview_tex": "res://assets/textures/themes/lost_atlantis.png", "top": Color("#0B7894"), "mid": Color("#053B56"), "glow": Color("#38CFC7"), "stars": Color("#FFE0A3")},
+		{"id": "jellyfish_forest", "name": "Jellyfish Forest", "unlock_levels": 20, "preview_tex": "res://assets/textures/themes/jellyfish_forest.png", "top": Color("#065874"), "mid": Color("#042D46"), "glow": Color("#FF8D91"), "stars": Color("#42D9D0")},
+		{"id": "treasure_bay", "name": "Treasure Bay", "unlock_levels": 35, "preview_tex": "res://assets/textures/themes/treasure_bay.png", "top": Color("#0B8B9E"), "mid": Color("#054863"), "glow": Color("#FFE0A3"), "stars": Color("#E9FFF8")},
+		{"id": "pearl_cavern", "name": "Pearl Cavern", "unlock_levels": 60, "preview_tex": "res://assets/textures/themes/pearl_cavern.png", "top": Color("#055272"), "mid": Color("#042B43"), "glow": Color("#5AEBE2"), "stars": Color("#FFE0A3")},
+		{"id": "emerald_fields", "name": "Seafoam Shelf", "unlock_levels": 80, "preview_tex": "", "top": Color("#077D7D"), "mid": Color("#043E46"), "glow": Color("#2EDAC6"), "stars": Color("#E9FFF8")},
+		{"id": "midnight_ocean", "name": "Midnight Ocean", "unlock_levels": 100, "preview_tex": "res://assets/textures/themes/midnight_ocean.png", "top": Color("#032238"), "mid": Color("#062D46"), "glow": Color("#34C4C2"), "stars": Color("#42D9D0")},
+		{"id": "twilight_mist", "name": "Sapphire Current", "unlock_levels": 130, "preview_tex": "", "top": Color("#084D76"), "mid": Color("#05284A"), "glow": Color("#49BCE8"), "stars": Color("#E9FFF8")},
+		{"id": "foggy_forest", "name": "Kelp Sanctuary", "unlock_levels": 160, "preview_tex": "", "top": Color("#066368"), "mid": Color("#04323C"), "glow": Color("#44CFAF"), "stars": Color("#D8FFF4")},
+		{"id": "neon_haze", "name": "Siren Glow", "unlock_levels": 200, "preview_tex": "", "top": Color("#08547E"), "mid": Color("#052B4E"), "glow": Color("#FF8D91"), "stars": Color("#42D9D0")},
+		{"id": "night_harbor", "name": "Night Harbor", "unlock_levels": 250, "preview_tex": "", "top": Color("#043354"), "mid": Color("#052039"), "glow": Color("#2C9EC6"), "stars": Color("#C9F7FA")},
+		{"id": "moonlit_bay", "name": "Moonlit Cove", "unlock_levels": 310, "preview_tex": "", "top": Color("#07527A"), "mid": Color("#062B4D"), "glow": Color("#55C8EE"), "stars": Color("#FFE0A3")},
+		{"id": "solar_flare", "name": "Sunlit Shallows", "unlock_levels": 370, "preview_tex": "", "top": Color("#0E8999"), "mid": Color("#074E64"), "glow": Color("#FFD88A"), "stars": Color("#FFF5D6")},
+		{"id": "crystal_reef", "name": "Crystal Reef", "unlock_levels": 440, "preview_tex": "", "top": Color("#087690"), "mid": Color("#043C54"), "glow": Color("#42D9D0"), "stars": Color("#E9FFF8")},
+		{"id": "aurora_veil", "name": "Tidal Aurora", "unlock_levels": 520, "preview_tex": "", "top": Color("#066A78"), "mid": Color("#053348"), "glow": Color("#45E4C3"), "stars": Color("#E9FFF8")},
+		{"id": "velvet_dusk", "name": "Twilight Atoll", "unlock_levels": 600, "preview_tex": "", "top": Color("#0A5878"), "mid": Color("#072D49"), "glow": Color("#F5959E"), "stars": Color("#FFE0A3")},
+		{"id": "jade_glow", "name": "Jade Lagoon", "unlock_levels": 700, "preview_tex": "", "top": Color("#067570"), "mid": Color("#03383F"), "glow": Color("#3CE0BA"), "stars": Color("#E9FFF8")},
+		{"id": "deep_abyss", "name": "Deep Abyss", "unlock_levels": 800, "preview_tex": "", "top": Color("#032842"), "mid": Color("#03192D"), "glow": Color("#2AA2C2"), "stars": Color("#9CEFF5")},
+		{"id": "summer_drift", "name": "Turquoise Drift", "unlock_levels": 900, "preview_tex": "", "top": Color("#0C8DA0"), "mid": Color("#064E6B"), "glow": Color("#50E2D4"), "stars": Color("#E9FFF8")},
+		{"id": "amber_nebula", "name": "Amber Reef", "unlock_levels": 1020, "preview_tex": "", "top": Color("#0B6C82"), "mid": Color("#07364F"), "glow": Color("#F6C374"), "stars": Color("#FFE0A3")},
+		{"id": "starlight_sea", "name": "Bioluminescent Bay", "unlock_levels": 1140, "preview_tex": "", "top": Color("#05486A"), "mid": Color("#042642"), "glow": Color("#42D9D0"), "stars": Color("#E9FFF8")},
+		{"id": "pink_cosmos", "name": "Coral Garden", "unlock_levels": 1280, "preview_tex": "", "top": Color("#0A627E"), "mid": Color("#063350"), "glow": Color("#FF8D91"), "stars": Color("#FFE0A3")},
+		{"id": "cobalt_prism", "name": "Cobalt Trench", "unlock_levels": 1420, "preview_tex": "", "top": Color("#054470"), "mid": Color("#042347"), "glow": Color("#3DBDF2"), "stars": Color("#E9FFF8")},
+		{"id": "silver_comet", "name": "Pearl Tide", "unlock_levels": 1560, "preview_tex": "", "top": Color("#085C78"), "mid": Color("#052E44"), "glow": Color("#99EAE6"), "stars": Color("#FFFFFF")},
+		{"id": "crimson_pulse", "name": "Anemone Bloom", "unlock_levels": 1700, "preview_tex": "", "top": Color("#095B74"), "mid": Color("#062C42"), "glow": Color("#FA7C87"), "stars": Color("#FFE0A3")},
+		{"id": "glacial_arc", "name": "Arctic Fjord", "unlock_levels": 1850, "preview_tex": "", "top": Color("#097E96"), "mid": Color("#043E57"), "glow": Color("#63EDF2"), "stars": Color("#E9FFF8")},
+		{"id": "mystic_crown", "name": "Poseidon Vault", "unlock_levels": 2000, "preview_tex": "", "top": Color("#075274"), "mid": Color("#052845"), "glow": Color("#F5C97B"), "stars": Color("#42D9D0")},
+		{"id": "astral_horizon", "name": "Azure Horizon", "unlock_levels": 2150, "preview_tex": "", "top": Color("#0A7B96"), "mid": Color("#053D5A"), "glow": Color("#4CE3DA"), "stars": Color("#E9FFF8")},
+		{"id": "zenith_bloom", "name": "Sunken Crown", "unlock_levels": 2225, "preview_tex": "", "top": Color("#086684"), "mid": Color("#05304A"), "glow": Color("#FFA0A3"), "stars": Color("#FFE0A3")},
+		{"id": "celestial_vault", "name": "Ocean Kingdom", "unlock_levels": 2300, "preview_tex": "", "top": Color("#0A8A9E"), "mid": Color("#062D46"), "glow": Color("#42D9D0"), "stars": Color("#FFE0A3")},
 	]
 
 
 static func get_theme(theme_id: String) -> Dictionary:
+	var canonical := migrate_theme_id(theme_id)
 	var list: Array[Dictionary] = all_themes()
 	for t in list:
-		if str(t["id"]) == theme_id:
+		if str(t["id"]) == canonical:
 			return t
 	return list[0]
 

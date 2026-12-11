@@ -1,40 +1,47 @@
 class_name UITheme
 extends RefCounted
 
-## Centralized Commercial Cosmic Glass & Tactile 3D UI Design System for Cohere.
-## Uses statically cached 9-slice gradient textures with top bevel highlights,
-## dimensional lower lips, soft ambient shadows, and rounded bold typography.
+## Centralized Ocean Kingdom Translucent Glass & Tactile 3D UI Design System.
+## Built on the locked Ocean Kingdom palette (#062D46, #087F96, #42D9D0, #FFE0A3, #FF8D91, #E9FFF8)
+## with cached 9-slice depth gradients, pearl-gold rims, deep-ocean shadows, and bold rounded typography.
 
-const COL_MODAL_TOP := Color("#6946F6")
-const COL_MODAL_VIOLET := Color("#5630DC")
-const COL_MODAL_BOT := Color("#4521C2")
-const COL_MODAL_BORDER := Color("#9A84FF")
-const COL_TRAY_DEEP := Color("#4324B2")
-const COL_PILL_HUD := Color("#5A3EE0")
-const COL_PILL_BORDER := Color("#9680FF")
-const COL_TRACK_DEEP := Color("#351D8E")
-const COL_DOCK_VIOLET := Color("#5D3FE0")
-const COL_DOCK_BORDER := Color("#927EF8")
+const COL_DEEP_OCEAN := Color("#062D46")
+const COL_OCEAN_TEAL := Color("#087F96")
+const COL_AQUA_GLASS := Color("#42D9D0")
+const COL_PEARL_GOLD := Color("#FFE0A3")
+const COL_CORAL_PINK := Color("#FF8D91")
+const COL_PEARL_WHITE := Color("#E9FFF8")
 
-const COL_GREEN := Color("#1ED959")
-const COL_GREEN_TOP := Color("#44F47B")
-const COL_GREEN_LIP := Color("#12963B")
-const COL_GOLD := Color("#F7BA25")
-const COL_GOLD_TOP := Color("#FFDC60")
-const COL_GOLD_LIP := Color("#B57708")
-const COL_CORAL := Color("#FA3E4D")
-const COL_CORAL_TOP := Color("#FF6E77")
-const COL_CORAL_LIP := Color("#B91E2D")
-const COL_BLUE := Color("#3895F0")
-const COL_BLUE_TOP := Color("#68B5FF")
-const COL_BLUE_LIP := Color("#1D5CA4")
-const COL_LAVENDER := Color("#EBE5FF")
+const COL_MODAL_TOP := Color("#0E7C94")
+const COL_MODAL_VIOLET := Color("#095974")
+const COL_MODAL_BOT := Color("#063752")
+const COL_MODAL_BORDER := Color("#54E3DA")
+const COL_TRAY_DEEP := Color("#05344E")
+const COL_PILL_HUD := Color("#086680")
+const COL_PILL_BORDER := Color("#4AE0D8")
+const COL_TRACK_DEEP := Color("#04263B")
+const COL_DOCK_VIOLET := Color("#063B57")
+const COL_DOCK_BORDER := Color("#54E3DA")
+
+const COL_GREEN := Color("#17D488")
+const COL_GREEN_TOP := Color("#4CF6B3")
+const COL_GREEN_LIP := Color("#0D8D5C")
+const COL_GOLD := Color("#FFC857")
+const COL_GOLD_TOP := Color("#FFE79E")
+const COL_GOLD_LIP := Color("#B8790C")
+const COL_CORAL := Color("#FF6A73")
+const COL_CORAL_TOP := Color("#FF9EA3")
+const COL_CORAL_LIP := Color("#AD2336")
+const COL_BLUE := Color("#23B5DF")
+const COL_BLUE_TOP := Color("#62E3FC")
+const COL_BLUE_LIP := Color("#0E6991")
+const COL_LAVENDER := Color("#E9FFF8")
 const COL_LAVENDER_TOP := Color("#FFFFFF")
-const COL_LAVENDER_LIP := Color("#B4A8E6")
-const COL_INDIGO_TEXT := Color("#5436C9")
-const COL_DARK_INDIGO := Color("#231363")
-const COL_OFFWHITE := Color("#F5F7FF")
-const COL_MUTED := Color("#C1C8F0")
+const COL_LAVENDER_LIP := Color("#8CD1CF")
+const COL_INDIGO_TEXT := Color("#064B63")
+const COL_DARK_INDIGO := Color("#042438")
+const COL_OFFWHITE := Color("#E9FFF8")
+const COL_MUTED := Color("#99E5E0")
 
 const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 
@@ -113,10 +120,10 @@ static func _build_capsule_texture(
 			var p := Vector2(float(x) + 0.5, float(y) + 0.5) - center
 			var d: float = _sd_round_box(p, half_sz, corner_r)
 
-			# Soft drop shadow underneath shape
+			# Soft drop shadow underneath shape (Deep Ocean tint)
 			var sd: float = _sd_round_box(p - Vector2(0.0, shadow_pad * 0.62), half_sz, corner_r)
-			var sh_a: float = clampf(1.0 - smoothstep_f(-1.0, shadow_pad * 0.95, sd), 0.0, 1.0) * 0.44
-			var out_c := Color(0.04, 0.02, 0.14, sh_a)
+			var sh_a: float = clampf(1.0 - smoothstep_f(-1.0, shadow_pad * 0.95, sd), 0.0, 1.0) * 0.46
+			var out_c := Color(0.015, 0.08, 0.14, sh_a)
 
 			var body_a: float = 1.0 - smoothstep_f(-0.75, 0.75, d)
 			if body_a > 0.002:
@@ -171,8 +178,9 @@ static func make_modal_panel_style(radius: int = 32) -> StyleBoxTexture:
 		return _style_cache[key]
 	var tex := _build_capsule_texture(
 		COL_MODAL_TOP, COL_MODAL_VIOLET, COL_MODAL_BOT,
-		Color("#3A1BA6"), COL_MODAL_BORDER,
-		112, float(radius), 5.0, 8.0
+		Color("#04273D"), COL_MODAL_BORDER,
+		112, float(radius), 5.0, 8.0,
+		Color("#FFE0A3"), 2.0
 	)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
@@ -215,7 +223,7 @@ static func make_panel_style(
 static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_TRAY_DEEP
-	sb.border_color = Color("#7457E8")
+	sb.border_color = Color("#2CB8BE")
 	sb.border_width_top = 2
 	sb.border_width_left = 1
 	sb.border_width_right = 1
@@ -226,14 +234,14 @@ static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
 
 static func make_recessed_purple_tray_style(radius: int = 24) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#5E38EA")
-	sb.border_color = Color("#7E5CF6")
+	sb.bg_color = Color("#064B63")
+	sb.border_color = Color("#39C8C7")
 	sb.border_width_top = 2
 	sb.border_width_left = 2
 	sb.border_width_right = 2
 	sb.border_width_bottom = 2
 	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0.14, 0.05, 0.45, 0.30)
+	sb.shadow_color = Color(0.015, 0.08, 0.14, 0.34)
 	sb.shadow_size = 3
 	sb.shadow_offset = Vector2(0, 2)
 	return sb
@@ -252,24 +260,24 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 	if variant == "framed_green" or variant == "green":
 		top_c = COL_GREEN_TOP
 		base = COL_GREEN
-		bot_c = Color("#13C24B")
+		bot_c = Color("#12BA77")
 		lip = COL_GREEN_LIP
 		if variant == "framed_green":
-			frame_c = Color("#EFEAFF")
+			frame_c = COL_PEARL_GOLD
 			frame_w = 5.5
 	elif variant == "blue":
-		top_c = Color("#76E6FF")
-		base = Color("#4CBAFF")
-		bot_c = Color("#3996F4")
-		lip = Color("#1B58A4")
-		rim_c = Color(0.90, 0.98, 1.0, 0.36)
+		top_c = COL_BLUE_TOP
+		base = COL_BLUE
+		bot_c = Color("#128DBB")
+		lip = COL_BLUE_LIP
+		rim_c = Color(0.88, 0.99, 1.0, 0.38)
 	elif variant == "coral":
 		top_c = COL_CORAL_TOP
-		bot_c = Color("#E8293A")
+		bot_c = Color("#DC3748")
 	elif variant == "lavender" or variant == "light_circle":
 		top_c = COL_LAVENDER_TOP
-		bot_c = Color("#DFD6FF")
-		rim_c = Color(1.0, 1.0, 1.0, 0.72)
+		bot_c = Color("#C9F3EE")
+		rim_c = Color(1.0, 1.0, 1.0, 0.78)
 
 	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "squircle_unlocked" or variant == "squircle_locked":
 		var n_sb := StyleBoxFlat.new()
@@ -284,7 +292,7 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		n_sb.content_margin_right = 12
 		n_sb.content_margin_top = 6
 		n_sb.content_margin_bottom = 8
-		n_sb.shadow_color = Color(0.05, 0.03, 0.22, 0.38)
+		n_sb.shadow_color = Color(0.015, 0.09, 0.16, 0.40)
 		n_sb.shadow_size = 5
 		n_sb.shadow_offset = Vector2(0, 3)
 
@@ -297,8 +305,8 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		p_sb.content_margin_top = 8
 		p_sb.content_margin_bottom = 6
 		var d_sb := n_sb.duplicate() as StyleBoxFlat
-		d_sb.bg_color = Color("#595182")
-		d_sb.border_color = Color("#3D3760")
+		d_sb.bg_color = Color("#2C5D6F")
+		d_sb.border_color = Color("#1B3F4D")
 		var flat_out := {"normal": n_sb, "hover": h_sb, "pressed": p_sb, "disabled": d_sb}
 		_style_cache[key] = flat_out
 		return flat_out
@@ -307,7 +315,7 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 	var normal_tex := _build_capsule_texture(top_c, base, bot_c, lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
 	var hover_tex := _build_capsule_texture(top_c.lightened(hover_boost), base.lightened(hover_boost), bot_c.lightened(hover_boost * 0.6), lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
 	var pressed_tex := _build_capsule_texture(base, base.darkened(0.08), bot_c.darkened(0.10), lip, rim_c, 96, r_f, 2.0, 2.0, frame_c, frame_w)
-	var dis_tex := _build_capsule_texture(Color("#69638E"), Color("#534D78"), Color("#423D64"), Color("#322E50"), Color(1, 1, 1, 0.12), 96, r_f, 3.5, 2.5, frame_c, frame_w)
+	var dis_tex := _build_capsule_texture(Color("#38687A"), Color("#295364"), Color("#1E404F"), Color("#122B37"), Color(0.75, 0.95, 0.95, 0.14), 96, r_f, 3.5, 2.5, frame_c, frame_w)
 
 	var m := clampf(r_f, 14.0, 20.0)
 	var make_sb := func(tx: ImageTexture, cm_top: int, cm_bot: int) -> StyleBoxTexture:
@@ -353,24 +361,24 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 			lip = COL_LAVENDER_LIP
 			txt_col = COL_INDIGO_TEXT
 		"violet":
-			base = Color("#654AE8")
-			lip = Color("#3B259E")
+			base = Color("#0D6C87")
+			lip = Color("#053C50")
 		"pill":
-			base = Color("#EFEAFF")
-			lip = Color("#B4A8E8")
+			base = COL_PEARL_WHITE
+			lip = Color("#8FD3D0")
 			txt_col = COL_INDIGO_TEXT
 		"light_circle":
-			base = Color("#EFEAFF")
-			lip = Color("#B5ACEB")
+			base = COL_PEARL_WHITE
+			lip = Color("#8CD1CF")
 			txt_col = COL_INDIGO_TEXT
 		"squircle_unlocked":
-			base = Color("#EFEAFF")
-			lip = Color("#ABA0E8")
+			base = COL_PEARL_WHITE
+			lip = Color("#87CDCB")
 			txt_col = COL_INDIGO_TEXT
 		"squircle_locked":
-			base = Color("#4B33B8")
-			lip = Color("#34208F")
-			txt_col = COL_LAVENDER
+			base = Color("#074E68")
+			lip = Color("#043045")
+			txt_col = COL_PEARL_WHITE
 		_:
 			pass
 
@@ -390,15 +398,15 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_font_override("font", get_rounded_font(700))
 	if txt_col == Color.WHITE:
-		var out_c := Color(0.08, 0.05, 0.20, 0.42)
+		var out_c := Color(0.02, 0.14, 0.22, 0.50)
 		var out_sz := 2
 		if variant == "blue":
-			out_c = Color(0.04, 0.16, 0.44, 0.58)
+			out_c = Color(0.02, 0.18, 0.29, 0.62)
 			out_sz = 3
 		elif variant == "green" or variant == "framed_green":
-			out_c = Color(0.03, 0.24, 0.09, 0.62)
+			out_c = Color(0.02, 0.22, 0.16, 0.65)
 			out_sz = 3
-		btn.add_theme_color_override("font_shadow_color", Color(0.06, 0.04, 0.22, 0.48))
+		btn.add_theme_color_override("font_shadow_color", Color(0.02, 0.12, 0.20, 0.52))
 		btn.add_theme_constant_override("shadow_offset_x", 0)
 		btn.add_theme_constant_override("shadow_offset_y", 2)
 		btn.add_theme_color_override("font_outline_color", out_c)
@@ -425,7 +433,7 @@ static func make_label(text: String, font_size: int = 18, color: Color = COL_OFF
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
 	if shadow_strength > 0:
-		lbl.add_theme_color_override("font_shadow_color", Color(0.07, 0.04, 0.26, 0.58))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.015, 0.10, 0.18, 0.64))
 		lbl.add_theme_constant_override("shadow_offset_x", 0)
 		lbl.add_theme_constant_override("shadow_offset_y", maxi(1, int(round(float(shadow_strength) * 0.65))))
 		lbl.add_theme_constant_override("shadow_outline_size", maxi(2, shadow_strength))

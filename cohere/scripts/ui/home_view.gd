@@ -1,12 +1,12 @@
 class_name HomeView
 extends Control
 
-## Commercial Main Menu reconstruction matching reference proportions & hierarchy:
-## - Top bar: Locked Feature Avatar Card, Overlapping Heart+Timer Pill with Green +,
-##            Overlapping Coin Wallet Pill with Green +, Circular Lavender Settings Gear
-## - Center hero stage: Large transparent iridescent glass bubble, seated 3D helmet mascot,
-##                      and gently orbiting small glass bubbles
-## - Bottom deck: Sculpted Gallery Notebook | Framed Green Level N | Sculpted Trophy Rank
+## Ocean Kingdom Main Menu:
+## - Top bar: Explorer Pearl Cameo Card, Coral Heart+Timer Pill, Seashell Coin Pill, Pearl Settings Gear
+## - Center hero stage: Large luminous ocean pearl dome cradling animated Baby Octopus mascot
+##                      (calm breathing, gentle underwater buoyancy, interactive happy reaction)
+##                      plus 3 smoothly floating decorative glass water-pearls
+## - Bottom deck: Coral Gallery Frame | Pearl-Gold-Framed Emerald Play Level | Ocean Chalice Rank
 
 signal play_pressed
 signal settings_pressed
@@ -40,6 +40,8 @@ var _lb_lock_ic: TextureRect
 var _hero_stage: Control
 var _big_bubble: ColorRect
 var _mascot: TextureRect
+var _mascot_tap_btn: Button
+var _mascot_react_t := 0.0
 var _orb_layer: Control
 var _ambient_orbs: Array[Dictionary] = []
 var _bob_time := 0.0
@@ -151,7 +153,7 @@ func _build_ui() -> void:
 	card_box.size = Vector2(60, 58)
 	card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_box.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	card_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#321B8A"), Color("#8F7AF7"), 16, 2, 4))
+	card_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#063752"), UITheme.COL_PEARL_GOLD, 16, 2, 4))
 	_prof_btn.add_child(card_box)
 	var card_art := UITheme.make_icon("res://assets/textures/icon_home_feature_card.png", Vector2(56, 54))
 	card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -161,7 +163,7 @@ func _build_ui() -> void:
 	prof_pill.position = Vector2(0, 48)
 	prof_pill.size = Vector2(68, 22)
 	prof_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prof_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#9F91E8"), 11, 1, 3))
+	prof_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 11, 1, 3))
 	_prof_btn.add_child(prof_pill)
 	var pp_row := HBoxContainer.new()
 	pp_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -189,7 +191,7 @@ func _build_ui() -> void:
 	h_pill.position = Vector2(22, 9)
 	h_pill.size = Vector2(84, 30)
 	h_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#6C52DA"), 15, 2, 4))
+	h_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 15, 2, 4))
 	_hearts_btn.add_child(h_pill)
 	var hp_pad := MarginContainer.new()
 	hp_pad.add_theme_constant_override("margin_left", 22)
@@ -222,7 +224,7 @@ func _build_ui() -> void:
 	c_pill.position = Vector2(22, 9)
 	c_pill.size = Vector2(90, 30)
 	c_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EFEAFF"), Color("#6C52DA"), 15, 2, 4))
+	c_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 15, 2, 4))
 	_coins_btn.add_child(c_pill)
 	var cp_pad := MarginContainer.new()
 	cp_pad.add_theme_constant_override("margin_left", 22)
@@ -258,7 +260,7 @@ func _build_ui() -> void:
 	_gear_btn.add_child(gear_center)
 	gear_center.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(26, 26)))
 
-	# 2. Central Hero Stage (Large Transparent Glass Bubble + Seated 3D Helmet Mascot)
+	# 2. Central Hero Stage (Luminous Ocean Water Pearl + Animated Baby Octopus Mascot)
 	var hero_center := CenterContainer.new()
 	hero_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hero_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -269,14 +271,25 @@ func _build_ui() -> void:
 	_hero_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_center.add_child(_hero_stage)
 
-	_big_bubble = UITheme.make_glass_orb(244.0, 0.25, 0.4, 1.0)
-	_big_bubble.position = Vector2(33, 114)
+	_big_bubble = UITheme.make_glass_orb(248.0, 0.0, 0.4, 1.0)
+	_big_bubble.position = Vector2(31, 96)
 	_hero_stage.add_child(_big_bubble)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(182, 182))
-	_mascot.position = Vector2(64, -4)
-	_mascot.size = Vector2(182, 182)
+	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(198, 198))
+	_mascot.position = Vector2(56, 118)
+	_mascot.size = Vector2(198, 198)
 	_hero_stage.add_child(_mascot)
+
+	_mascot_tap_btn = _make_transparent_hit_button("MascotTapButton", Vector2(198, 198))
+	_mascot_tap_btn.position = Vector2(56, 118)
+	_mascot_tap_btn.size = Vector2(198, 198)
+	_mascot_tap_btn.pressed.connect(func() -> void:
+		_mascot_react_t = 0.65
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null:
+			am.call("play_sfx", "merge")
+	)
+	_hero_stage.add_child(_mascot_tap_btn)
 
 	# Bubble 1: Foreground lower-left overlapping rim glass bubble (64px)
 	var fg_orb := UITheme.make_glass_orb(64.0, 0.25, 0.45)
@@ -320,7 +333,7 @@ func _build_ui() -> void:
 	gal_pill.position = Vector2(2, 56)
 	gal_pill.size = Vector2(78, 24)
 	gal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gal_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#EBE5FF"), Color("#9F91E8"), 12, 1, 4))
+	gal_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 12, 1, 4))
 	_gal_btn.add_child(gal_pill)
 	_gal_pill_lbl = UITheme.make_label(tr("Gallery"), 12, UITheme.COL_INDIGO_TEXT, 0)
 	gal_pill.add_child(_gal_pill_lbl)
@@ -348,7 +361,7 @@ func _build_ui() -> void:
 	lb_pill.position = Vector2(2, 56)
 	lb_pill.size = Vector2(78, 24)
 	lb_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lb_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#694EEA"), Color("#9E87F7"), 12, 1, 4))
+	lb_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#086680"), UITheme.COL_AQUA_GLASS, 12, 1, 4))
 	_lb_btn.add_child(lb_pill)
 	var lb_row := HBoxContainer.new()
 	lb_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -356,9 +369,9 @@ func _build_ui() -> void:
 	lb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lb_pill.add_child(lb_row)
 	_lb_lock_ic = UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(11, 11))
-	_lb_lock_ic.modulate = Color("#D8CEFF")
+	_lb_lock_ic.modulate = UITheme.COL_PEARL_GOLD
 	lb_row.add_child(_lb_lock_ic)
-	_lb_badge_lbl = UITheme.make_label("Lvl 21", 12, Color("#E9E2FF"), 1)
+	_lb_badge_lbl = UITheme.make_label("Lvl 21", 12, UITheme.COL_PEARL_WHITE, 1)
 	lb_row.add_child(_lb_badge_lbl)
 
 
@@ -457,12 +470,21 @@ func _process(delta: float) -> void:
 		return
 	_bob_time += delta
 	if _big_bubble != null:
-		_big_bubble.position.y = 114.0 + sin(_bob_time * 1.45) * 4.5
+		_big_bubble.position.y = 96.0 + sin(_bob_time * 1.45) * 5.0
 	if _mascot != null:
-		_mascot.position.y = -4.0 + sin(_bob_time * 1.85 + 0.45) * 6.0
+		var react_hop := 0.0
+		var react_sq := 0.0
+		if _mascot_react_t > 0.0:
+			_mascot_react_t = maxf(_mascot_react_t - delta, 0.0)
+			var p := 1.0 - (_mascot_react_t / 0.65)
+			react_hop = -absf(sin(p * PI * 2.0)) * 14.0 * (1.0 - p * 0.4)
+			react_sq = sin(p * PI * 4.0) * 0.08 * (1.0 - p)
+		_mascot.position.y = 118.0 + sin(_bob_time * 1.75 + 0.35) * 6.5 + react_hop
 		_mascot.pivot_offset = _mascot.size * 0.5
-		var br := 1.0 + sin(_bob_time * 2.1) * 0.014
-		_mascot.scale = Vector2(br, br)
+		_mascot.rotation = sin(_bob_time * 1.15) * 0.036
+		var br_x := 1.0 + sin(_bob_time * 2.2) * 0.018 - react_sq
+		var br_y := 1.0 - sin(_bob_time * 2.2) * 0.014 + react_sq
+		_mascot.scale = Vector2(br_x, br_y)
 	var vis := get_viewport_rect().size
 	var ui_s: float = clampf(minf(vis.x / 540.0, vis.y / 960.0), 0.78, 1.45)
 	for item in _ambient_orbs:

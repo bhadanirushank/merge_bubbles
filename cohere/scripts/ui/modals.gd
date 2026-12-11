@@ -1,9 +1,9 @@
 class_name Modals
 extends Control
 
-## Centralized PremiumModal dialog stack, full-screen Theme Selection Grid,
+## Centralized OceanModal dialog stack, full-screen Ocean World Theme Grid,
 ## center feedback notices, and non-blocking toast manager.
-## All popups share one unified Royal Violet 9-slice dimensional surface family.
+## All popups share one unified Deep Ocean / Aqua Glass / Pearl Gold surface family.
 
 signal modal_count_changed(count: int)
 
@@ -104,7 +104,7 @@ func show_toast(msg: String) -> void:
 
 	var pill := PanelContainer.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.98, 0.98, 1.0, 0.98), Color("#C2B8F2"), 18, 1, 8))
+	pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.94, 1.0, 0.98, 0.98), UITheme.COL_AQUA_GLASS, 18, 2, 8))
 	wrap.add_child(pill)
 
 	var pad := MarginContainer.new()
@@ -114,7 +114,7 @@ func show_toast(msg: String) -> void:
 	pad.add_theme_constant_override("margin_bottom", 10)
 	pill.add_child(pad)
 
-	pad.add_child(UITheme.make_label(msg, 15, Color("#20125E"), 0, HORIZONTAL_ALIGNMENT_CENTER, 700))
+	pad.add_child(UITheme.make_label(msg, 15, UITheme.COL_DEEP_OCEAN, 0, HORIZONTAL_ALIGNMENT_CENTER, 700))
 	wrap.modulate.a = 0.0
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
@@ -139,7 +139,7 @@ func show_center_notice(msg: String) -> void:
 	var lbl := UITheme.make_label(msg, 22, Color.WHITE, 6)
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.custom_minimum_size = Vector2(310, 0)
-	lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.18, 0.72))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.14, 0.22, 0.78))
 	lbl.add_theme_constant_override("outline_size", 4)
 	center.add_child(lbl)
 
@@ -190,7 +190,7 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 
 	var overlay := ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.012, 0.016, 0.055, 0.76)
+	overlay.color = Color(0.015, 0.055, 0.095, 0.80)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 40 + _stack.size() * 2
 	add_child(overlay)
@@ -290,11 +290,11 @@ func _make_toggle_row(gm: Node, btn_sz: float = 80.0, sep: int = 18) -> HBoxCont
 		slash.rotation_degrees = -42.0
 		slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var slash_st := StyleBoxFlat.new()
-		slash_st.bg_color = Color("#EF354A")
-		slash_st.border_color = Color("#9B1528")
+		slash_st.bg_color = UITheme.COL_CORAL
+		slash_st.border_color = UITheme.COL_CORAL_LIP
 		slash_st.border_width_bottom = 1
 		slash_st.set_corner_radius_all(int(ceil(sh * 0.5)))
-		slash_st.shadow_color = Color(0.18, 0.02, 0.10, 0.35)
+		slash_st.shadow_color = Color(0.18, 0.04, 0.08, 0.35)
 		slash_st.shadow_size = 3
 		slash_st.shadow_offset = Vector2(0, 1)
 		slash.add_theme_stylebox_override("panel", slash_st)
@@ -688,7 +688,7 @@ func show_themes_modal() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	var overlay := ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.01, 0.015, 0.055, 0.78)
+	overlay.color = Color(0.012, 0.055, 0.095, 0.82)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 40 + _stack.size() * 2
 	add_child(overlay)
@@ -717,9 +717,9 @@ func show_themes_modal() -> void:
 	var sp_l := Control.new()
 	sp_l.custom_minimum_size = Vector2(44, 44)
 	hdr.add_child(sp_l)
-	var title_lbl := UITheme.make_label(tr("Theme"), 34, Color.WHITE, 5)
+	var title_lbl := UITheme.make_label(tr("Theme"), 34, UITheme.COL_PEARL_WHITE, 5)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.28, 0.65))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.16, 0.25, 0.75))
 	title_lbl.add_theme_constant_override("outline_size", 4)
 	hdr.add_child(title_lbl)
 	var close_btn := _make_close_button(func() -> void: close_top())
@@ -751,7 +751,7 @@ func show_themes_modal() -> void:
 	grid.add_theme_constant_override("v_separation", int(round(gap * 1.15)))
 	scroll_center.add_child(grid)
 
-	var selected: String = str(gm.call("get_selected_theme")) if gm != null else "space"
+	var selected: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
 	var card_refs: Dictionary = {}
 	var first_focus: Control = null
 
@@ -764,15 +764,15 @@ func show_themes_modal() -> void:
 			var unl: bool = bool(rec["unlocked"])
 			ring.visible = is_s
 			btn.set_meta(&"theme_selected", is_s)
-			var base_col: Color = Color("#5830E6") if not unl else (rec["mid"] as Color)
-			var st := UITheme.make_panel_style(base_col, Color.WHITE if is_s else Color("#8E77F5"), 18, 3 if is_s else 2, 6 if is_s else 2)
+			var base_col: Color = Color("#074B66") if not unl else (rec["mid"] as Color)
+			var st := UITheme.make_panel_style(base_col, UITheme.COL_PEARL_WHITE if is_s else UITheme.COL_AQUA_GLASS.darkened(0.15), 18, 3 if is_s else 2, 6 if is_s else 2)
 			btn.add_theme_stylebox_override("normal", st)
 			btn.add_theme_stylebox_override("hover", st)
 			btn.add_theme_stylebox_override("pressed", st)
 
 	for t in ThemeCatalog.all_themes():
 		var tid: String = str(t["id"])
-		var unlocked: bool = bool(gm.call("is_theme_unlocked", tid)) if gm != null else (tid == "space")
+		var unlocked: bool = bool(gm.call("is_theme_unlocked", tid)) if gm != null else (tid == ThemeCatalog.DEFAULT_THEME_ID)
 		var is_sel: bool = tid == selected
 		var card_btn := Button.new()
 		card_btn.name = "ThemeCard_%s" % tid
@@ -785,10 +785,10 @@ func show_themes_modal() -> void:
 		card_btn.set_meta(&"theme_unlocked", unlocked)
 		card_btn.set_meta(&"theme_selected", is_sel)
 
-		var base_col: Color = Color("#5830E6") if not unlocked else (t["mid"] as Color)
+		var base_col: Color = Color("#074B66") if not unlocked else (t["mid"] as Color)
 		var base_st := UITheme.make_panel_style(
 			base_col,
-			Color.WHITE if is_sel else Color("#8E77F5"),
+			UITheme.COL_PEARL_WHITE if is_sel else UITheme.COL_AQUA_GLASS.darkened(0.15),
 			18,
 			3 if is_sel else 2,
 			6 if is_sel else 2
@@ -797,7 +797,7 @@ func show_themes_modal() -> void:
 		card_btn.add_theme_stylebox_override("hover", base_st)
 		card_btn.add_theme_stylebox_override("pressed", base_st)
 		var focus_st := base_st.duplicate() as StyleBoxFlat
-		focus_st.border_color = Color.WHITE
+		focus_st.border_color = UITheme.COL_PEARL_GOLD
 		focus_st.set_border_width_all(3)
 		card_btn.add_theme_stylebox_override("focus", focus_st)
 		if not unlocked:
@@ -809,26 +809,42 @@ func show_themes_modal() -> void:
 
 		var strip_h := clampf(card_h * 0.165, 28.0, 38.0)
 		if unlocked:
-			var prev_path := "res://assets/textures/themes/%s.png" % tid
+			var prev_path: String = str(t.get("preview_tex", ""))
+			if prev_path == "":
+				prev_path = "res://assets/textures/themes/%s.png" % tid
 			if ResourceLoader.exists(prev_path):
 				var bg_art := UITheme.make_icon(prev_path, Vector2(card_w, card_h))
 				bg_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 				bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 				card_btn.add_child(bg_art)
+			else:
+				var ocean_card := ColorRect.new()
+				ocean_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ocean_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var omat := ShaderMaterial.new()
+				omat.shader = load("res://shaders/starfield_bg.gdshader")
+				omat.set_shader_parameter("top_color", t["top"])
+				omat.set_shader_parameter("mid_color", t["mid"])
+				omat.set_shader_parameter("glow_color", t["glow"])
+				omat.set_shader_parameter("star_tint", t["stars"])
+				omat.set_shader_parameter("has_scene_tex", 0.0)
+				omat.set_shader_parameter("viewport_size", Vector2(card_w, card_h))
+				ocean_card.material = omat
+				card_btn.add_child(ocean_card)
 		else:
 			var lock_fs := clampi(int(round(card_w * 0.125)), 12, 18)
-			var lock_lbl := UITheme.make_label(tr("Complete\n%d levels") % int(t["unlock_levels"]), lock_fs, Color.WHITE, 2)
+			var lock_lbl := UITheme.make_label(tr("Complete\n%d levels") % int(t["unlock_levels"]), lock_fs, UITheme.COL_PEARL_WHITE, 2)
 			lock_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			lock_lbl.offset_bottom = -strip_h
 			lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			card_btn.add_child(lock_lbl)
 
-		# Dark purple bottom name strip matching reference proportions
+		# Deep ocean bottom name strip matching Ocean Kingdom card hierarchy
 		var strip := PanelContainer.new()
 		strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		strip.offset_top = -strip_h
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.18, 0.08, 0.48, 0.90), Color(0, 0, 0, 0), 0, 0))
+		strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.02, 0.16, 0.26, 0.90), Color(0, 0, 0, 0), 0, 0))
 		card_btn.add_child(strip)
 		var name_fs := clampi(int(round(card_w * 0.112)), 11, 16)
 		var nm := UITheme.make_label(str(t["name"]), name_fs, Color.WHITE, 2)
@@ -912,7 +928,7 @@ func show_lives_modal() -> void:
 			ic.modulate = Color(0.85, 0.80, 0.95, 0.65)
 		row.add_child(ic)
 
-	var timer_lbl := UITheme.make_label("Full Lives (%d/%d)" % [hearts, max_h] if hearts >= max_h else "Next life in %s" % UITheme.format_mmss(secs), 17, Color("#FFE27A"), 2)
+	var timer_lbl := UITheme.make_label("Full Lives (%d/%d)" % [hearts, max_h] if hearts >= max_h else "Next life in %s" % UITheme.format_mmss(secs), 17, UITheme.COL_PEARL_GOLD, 2)
 	tray_col.add_child(timer_lbl)
 
 	var refill_btn := UITheme.make_button("Refill All (1200 Coins)", "gold", Vector2(252, 52), 17, 24)
@@ -951,7 +967,7 @@ func show_shop_modal() -> void:
 	bal_row.add_theme_constant_override("separation", 8)
 	body.add_child(bal_row)
 	bal_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(30, 30)))
-	bal_row.add_child(UITheme.make_label("%d Coins" % coins, 20, Color("#FFE070"), 2))
+	bal_row.add_child(UITheme.make_label("%d Coins" % coins, 20, UITheme.COL_PEARL_GOLD, 2))
 
 	var tray := PanelContainer.new()
 	tray.add_theme_stylebox_override("panel", UITheme.make_tray_style(24))
@@ -1024,10 +1040,10 @@ func show_daily_spin_modal() -> void:
 	var wheel := Panel.new()
 	wheel.custom_minimum_size = Vector2(174, 174)
 	wheel.pivot_offset = Vector2(87, 87)
-	wheel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#5430DC"), Color("#FFD658"), 87, 5, 8))
+	wheel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_MODAL_VIOLET, UITheme.COL_PEARL_GOLD, 87, 5, 8))
 	wheel_wrap.add_child(wheel)
 
-	var wheel_lbl := UITheme.make_label("SPIN\n&\nWIN", 22, Color("#FFE27A"), 3)
+	var wheel_lbl := UITheme.make_label("SPIN\n&\nWIN", 22, UITheme.COL_PEARL_GOLD, 3)
 	wheel_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wheel.add_child(wheel_lbl)
 
@@ -1085,7 +1101,7 @@ func show_out_of_moves_modal(on_revive: Callable, on_give_up: Callable) -> void:
 	ic_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	ic_row.add_theme_constant_override("separation", 8)
 	tray_col.add_child(ic_row)
-	ic_row.add_child(UITheme.make_label("+", 50, Color("#49EB77"), 4))
+	ic_row.add_child(UITheme.make_label("+", 50, UITheme.COL_AQUA_GLASS, 4))
 	ic_row.add_child(UITheme.make_icon("res://assets/textures/icon_arrows.png", Vector2(96, 96)))
 	tray_col.add_child(UITheme.make_label("Get Extra Moves", 18, Color.WHITE, 2))
 
@@ -1201,7 +1217,12 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 
 	var ic_wrap := CenterContainer.new()
 	tray_col.add_child(ic_wrap)
-	ic_wrap.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(118, 118)))
+	var fail_row := HBoxContainer.new()
+	fail_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	fail_row.add_theme_constant_override("separation", 10)
+	ic_wrap.add_child(fail_row)
+	fail_row.add_child(UITheme.make_icon("res://assets/textures/mascot_sad.png", Vector2(114, 114)))
+	fail_row.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(82, 82)))
 
 	var msg := UITheme.make_label(tr("Level failed!"), 21, Color.WHITE, 3)
 	tray_col.add_child(msg)
@@ -1253,7 +1274,7 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 	var theme_txt := "All Themes Unlocked!"
 	if not next_t.is_empty():
 		theme_txt = "Next Theme (%s): %d/%d" % [str(next_t["name"]), mini(done, int(next_t["unlock_levels"])), int(next_t["unlock_levels"])]
-	tray_col.add_child(UITheme.make_label(theme_txt, 15, Color("#98E8FF"), 2))
+	tray_col.add_child(UITheme.make_label(theme_txt, 15, UITheme.COL_AQUA_GLASS.lightened(0.28), 2))
 
 	if gm != null:
 		var rp: Dictionary = gm.call("get_reward_progress", lvl_num + 1)
@@ -1295,14 +1316,14 @@ func show_reward_unlock_modal(unlocked: Dictionary, on_claim: Callable) -> void:
 	tray_col.add_child(ic_wrap)
 	var medallion := Panel.new()
 	medallion.custom_minimum_size = Vector2(114, 114)
-	medallion.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#F6F3FF"), Color("#FFD658"), 57, 4, 8))
+	medallion.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_PEARL_GOLD, 57, 4, 8))
 	ic_wrap.add_child(medallion)
 	var med_c := CenterContainer.new()
 	med_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	medallion.add_child(med_c)
 	med_c.add_child(UITheme.make_icon(icon_path, Vector2(72, 72)))
 
-	var lbl := UITheme.make_label("Booster Unlocked:\n%s  x%d" % [str(unlocked.get("label", b_kind.capitalize())), int(unlocked.get("amount", 1))], 18, Color("#FFE27A"), 2)
+	var lbl := UITheme.make_label("Booster Unlocked:\n%s  x%d" % [str(unlocked.get("label", b_kind.capitalize())), int(unlocked.get("amount", 1))], 18, UITheme.COL_PEARL_GOLD, 2)
 	tray_col.add_child(lbl)
 
 	var claim_btn := UITheme.make_button("Claim", "framed_green", Vector2(228, 58), 22, 28)
@@ -1363,7 +1384,7 @@ func _show_subcategories_showcase() -> void:
 		return
 	var overlay := ColorRect.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.015, 0.02, 0.08, 0.86)
+	overlay.color = Color(0.015, 0.055, 0.095, 0.86)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.z_index = 40 + _stack.size() * 2
 	add_child(overlay)
@@ -1380,8 +1401,8 @@ func _show_subcategories_showcase() -> void:
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(vbox)
 
-	var hdr := UITheme.make_label("Subcategories", 36, Color.WHITE, 6)
-	hdr.add_theme_color_override("font_outline_color", Color("#5B42D8"))
+	var hdr := UITheme.make_label("Subcategories", 36, UITheme.COL_PEARL_GOLD, 6)
+	hdr.add_theme_color_override("font_outline_color", Color("#054860"))
 	vbox.add_child(hdr)
 	vbox.add_child(UITheme.make_label("New item unlocked!", 20, Color.WHITE, 3))
 
@@ -1473,7 +1494,7 @@ func show_profile_modal() -> void:
 	tray_pad.add_child(tray_col)
 
 	tray_col.add_child(UITheme.make_icon("res://assets/textures/icon_home_feature_card.png", Vector2(72, 72)))
-	tray_col.add_child(UITheme.make_label("Explorer: %s" % uid, 17, Color("#98E8FF"), 2))
+	tray_col.add_child(UITheme.make_label("Explorer: %s" % uid, 17, UITheme.COL_AQUA_GLASS.lightened(0.28), 2))
 	tray_col.add_child(UITheme.make_label("Current Level: %d\nLevels Cleared: %d\nCategories Collected: %d" % [lvl, done, cats], 15, UITheme.COL_OFFWHITE, 1))
 
 	var spin_btn := UITheme.make_button("Daily Spin  NEW!" if spin_ready else "Daily Spin", "gold", Vector2(226, 50), 17, 24)

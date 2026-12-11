@@ -251,7 +251,7 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 					unlocked_reward = m.duplicate(true)
 
 	# Check theme unlocks
-	var unlocked_themes: Array = state.get("unlocked_themes", ["space"])
+	var unlocked_themes: Array = state.get("unlocked_themes", [ThemeCatalog.DEFAULT_THEME_ID])
 	var done_count: int = completed.size()
 	var newly_unlocked_theme: Dictionary = {}
 	for t in ThemeCatalog.all_themes():
@@ -305,19 +305,21 @@ func mark_tutorial_seen(tut_id: String) -> void:
 
 
 func get_selected_theme() -> String:
-	return str(state.get("selected_theme", "space"))
+	return ThemeCatalog.migrate_theme_id(str(state.get("selected_theme", ThemeCatalog.DEFAULT_THEME_ID)))
 
 
 func is_theme_unlocked(theme_id: String) -> bool:
-	var arr: Array = state.get("unlocked_themes", ["space"])
-	return arr.has(theme_id)
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	var arr: Array = state.get("unlocked_themes", [ThemeCatalog.DEFAULT_THEME_ID])
+	return arr.has(theme_id) or arr.has(canonical)
 
 
 func select_theme(theme_id: String) -> bool:
-	if not is_theme_unlocked(theme_id):
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	if not is_theme_unlocked(canonical):
 		return false
-	state["selected_theme"] = theme_id
-	theme_changed.emit(theme_id)
+	state["selected_theme"] = canonical
+	theme_changed.emit(canonical)
 	flush_save()
 	return true
 

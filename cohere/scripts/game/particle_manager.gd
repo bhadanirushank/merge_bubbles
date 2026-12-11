@@ -32,11 +32,11 @@ func spawn_bubble_fountain(origin: Vector2, count: int = 32) -> void:
 			Vector2(drift_x, up_spd),
 			rad,
 			randf_range(0.70, 1.25),
-			Color(0.58, 0.92, 1.0, 0.92)
+			Color(0.32, 0.90, 0.88, 0.94)
 		)
 
 
-func spawn_sparkle_burst(origin: Vector2, color: Color = Color(0.55, 0.94, 1.0), count: int = 16) -> void:
+func spawn_sparkle_burst(origin: Vector2, color: Color = Color(0.26, 0.85, 0.82), count: int = 16) -> void:
 	for i in count:
 		var m: _MoteNode = _acquire_mote()
 		var ang: float = (TAU / float(count)) * float(i) + randf_range(-0.2, 0.2)
@@ -79,8 +79,8 @@ func spawn_streak_fly(from_pos: Vector2, to_pos: Vector2, bonus: int = 1, on_arr
 	lbl.text = "+%d" % bonus
 	lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
 	lbl.add_theme_font_size_override("font_size", 24)
-	lbl.add_theme_color_override("font_color", Color(0.95, 1.0, 0.95))
-	lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.35))
+	lbl.add_theme_color_override("font_color", Color(0.94, 1.0, 0.97))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.17, 0.27))
 	lbl.add_theme_constant_override("outline_size", 6)
 	lbl.position = from_pos - Vector2(16.0, 14.0)
 	lbl.z_index = 120
@@ -163,11 +163,11 @@ class _MoteNode extends Node2D:
 		if _is_star:
 			draw_line(Vector2(-_rad, 0), Vector2(_rad, 0), c, 2.0)
 			draw_line(Vector2(0, -_rad), Vector2(0, _rad), c, 2.0)
-			draw_circle(Vector2.ZERO, _rad * 0.45, Color(1, 1, 1, smooth_a))
+			draw_circle(Vector2.ZERO, _rad * 0.45, Color(1.0, 0.94, 0.76, smooth_a))
 		else:
-			# Volumetric miniature translucent glass sphere with specular dome reflection
-			draw_circle(Vector2.ZERO, _rad, Color(c.r * 0.55, c.g * 0.78, c.b, c.a * 0.28))
-			draw_arc(Vector2.ZERO, _rad * 0.88, 0.25, 2.6, 12, Color(c.r, c.g, c.b, c.a * 0.34), maxf(_rad * 0.14, 1.0), true)
-			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 20, Color(0.84, 0.96, 1.0, c.a * 0.68), maxf(_rad * 0.16, 1.2), true)
-			draw_circle(Vector2(-_rad * 0.32, -_rad * 0.34), maxf(_rad * 0.26, 1.2), Color(1, 1, 1, c.a * 0.88))
-			draw_circle(Vector2(_rad * 0.34, _rad * 0.32), maxf(_rad * 0.10, 0.8), Color(0.85, 0.98, 1.0, c.a * 0.48))
+			# Volumetric miniature translucent ocean water-pearl sphere
+			draw_circle(Vector2.ZERO, _rad, Color(c.r * 0.35, c.g * 0.86, c.b, c.a * 0.26))
+			draw_arc(Vector2.ZERO, _rad * 0.88, 0.25, 2.6, 12, Color(c.r, c.g, c.b, c.a * 0.36), maxf(_rad * 0.14, 1.0), true)
+			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 20, Color(0.76, 1.0, 0.96, c.a * 0.72), maxf(_rad * 0.16, 1.2), true)
+			draw_circle(Vector2(-_rad * 0.32, -_rad * 0.34), maxf(_rad * 0.26, 1.2), Color(1, 1, 1, c.a * 0.90))
+			draw_circle(Vector2(_rad * 0.34, _rad * 0.32), maxf(_rad * 0.10, 0.8), Color(1.0, 0.90, 0.68, c.a * 0.52))

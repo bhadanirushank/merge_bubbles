@@ -1,64 +1,101 @@
 shader_type canvas_item;
 
-uniform vec4 top_color : source_color = vec4(0.018, 0.048, 0.125, 1.0);
-uniform vec4 mid_color : source_color = vec4(0.032, 0.145, 0.275, 1.0);
-uniform vec4 glow_color : source_color = vec4(0.058, 0.255, 0.415, 1.0);
-uniform vec4 star_tint : source_color = vec4(0.92, 0.96, 1.0, 1.0);
+// Ocean Kingdom underwater environment shader.
+// Blends optional painted 9:16 ocean world artwork with live animated caustic sun rays,
+// gentle underwater depth haze, and softly drifting bioluminescent pearl motes & bubbles.
+
+uniform vec4 top_color : source_color = vec4(0.039, 0.557, 0.643, 1.0);
+uniform vec4 mid_color : source_color = vec4(0.027, 0.306, 0.420, 1.0);
+uniform vec4 glow_color : source_color = vec4(0.259, 0.851, 0.816, 1.0);
+uniform vec4 star_tint : source_color = vec4(0.914, 1.0, 0.973, 1.0);
+uniform sampler2D nebula_tex : filter_linear, repeat_enable;
+uniform sampler2D scene_tex : filter_linear, repeat_disable;
+uniform float has_scene_tex = 0.0;
+uniform float scene_dim = 0.22;
 uniform vec2 viewport_size = vec2(540.0, 960.0);
-uniform sampler2D nebula_tex : filter_linear, repeat_disable;
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(234.34, 435.345));
-	p += dot(p, p + 34.23);
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
 }
 
-float star_pinpoint(vec2 px, float cell_size, float density, float seed_offset, float max_rad, float twinkle_speed) {
-	vec2 id = floor(px / cell_size) + seed_offset;
-	float h = hash21(id);
-	if (h > density) {
+float water_wave(vec2 uv, float t) {
+	float w1 = sin(uv.x * 11.0 + uv.y * 2.5 + t * 0.72);
+	float w2 = cos(uv.x * 6.5 - uv.y * 3.8 - t * 0.54);
+	return (w1 + w2) * 0.5;
+}
+
+float light_shafts(vec2 uv, float t) {
+	float skew = uv.x + uv.y * 0.22 - 0.50;
+	float s1 = smoothstep(0.28, 0.0, abs(sin(skew * 10.5 + t * 0.24)));
+	float s2 = smoothstep(0.38, 0.0, abs(sin(skew * 5.8 - t * 0.16 + 1.2)));
+	float fade_y = exp(-uv.y * 1.95) * smoothstep(0.0, 0.12, 1.0 - uv.y);
+	return (s1 * 0.55 + s2 * 0.45) * fade_y;
+}
+
+float ocean_bubble_motes(vec2 px_coord, float cell_size, float speed_y, float density, float t) {
+	vec2 shifted = px_coord + vec2(sin(px_coord.y * 0.015 + t * 0.85) * 9.0, t * speed_y);
+	vec2 id = floor(shifted / cell_size);
+	vec2 gv = fract(shifted / cell_size) - 0.5;
+	float rnd = hash21(id);
+	if (rnd > density) {
 		return 0.0;
 	}
-	vec2 rnd = vec2(hash21(id + 13.7), hash21(id + 47.3));
-	vec2 local = fract(px / cell_size) - (0.18 + 0.64 * rnd);
-	float d = length(local) * cell_size;
-	float r = max_rad * (0.45 + 0.55 * hash21(id + 81.9));
-	float core = smoothstep(r, 0.0, d);
-	float halo = smoothstep(r * 2.6, 0.0, d) * 0.24;
-	float phase = h * 6.283185 + TIME * twinkle_speed;
-	float tw = 0.72 + 0.28 * sin(phase);
-	return (core + halo) * tw;
+	vec2 off = vec2(hash21(id + 13.7) - 0.5, hash21(id + 41.2) - 0.5) * 0.58;
+	float d = length(gv - off);
+	float rad = mix(0.055, 0.135, hash21(id + 71.1));
+	float twinkle = 0.62 + 0.38 * sin(t * 1.8 + rnd * 19.0);
+	float rim = smoothstep(rad, rad * 0.55, d) * smoothstep(rad * 0.15, rad * 0.85, d);
+	float core = (1.0 - smoothstep(rad * 0.2, rad * 0.9, d)) * 0.45;
+	return (rim * 0.85 + core) * twinkle;
 }
 
 void fragment() {
 	vec2 uv = UV;
-	vec4 neb = texture(nebula_tex, uv);
+	float t = TIME;
 
-	// Vertical base cosmic depth preserving rich contrast behind white bubble typography
-	vec3 col = mix(top_color.rgb, mid_color.rgb, smoothstep(0.0, 0.62, uv.y));
-	col = mix(col, top_color.rgb * 1.08, smoothstep(0.75, 1.0, uv.y));
+	// 1. Serene vertical ocean depth gradient + subtle wave caustics
+	vec3 bg = mix(top_color.rgb, mid_color.rgb, smoothstep(0.0, 0.56, uv.y));
+	vec3 deep_abyss = mid_color.rgb * 0.52 + vec3(0.010, 0.045, 0.085);
+	bg = mix(bg, deep_abyss, smoothstep(0.50, 0.98, uv.y));
 
-	// Diagonal Milky Way nebula sweep + fine cosmic cloud wisps
-	float cloud = neb.r;
-	float wisp = neb.g;
-	float star_weight = neb.b;
-	col = mix(col, glow_color.rgb, clamp(cloud * 0.72 + wisp * 0.34, 0.0, 0.88));
-	// Deep royal cosmos contrast vignette toward side edges
-	float edge_v = abs(uv.x - 0.5) * 2.0;
-	col *= mix(1.0, 0.80, edge_v * edge_v);
+	// 2. Blend painted 9:16 Ocean World artwork when available
+	if (has_scene_tex > 0.5) {
+		vec2 tex_uv = uv;
+		// Subtle underwater heat/current shimmer (kept imperceptible to prevent motion sickness)
+		tex_uv.x += sin(uv.y * 7.0 + t * 0.48) * 0.0018 * (1.0 - uv.y * 0.5);
+		vec3 art = texture(scene_tex, clamp(tex_uv, 0.002, 0.998)).rgb;
+		// Soften center mid-field cleanly for high-contrast white bubble readability
+		float center_mask = smoothstep(0.55, 0.18, abs(uv.x - 0.5)) * smoothstep(0.08, 0.25, uv.y) * smoothstep(0.92, 0.72, uv.y);
+		art = mix(art, bg * 0.92, clamp(scene_dim * (0.55 + 0.45 * center_mask), 0.0, 0.65));
+		bg = mix(bg, art, 0.94);
+	} else {
+		// Soft layered ocean current texture & volumetric underwater glow
+		vec2 neb_uv1 = uv * vec2(1.0, 1.35) + vec2(t * 0.005, -t * 0.007);
+		vec2 neb_uv2 = uv * vec2(1.2, 0.9) - vec2(t * 0.004, t * 0.006);
+		float wave_n = water_wave(uv, t) * 0.03;
+		float n1 = texture(nebula_tex, neb_uv1 + wave_n).r;
+		float n2 = texture(nebula_tex, neb_uv2).r;
+		float flow = clamp(n1 * 0.58 + n2 * 0.42, 0.0, 1.0);
+		bg += glow_color.rgb * flow * 0.22 * exp(-uv.y * 0.7);
+	}
 
-	// Multi-scale crisp cosmic stars weighted along nebula band
+	// 3. Animated sunlit ocean caustic rays from surface
+	float shafts = light_shafts(uv, t);
+	bg += mix(glow_color.rgb, vec3(1.0, 0.94, 0.78), 0.25) * shafts * (has_scene_tex > 0.5 ? 0.14 : 0.26);
+
+	// 4. Tiny suspended pearl motes and soft rising micro-bubbles
 	vec2 px = uv * viewport_size;
-	float s_micro = star_pinpoint(px, 11.0, 0.14 + 0.16 * star_weight, 3.0, 0.78, 0.85) * 0.55;
-	float s_fine  = star_pinpoint(px, 24.0, 0.11 + 0.12 * star_weight, 19.0, 1.12, 1.15) * 0.72;
-	float s_med   = star_pinpoint(px, 52.0, 0.09 + 0.08 * star_weight, 53.0, 1.55, 1.40) * 0.85;
-	float s_anc   = star_pinpoint(px, 118.0, 0.10, 97.0, 2.25, 1.75) * 0.92;
+	float m1 = ocean_bubble_motes(px, 95.0, 15.0, 0.22, t);
+	float m2 = ocean_bubble_motes(px + vec2(37.0, 19.0), 155.0, 22.0, 0.14, t);
+	float m3 = ocean_bubble_motes(px + vec2(11.0, 83.0), 58.0, 9.0, 0.12, t);
+	bg += star_tint.rgb * (m1 * 0.26 + m2 * 0.34 + m3 * 0.16);
 
-	float total_star = clamp(s_micro + s_fine + s_med + s_anc, 0.0, 1.25);
-	col += star_tint.rgb * total_star;
+	// 5. Gentle abyssal vignette so HUD & board remain visually framed
+	vec2 vuv = uv - vec2(0.5);
+	float vig = clamp(1.0 - dot(vuv, vuv) * 0.45, 0.74, 1.0);
+	bg *= vig;
 
-	// Subtle cool blue-white nebula highlights on dense star clusters
-	col += glow_color.rgb * (s_anc * 0.35);
-
-	COLOR = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
+	COLOR = vec4(clamp(bg, 0.0, 1.0), 1.0);
 }

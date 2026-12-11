@@ -125,9 +125,9 @@ func update_board(board: Dictionary) -> void:
 
 	_moves_lbl.text = str(moves)
 	if moves <= 5:
-		_moves_lbl.add_theme_color_override("font_color", Color("#FF8880"))
+		_moves_lbl.add_theme_color_override("font_color", UITheme.COL_CORAL_PINK)
 	else:
-		_moves_lbl.add_theme_color_override("font_color", Color.WHITE)
+		_moves_lbl.add_theme_color_override("font_color", UITheme.COL_PEARL_WHITE)
 
 	_level_lbl.text = tr("Level %d") % lvl_num
 	_goal_lbl.text = "%d/%d" % [cleared, total]
@@ -148,8 +148,8 @@ func update_board(board: Dictionary) -> void:
 		var active := i < streak
 		var pip: Panel = _streak_pips[i]
 		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(
-			Color("#3BE86A") if active else Color("#3E28A3"),
-			Color("#8CFFAC") if active else Color("#2B1A78"),
+			Color("#2AE4A8") if active else Color("#053B56"),
+			Color("#9EFFDE") if active else Color("#126582"),
 			4, 1
 		))
 
@@ -169,7 +169,7 @@ func update_economy() -> void:
 
 		if btn != null:
 			UITheme.style_button(btn, "squircle_unlocked" if unlocked else "squircle_locked", 16, 12)
-			btn.modulate = Color.WHITE if unlocked else Color(0.86, 0.84, 0.98, 0.92)
+			btn.modulate = Color.WHITE if unlocked else Color(0.84, 0.96, 0.96, 0.92)
 		if lock_ic != null:
 			lock_ic.visible = not unlocked
 		if badge_pill != null:
@@ -177,12 +177,12 @@ func update_economy() -> void:
 		if badge != null:
 			if unlocked and charges > 0:
 				badge.text = "x%d" % charges
-				badge.add_theme_color_override("font_color", Color.WHITE)
-				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#29C95A"), Color("#86FFA8"), 9, 1))
+				badge.add_theme_color_override("font_color", UITheme.COL_PEARL_WHITE)
+				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#17C884"), Color("#8FFFD1"), 9, 1))
 			elif unlocked:
 				badge.text = "1200"
-				badge.add_theme_color_override("font_color", Color("#3A2000"))
-				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#FFC936"), Color("#FFF0A6"), 9, 1))
+				badge.add_theme_color_override("font_color", Color("#042438"))
+				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_GOLD, UITheme.COL_PEARL_GOLD, 9, 1))
 
 
 func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> void:
@@ -268,10 +268,10 @@ func _build_ui() -> void:
 	top_vbox.add_child(top_row)
 	_top_row = top_row
 
-	# 1. Moves Capsule (left, royal violet with bright green arrows)
+	# 1. Moves Capsule (Deep Ocean Glass w/ Aqua Pearl rim)
 	_moves_pill = PanelContainer.new()
 	_moves_pill.custom_minimum_size = Vector2(82, 56)
-	_moves_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 20, 2, 4))
+	_moves_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 20, 2, 4))
 	top_row.add_child(_moves_pill)
 
 	var moves_col := VBoxContainer.new()
@@ -304,15 +304,15 @@ func _build_ui() -> void:
 	var lvl_top_pill := PanelContainer.new()
 	lvl_top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lvl_top_pill.custom_minimum_size = Vector2(106, 25)
-	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 13, 2, 2))
+	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 13, 2, 2))
 	lvl_wrap.add_child(lvl_top_pill)
-	_level_lbl = UITheme.make_label("Level 1", 14, Color.WHITE, 2)
+	_level_lbl = UITheme.make_label("Level 1", 14, UITheme.COL_PEARL_WHITE, 2)
 	lvl_top_pill.add_child(_level_lbl)
 
 	_lvl_pill = PanelContainer.new()
 	_lvl_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_lvl_pill.custom_minimum_size = Vector2(176, 30)
-	_lvl_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 15, 2, 4))
+	_lvl_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 15, 2, 4))
 	lvl_wrap.add_child(_lvl_pill)
 
 	var lvl_pad := MarginContainer.new()
@@ -325,7 +325,7 @@ func _build_ui() -> void:
 	_progress_track = PanelContainer.new()
 	_progress_track.custom_minimum_size = Vector2(118, 20)
 	_progress_track.clip_contents = true
-	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#301E82"), Color("#24146B"), 10, 1))
+	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#156B84"), 10, 1))
 	lvl_pad.add_child(_progress_track)
 
 	var track_inner := Control.new()
@@ -336,7 +336,7 @@ func _build_ui() -> void:
 	_progress_fill = Panel.new()
 	_progress_fill.position = Vector2(2, 2)
 	_progress_fill.size = Vector2(0, 16)
-	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2FE45D"), Color("#86FFAC"), 8, 1))
+	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2CE5AC"), Color("#A2FFE3"), 8, 1))
 	track_inner.add_child(_progress_fill)
 
 	_goal_lbl = UITheme.make_label("0/6", 13, Color.WHITE, 2)
@@ -375,7 +375,7 @@ func _build_ui() -> void:
 	# 5-slot Streak pill
 	_streak_pill = PanelContainer.new()
 	_streak_pill.custom_minimum_size = Vector2(102, 24)
-	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#4E3BC9"), Color("#7B68EE"), 12, 2))
+	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 12, 2))
 	right_col.add_child(_streak_pill)
 
 	var st_pad := MarginContainer.new()
@@ -390,10 +390,10 @@ func _build_ui() -> void:
 	for i in range(5):
 		var pip := Panel.new()
 		pip.custom_minimum_size = Vector2(12, 11)
-		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#2B1A78"), 4, 1))
+		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#126582"), 4, 1))
 		st_row.add_child(pip)
 		_streak_pips.append(pip)
-	st_row.add_child(UITheme.make_label("+1", 11, Color.WHITE, 2))
+	st_row.add_child(UITheme.make_label("+1", 11, UITheme.COL_PEARL_GOLD, 2))
 
 	# Tutorial Banner (Centered rounded purple pill, pink heading + white instruction text)
 	var tut_center := CenterContainer.new()
@@ -422,12 +422,12 @@ func _build_ui() -> void:
 	tut_col.add_theme_constant_override("separation", 2)
 	tut_pad.add_child(tut_col)
 
-	_tut_heading_lbl = UITheme.make_label("Merge the bubbles", 20, Color("#FF86EB"), 3)
+	_tut_heading_lbl = UITheme.make_label("Merge the bubbles", 20, UITheme.COL_PEARL_GOLD, 3)
 	_tut_heading_lbl.name = "TutorialHeading"
 	_tut_heading_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_col.add_child(_tut_heading_lbl)
 
-	_tutorial_lbl = UITheme.make_label("that belong to the same category!", 16, Color.WHITE, 2)
+	_tutorial_lbl = UITheme.make_label("that belong to the same category!", 16, UITheme.COL_PEARL_WHITE, 2)
 	_tutorial_lbl.name = "TutorialBody"
 	_tutorial_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_col.add_child(_tutorial_lbl)
@@ -447,14 +447,14 @@ func _build_ui() -> void:
 	root_vbox.add_child(_bottom_margin)
 
 	var dock_sb := StyleBoxFlat.new()
-	dock_sb.bg_color = Color("#4B36BD")
-	dock_sb.border_color = Color("#7A67EB")
+	dock_sb.bg_color = UITheme.COL_DOCK_VIOLET
+	dock_sb.border_color = UITheme.COL_PEARL_GOLD
 	dock_sb.border_width_top = 2
 	dock_sb.corner_radius_top_left = 26
 	dock_sb.corner_radius_top_right = 26
 	dock_sb.corner_radius_bottom_left = 0
 	dock_sb.corner_radius_bottom_right = 0
-	dock_sb.shadow_color = Color(0.01, 0.01, 0.06, 0.45)
+	dock_sb.shadow_color = Color(0.015, 0.08, 0.14, 0.48)
 	dock_sb.shadow_size = 8
 	dock_sb.shadow_offset = Vector2(0, -2)
 

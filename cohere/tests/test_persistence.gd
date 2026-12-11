@@ -14,6 +14,7 @@ func _initialize() -> void:
 		"test_atomic_save_and_corruption_fallback",
 		"test_heart_refill_timer_and_uninitialized_guard",
 		"test_daily_spin_deterministic_and_cooldown",
+		"test_legacy_theme_migration_preserves_progress",
 	]
 	for t in tests:
 		if call(t) != true:
@@ -83,6 +84,22 @@ func test_daily_spin_deterministic_and_cooldown() -> bool:
 	_check(DailySpinRules.is_spin_available(0, 1000), "first spin must be available")
 	_check(not DailySpinRules.is_spin_available(1000, 2000), "spin within 24h cooldown must be blocked")
 	_check(DailySpinRules.is_spin_available(1000, 1000 + 86400), "spin after 24h cooldown must be available")
+	return true
+
+
+func test_legacy_theme_migration_preserves_progress() -> bool:
+	var script_res := load("res://scripts/services/save_manager.gd") as GDScript
+	var raw := {
+		"version": 1,
+		"current_level_index": 24,
+		"unlocked_themes": ["space", "cloudy_blue", "violet_sky"],
+		"selected_theme": "cloudy_blue",
+	}
+	var migrated: Dictionary = script_res.call("validate_and_sanitize", raw, 2000)
+	var unl: Array = migrated["unlocked_themes"]
+	_check(unl.has("coral_lagoon") and unl.has("lost_atlantis") and unl.has("treasure_bay"), "legacy unlocked themes must migrate cleanly to Ocean Kingdom equivalents")
+	_check(str(migrated["selected_theme"]) == "lost_atlantis", "legacy selected theme must migrate cleanly to lost_atlantis")
+	_check(int(migrated["current_level_index"]) == 24, "level progress must be preserved across Ocean Kingdom migration")
 	return true
 
 

@@ -1,23 +1,25 @@
 class_name SplashView
 extends Control
 
-## Two-phase launch flow matching commercial reference:
-## 1) Brief saturated indigo publisher splash ("cohere")
-## 2) Cosmic loading screen with extruded 3D logo, sleeping crescent-moon mascot,
-##    drifting glass bubbles, quote card, cyan gradient progress bar & animated label.
+## Two-phase Ocean Kingdom launch flow:
+## 1) Deep ocean caustic light-ray publisher splash ("cohere")
+## 2) Underwater loading screen with Ocean Kingdom 3D logo, sleeping baby octopus
+##    in a giant glowing pearl, drifting water bubbles, quote card, and aqua progress bar.
 
 signal finished
 
 const PUB_SHADER := """
 shader_type canvas_item;
 void fragment() {
-	vec2 d = UV - vec2(0.5, 0.46);
-	float glow = exp(-dot(d, d) * 4.2);
-	vec3 edge = vec3(0.245, 0.285, 0.905);
-	vec3 center = vec3(0.425, 0.468, 1.0);
+	vec2 d = UV - vec2(0.5, 0.44);
+	float glow = exp(-dot(d, d) * 3.8);
+	float skew = UV.x + UV.y * 0.18 - 0.50;
+	float ray = smoothstep(0.24, 0.0, abs(sin(skew * 9.0))) * exp(-UV.y * 1.9);
+	vec3 edge = vec3(0.024, 0.176, 0.275);
+	vec3 center = vec3(0.045, 0.520, 0.610);
 	vec3 col = mix(edge, center, glow);
-	col *= mix(0.94, 1.02, 1.0 - abs(UV.y - 0.5));
-	COLOR = vec4(col, 1.0);
+	col += vec3(0.259, 0.851, 0.816) * ray * 0.22;
+	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
 
@@ -95,27 +97,27 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 18)
 	margin.add_child(vbox)
 
-	# 1. Chunky extruded 2-line Game Logo
+	# 1. Chunky extruded Ocean Kingdom Logo
 	var logo_wrap := CenterContainer.new()
 	vbox.add_child(logo_wrap)
-	_logo_tex = UITheme.make_icon("res://assets/textures/logo_merge_bubbles.png", Vector2(360, 142))
+	_logo_tex = UITheme.make_icon("res://assets/textures/logo_merge_bubbles.png", Vector2(360, 212))
 	logo_wrap.add_child(_logo_tex)
 
-	# 2. Luminous Sleeping Mascot inside Iridescent Crescent Moon
+	# 2. Sleeping Baby Octopus curled inside Glowing Ocean Pearl
 	var moon_stage := CenterContainer.new()
-	moon_stage.custom_minimum_size = Vector2(290, 290)
+	moon_stage.custom_minimum_size = Vector2(280, 280)
 	moon_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(moon_stage)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_splash.png", Vector2(286, 286))
+	_mascot = UITheme.make_icon("res://assets/textures/mascot_splash.png", Vector2(276, 276))
 	moon_stage.add_child(_mascot)
 
-	# 3. Translucent Quote Box
+	# 3. Translucent Deep-Ocean Quote Box
 	var quote_center := CenterContainer.new()
 	vbox.add_child(quote_center)
 	var tip_panel := PanelContainer.new()
 	tip_panel.custom_minimum_size = Vector2(310, 0)
-	tip_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.05, 0.14, 0.28, 0.56), Color(0.40, 0.64, 0.92, 0.28), 18, 1, 6))
+	tip_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.024, 0.176, 0.275, 0.72), Color(0.259, 0.851, 0.816, 0.42), 18, 2, 6))
 	quote_center.add_child(tip_panel)
 
 	var tip_pad := MarginContainer.new()
@@ -129,20 +131,20 @@ func _build_ui() -> void:
 	tip_col.add_theme_constant_override("separation", 6)
 	tip_pad.add_child(tip_col)
 
-	var tip_lbl := UITheme.make_label("A bubble a day keeps a doctor\naway!", 16, Color.WHITE, 2, HORIZONTAL_ALIGNMENT_LEFT)
+	var tip_lbl := UITheme.make_label("Connect enchanted ocean pearls to\nuncover hidden secrets!", 16, UITheme.COL_PEARL_WHITE, 2, HORIZONTAL_ALIGNMENT_LEFT)
 	tip_lbl.custom_minimum_size = Vector2(330, 0)
 	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_col.add_child(tip_lbl)
 
-	var sig_lbl := UITheme.make_label("Merge Bubbles", 13, Color("#A48EFF"), 1, HORIZONTAL_ALIGNMENT_RIGHT)
+	var sig_lbl := UITheme.make_label("Ocean Kingdom", 13, UITheme.COL_PEARL_GOLD, 1, HORIZONTAL_ALIGNMENT_RIGHT)
 	tip_col.add_child(sig_lbl)
 
-	# 4. Cyan-Blue Glowing Gradient Progress Bar
+	# 4. Aqua Glass & Pearl Gold Gradient Progress Bar
 	var bar_center := CenterContainer.new()
 	vbox.add_child(bar_center)
 	_progress_track = PanelContainer.new()
 	_progress_track.custom_minimum_size = Vector2(336, 24)
-	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.11, 0.22, 0.88), Color(0.28, 0.52, 0.78, 0.55), 12, 2))
+	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.016, 0.13, 0.22, 0.90), UITheme.COL_PEARL_GOLD.darkened(0.18), 12, 2))
 	bar_center.add_child(_progress_track)
 
 	var track_holder := Control.new()
@@ -152,10 +154,10 @@ func _build_ui() -> void:
 	_progress_fill = Panel.new()
 	_progress_fill.position = Vector2(2, 2)
 	_progress_fill.size = Vector2(0, 12)
-	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2BD9FF"), Color("#86FAFF"), 6, 1))
+	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#42D9D0"), Color("#E9FFF8"), 6, 1))
 	track_holder.add_child(_progress_fill)
 
-	_pct_label = UITheme.make_label("Bubbling..", 20, Color.WHITE, 3)
+	_pct_label = UITheme.make_label("Bubbling..", 20, UITheme.COL_PEARL_WHITE, 3)
 	vbox.add_child(_pct_label)
 
 	# Stage A container (Publisher Splash)

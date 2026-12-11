@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	_build_layers()
 	_connect_signals()
-	_apply_theme(str(_gm.call("get_selected_theme")) if _gm != null else "space")
+	_apply_theme(str(_gm.call("get_selected_theme")) if _gm != null else ThemeCatalog.DEFAULT_THEME_ID)
 	_on_viewport_resized()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
@@ -76,7 +76,7 @@ func _build_layers() -> void:
 	_bg_dim.name = "TutorialDimRect"
 	_bg_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bg_dim.color = Color(0.01, 0.02, 0.08, 0.0)
+	_bg_dim.color = Color(0.015, 0.08, 0.14, 0.0)
 	_bg_dim_layer.add_child(_bg_dim)
 
 	# 2. World gameplay board (below UILayer=10 so top-entry waves pass cleanly behind top HUD)
@@ -183,6 +183,14 @@ func _apply_theme(theme_id: String) -> void:
 	_star_mat.set_shader_parameter("mid_color", t["mid"])
 	_star_mat.set_shader_parameter("glow_color", t["glow"])
 	_star_mat.set_shader_parameter("star_tint", t["stars"])
+	var tex_path: String = str(t.get("preview_tex", ""))
+	if tex_path != "" and ResourceLoader.exists(tex_path):
+		var tx: Texture2D = load(tex_path)
+		_star_mat.set_shader_parameter("scene_tex", tx)
+		_star_mat.set_shader_parameter("has_scene_tex", 1.0 if tx != null else 0.0)
+	else:
+		_star_mat.set_shader_parameter("has_scene_tex", 0.0)
+	_star_mat.set_shader_parameter("scene_dim", 0.24 if current_screen == "game" else 0.08)
 
 
 func _on_economy_changed(_arg: Variant = null) -> void:
@@ -237,6 +245,8 @@ func show_home() -> void:
 	_game_hud.visible = false
 	_board_layer.visible = false
 	_board_controller.lock_input(true)
+	if _star_mat != null:
+		_star_mat.set_shader_parameter("scene_dim", 0.08)
 	screen_changed.emit(current_screen)
 	if _curtain != null:
 		if _curtain_tween != null and _curtain_tween.is_valid():
@@ -256,6 +266,8 @@ func start_level(index: int) -> void:
 	_home_view.visible = false
 	_game_hud.visible = true
 	_board_layer.visible = true
+	if _star_mat != null:
+		_star_mat.set_shader_parameter("scene_dim", 0.24)
 
 	_game_hud.apply_safe_area(get_viewport())
 	_board_controller.configure_bounds(_game_hud.get_board_play_rect())

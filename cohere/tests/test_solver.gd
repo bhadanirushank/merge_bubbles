@@ -18,9 +18,11 @@ func _initialize() -> void:
 			for err in res["errors"]:
 				push_error("Level %d error: %s" % [int(lvl["id"]), str(err)])
 		else:
-			print("SOLVER L%02d (%s): min_merges=%d, slack=%d moves" % [
-				int(lvl["id"]), str(lvl["name"]), int(res["min_merges"]), int(res["moves_remaining"])
-			])
+			var lid: int = int(lvl["id"])
+			if lid <= 35 or lid % 250 == 0 or lid == levels.size():
+				print("SOLVER L%02d (%s): min_merges=%d, slack=%d moves" % [
+					lid, str(lvl["name"]), int(res["min_merges"]), int(res["moves_remaining"])
+				])
 
 	print("SOLVER_SUMMARY total=%d failed=%d" % [levels.size(), failed])
 	if failed == 0:

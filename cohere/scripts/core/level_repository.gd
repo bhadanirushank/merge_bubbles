@@ -2,14 +2,18 @@ class_name LevelRepository
 extends RefCounted
 
 ## Loads authored data-driven levels from res://data/levels/levels.json.
+## Parses JSON once and lazily normalizes individual levels on demand so
+## catalogs with 2,350+ levels open cleanly with minimal startup overhead.
 
 const LEVELS_PATH := "res://data/levels/levels.json"
 
-static var _cached_levels: Array[Dictionary] = []
+static var _raw_levels: Array = []
+static var _cached_by_index: Dictionary = {}
 
 
 static func reload() -> void:
-	_cached_levels.clear()
+	_raw_levels.clear()
+	_cached_by_index.clear()
 	if not FileAccess.file_exists(LEVELS_PATH):
 		push_error("LevelRepository: missing %s" % LEVELS_PATH)
 		return
@@ -19,31 +23,33 @@ static func reload() -> void:
 		push_error("LevelRepository: invalid JSON root in %s" % LEVELS_PATH)
 		return
 	var root: Dictionary = parsed
-	var raw_levels: Array = root.get("levels", [])
-	for i in raw_levels.size():
-		var entry: Dictionary = raw_levels[i]
-		_cached_levels.append(LevelSchema.normalize_level(entry, i + 1))
+	var raw_levels: Variant = root.get("levels", [])
+	if raw_levels is Array:
+		_raw_levels = raw_levels
 
 
 static func count() -> int:
-	if _cached_levels.is_empty():
+	if _raw_levels.is_empty():
 		reload()
-	return _cached_levels.size()
+	return _raw_levels.size()
 
 
 static func get_level(index: int) -> Dictionary:
-	if _cached_levels.is_empty():
+	if _raw_levels.is_empty():
 		reload()
-	if _cached_levels.is_empty():
+	if _raw_levels.is_empty():
 		return {}
-	var safe_idx: int = clampi(index, 0, _cached_levels.size() - 1)
-	return _cached_levels[safe_idx].duplicate(true)
+	var safe_idx: int = clampi(index, 0, _raw_levels.size() - 1)
+	if not _cached_by_index.has(safe_idx):
+		var entry: Dictionary = _raw_levels[safe_idx]
+		_cached_by_index[safe_idx] = LevelSchema.normalize_level(entry, safe_idx + 1)
+	return (_cached_by_index[safe_idx] as Dictionary).duplicate(true)
 
 
 static func get_all_levels() -> Array[Dictionary]:
-	if _cached_levels.is_empty():
+	if _raw_levels.is_empty():
 		reload()
 	var out: Array[Dictionary] = []
-	for lvl in _cached_levels:
-		out.append(lvl.duplicate(true))
+	for i in _raw_levels.size():
+		out.append(get_level(i))
 	return out

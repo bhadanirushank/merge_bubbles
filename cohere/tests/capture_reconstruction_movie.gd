@@ -11,6 +11,9 @@ func _initialize() -> void:
 	var raw_lvl := OS.get_environment("CAPTURE_LEVEL")
 	if raw_lvl != "":
 		_lvl = maxi(int(raw_lvl), 0)
+	var raw_theme := OS.get_environment("CAPTURE_THEME")
+	if raw_theme != "":
+		set_meta("capture_theme", raw_theme)
 	call_deferred("_run")
 
 
@@ -61,7 +64,13 @@ func _run() -> void:
 		st["current_level"] = _lvl
 		st["unlocked_level"] = maxi(_lvl + 1, 1)
 		st["coins"] = 1500
+		if has_meta("capture_theme"):
+			var req_t := str(get_meta("capture_theme"))
+			st["unlocked_themes"] = [req_t]
+			st["selected_theme"] = req_t
 		gm.set("state", st)
+		if has_meta("capture_theme"):
+			gm.call("emit_all")
 
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	var main := packed.instantiate()

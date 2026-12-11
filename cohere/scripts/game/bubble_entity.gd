@@ -10,6 +10,8 @@ const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 const LOCK_TEX := preload("res://assets/textures/icon_lock.png")
 const BASE_WORD_FONT_PX := 28
 
+static var active_kingdom_id: int = 0
+
 var bubble_id: int = 0
 var words := PackedStringArray()
 var set_id: String = ""
@@ -492,6 +494,7 @@ func _ensure_visuals() -> void:
 		_sphere_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_mat = ShaderMaterial.new()
 		_mat.shader = BUBBLE_SHADER
+		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
 		_sphere_rect.material = _mat
 		_visual_root.add_child(_sphere_rect)
 
@@ -826,9 +829,15 @@ func _apply_category_title_immediate(title_text: String) -> void:
 	title_lbl.visible = true
 
 
+func set_kingdom_id(kid: int) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("kingdom_id", kid)
+
+
 func _refresh_shader_state() -> void:
 	if _mat == null:
 		return
+	_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
 	var is_cat: float = 1.0 if (form == "category_pop" or form == "subcat_transform") else 0.0
 	var is_green: float = 1.0 if (form == "stack" and words.size() >= required_size - 1) else 0.0
 	var is_pink: float = 1.0 if (form == "stack" and words.size() >= 2 and words.size() < required_size - 1) else 0.0

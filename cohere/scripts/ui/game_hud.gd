@@ -20,7 +20,9 @@ var _moves_title_lbl: Label
 var _moves_pill: PanelContainer
 var _level_lbl: Label
 var _goal_lbl: Label
+var _lvl_top_pill: PanelContainer
 var _lvl_pill: PanelContainer
+var _gear_btn: Button
 var _progress_track: PanelContainer
 var _progress_fill: Panel
 var _coins_lbl: Label
@@ -51,6 +53,40 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
 		gm.connect("settings_changed", Callable(self, "_on_settings_changed"))
+
+
+func apply_kingdom_theme() -> void:
+	var kp: Dictionary = UITheme.get_kingdom_colors()
+	var pill_sb := UITheme.make_panel_style(kp["pill_bg"], kp["pill_border"], 16, 2, 4)
+	for p in [_moves_pill, _lvl_top_pill, _lvl_pill, _streak_pill]:
+		if p != null:
+			p.add_theme_stylebox_override("panel", pill_sb)
+	if _progress_track != null:
+		_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["track_bg"], kp["pill_border"], 10, 1))
+	if _progress_fill != null:
+		_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["fill_bg"], kp["fill_border"], 8, 1))
+	if _coins_btn != null:
+		UITheme.style_button(_coins_btn, "violet", 14, 13)
+	if _tutorial_card != null:
+		_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["modal_mid"], kp["modal_border"], 22, 2, 6))
+	if _tut_heading_lbl != null:
+		_tut_heading_lbl.add_theme_color_override("font_color", kp["heading_accent"])
+	if _tutorial_lbl != null:
+		_tutorial_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
+	if _dock_panel != null:
+		var dock_sb := StyleBoxFlat.new()
+		dock_sb.bg_color = kp["dock_bg"]
+		dock_sb.border_color = kp["dock_border"]
+		dock_sb.border_width_top = 2
+		dock_sb.corner_radius_top_left = 26
+		dock_sb.corner_radius_top_right = 26
+		dock_sb.shadow_color = kp["shadow"]
+		dock_sb.shadow_size = 8
+		dock_sb.shadow_offset = Vector2(0, -2)
+		_dock_panel.add_theme_stylebox_override("panel", dock_sb)
+	if _gear_btn != null:
+		UITheme.style_button(_gear_btn, "light_circle", 26, 14)
+	update_economy()
 
 
 func _on_settings_changed() -> void:
@@ -127,7 +163,7 @@ func update_board(board: Dictionary) -> void:
 	if moves <= 5:
 		_moves_lbl.add_theme_color_override("font_color", UITheme.COL_CORAL_PINK)
 	else:
-		_moves_lbl.add_theme_color_override("font_color", UITheme.COL_PEARL_WHITE)
+		_moves_lbl.add_theme_color_override("font_color", UITheme.get_kingdom_colors()["body_offwhite"])
 
 	_level_lbl.text = tr("Level %d") % lvl_num
 	_goal_lbl.text = "%d/%d" % [cleared, total]
@@ -147,9 +183,10 @@ func update_board(board: Dictionary) -> void:
 	for i in range(_streak_pips.size()):
 		var active := i < streak
 		var pip: Panel = _streak_pips[i]
+		var kp_s := UITheme.get_kingdom_colors()
 		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(
-			Color("#2AE4A8") if active else Color("#053B56"),
-			Color("#9EFFDE") if active else Color("#126582"),
+			kp_s["fill_bg"] if active else kp_s["track_bg"],
+			kp_s["fill_border"] if active else kp_s["pill_border"],
 			4, 1
 		))
 
@@ -302,6 +339,7 @@ func _build_ui() -> void:
 	top_row.add_child(lvl_wrap)
 
 	var lvl_top_pill := PanelContainer.new()
+	_lvl_top_pill = lvl_top_pill
 	lvl_top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lvl_top_pill.custom_minimum_size = Vector2(106, 25)
 	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 13, 2, 2))
@@ -478,6 +516,7 @@ func _build_ui() -> void:
 
 	# 1. Gear (circle, pinned left)
 	var gear_btn := UITheme.make_button("", "light_circle", Vector2(52, 52), 14, 26)
+	_gear_btn = gear_btn
 	gear_btn.name = "HudSettingsButton"
 	gear_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gear_btn.pressed.connect(func() -> void: settings_pressed.emit())

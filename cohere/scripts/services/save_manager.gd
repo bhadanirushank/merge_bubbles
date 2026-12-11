@@ -29,6 +29,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 		},
 		"tutorials_seen": {},
 		"unlocked_themes": [ThemeCatalog.DEFAULT_THEME_ID],
+		"seen_theme_unlocks": [ThemeCatalog.DEFAULT_THEME_ID],
 		"selected_theme": ThemeCatalog.DEFAULT_THEME_ID,
 		"discovered_categories": [],
 		"settings": {
@@ -117,6 +118,20 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		if not themes.has(ThemeCatalog.DEFAULT_THEME_ID):
 			themes.insert(0, ThemeCatalog.DEFAULT_THEME_ID)
 		out["unlocked_themes"] = themes
+
+	var seen_raw: Variant = raw.get("seen_theme_unlocks", null)
+	if seen_raw is Array:
+		var seen_arr: Array = []
+		for st_item in (seen_raw as Array):
+			var smig: String = ThemeCatalog.migrate_theme_id(str(st_item))
+			if smig != "" and not seen_arr.has(smig):
+				seen_arr.append(smig)
+		if not seen_arr.has(ThemeCatalog.DEFAULT_THEME_ID):
+			seen_arr.insert(0, ThemeCatalog.DEFAULT_THEME_ID)
+		out["seen_theme_unlocks"] = seen_arr
+	else:
+		# Avoid re-notifying themes already earned in prior versions
+		out["seen_theme_unlocks"] = (out["unlocked_themes"] as Array).duplicate()
 
 	var sel_raw := str(raw.get("selected_theme", ThemeCatalog.DEFAULT_THEME_ID))
 	out["selected_theme"] = ThemeCatalog.migrate_theme_id(sel_raw)

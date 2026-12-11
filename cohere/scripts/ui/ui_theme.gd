@@ -43,12 +43,164 @@ const COL_DARK_INDIGO := Color("#042438")
 const COL_OFFWHITE := Color("#E9FFF8")
 const COL_MUTED := Color("#99E5E0")
 
+const KINGDOM_UI_PALETTES := {
+	"ocean": {
+		"modal_top": Color("#0E7C94"),
+		"modal_mid": Color("#095974"),
+		"modal_bot": Color("#063752"),
+		"modal_lip": Color("#04273D"),
+		"modal_border": Color("#54E3DA"),
+		"modal_frame": Color("#FFE0A3"),
+		"tray_bg": Color("#05344E"),
+		"tray_border": Color("#2CB8BE"),
+		"recessed_bg": Color("#064B63"),
+		"recessed_border": Color("#39C8C7"),
+		"pill_bg": Color("#086680"),
+		"pill_border": Color("#4AE0D8"),
+		"track_bg": Color("#04263B"),
+		"dock_bg": Color("#063B57"),
+		"dock_border": Color("#FFE0A3"),
+		"fill_bg": Color("#2CE5AC"),
+		"fill_border": Color("#A2FFE3"),
+		"violet_btn": Color("#0D6C87"),
+		"violet_lip": Color("#053C50"),
+		"sq_locked_bg": Color("#074E68"),
+		"sq_locked_lip": Color("#043045"),
+		"blue_top": Color("#62E3FC"),
+		"blue_base": Color("#23B5DF"),
+		"blue_bot": Color("#128DBB"),
+		"blue_lip": Color("#0E6991"),
+		"light_bg": Color("#E9FFF8"),
+		"light_lip": Color("#8CD1CF"),
+		"light_text": Color("#064B63"),
+		"frame_accent": Color("#FFE0A3"),
+		"heading_accent": Color("#FFE0A3"),
+		"body_offwhite": Color("#E9FFF8"),
+		"shadow": Color(0.015, 0.08, 0.14, 0.48),
+	},
+	"fire": {
+		"modal_top": Color("#8D2C22"),
+		"modal_mid": Color("#631E1B"),
+		"modal_bot": Color("#3B1217"),
+		"modal_lip": Color("#220A0E"),
+		"modal_border": Color("#FF8736"),
+		"modal_frame": Color("#FFD17A"),
+		"tray_bg": Color("#29121C"),
+		"tray_border": Color("#D9622B"),
+		"recessed_bg": Color("#42191E"),
+		"recessed_border": Color("#FF8736"),
+		"pill_bg": Color("#6D221D"),
+		"pill_border": Color("#FF9A48"),
+		"track_bg": Color("#220D14"),
+		"dock_bg": Color("#38151A"),
+		"dock_border": Color("#FFD17A"),
+		"fill_bg": Color("#FF8736"),
+		"fill_border": Color("#FFD17A"),
+		"violet_btn": Color("#8A2A20"),
+		"violet_lip": Color("#491312"),
+		"sq_locked_bg": Color("#541B19"),
+		"sq_locked_lip": Color("#2C0D0E"),
+		"blue_top": Color("#FFB65C"),
+		"blue_base": Color("#F0782C"),
+		"blue_bot": Color("#C9501D"),
+		"blue_lip": Color("#7F270D"),
+		"light_bg": Color("#FFF0D9"),
+		"light_lip": Color("#E5AF7E"),
+		"light_text": Color("#6A1E15"),
+		"frame_accent": Color("#FFD17A"),
+		"heading_accent": Color("#FFD17A"),
+		"body_offwhite": Color("#FFF0D9"),
+		"shadow": Color(0.14, 0.04, 0.04, 0.50),
+	},
+	"ice": {
+		"modal_top": Color("#3683B0"),
+		"modal_mid": Color("#245E87"),
+		"modal_bot": Color("#143B5E"),
+		"modal_lip": Color("#0B233C"),
+		"modal_border": Color("#8FEAFF"),
+		"modal_frame": Color("#E3F7FF"),
+		"tray_bg": Color("#102B48"),
+		"tray_border": Color("#63C9EE"),
+		"recessed_bg": Color("#184269"),
+		"recessed_border": Color("#8FEAFF"),
+		"pill_bg": Color("#25628C"),
+		"pill_border": Color("#8FEAFF"),
+		"track_bg": Color("#0B1F36"),
+		"dock_bg": Color("#14385A"),
+		"dock_border": Color("#C5DFF3"),
+		"fill_bg": Color("#62DFFF"),
+		"fill_border": Color("#F3FCFF"),
+		"violet_btn": Color("#2C6D98"),
+		"violet_lip": Color("#143B59"),
+		"sq_locked_bg": Color("#1A476E"),
+		"sq_locked_lip": Color("#0E2842"),
+		"blue_top": Color("#A9F2FF"),
+		"blue_base": Color("#46B6E8"),
+		"blue_bot": Color("#2489C4"),
+		"blue_lip": Color("#135282"),
+		"light_bg": Color("#F3FCFF"),
+		"light_lip": Color("#A8CBE4"),
+		"light_text": Color("#12395B"),
+		"frame_accent": Color("#C5DFF3"),
+		"heading_accent": Color("#8FEAFF"),
+		"body_offwhite": Color("#F3FCFF"),
+		"shadow": Color(0.03, 0.09, 0.18, 0.48),
+	},
+	"heaven": {
+		"modal_top": Color("#8F7FD0"),
+		"modal_mid": Color("#6D5EA8"),
+		"modal_bot": Color("#4C407E"),
+		"modal_lip": Color("#322959"),
+		"modal_border": Color("#FFC8D8"),
+		"modal_frame": Color("#EFC66E"),
+		"tray_bg": Color("#473C6E"),
+		"tray_border": Color("#B8AAE9"),
+		"recessed_bg": Color("#5D4F8E"),
+		"recessed_border": Color("#EFC66E"),
+		"pill_bg": Color("#66589B"),
+		"pill_border": Color("#EFC66E"),
+		"track_bg": Color("#352C57"),
+		"dock_bg": Color("#483D73"),
+		"dock_border": Color("#EFC66E"),
+		"fill_bg": Color("#F4C96B"),
+		"fill_border": Color("#FFF9EE"),
+		"violet_btn": Color("#7968BA"),
+		"violet_lip": Color("#453878"),
+		"sq_locked_bg": Color("#5B4E8A"),
+		"sq_locked_lip": Color("#352B59"),
+		"blue_top": Color("#CFC3FF"),
+		"blue_base": Color("#9483DC"),
+		"blue_bot": Color("#715FC0"),
+		"blue_lip": Color("#4B3C8D"),
+		"light_bg": Color("#FFF9EE"),
+		"light_lip": Color("#D8CBEF"),
+		"light_text": Color("#4D3E7A"),
+		"frame_accent": Color("#EFC66E"),
+		"heading_accent": Color("#EFC66E"),
+		"body_offwhite": Color("#FFF9EE"),
+		"shadow": Color(0.11, 0.08, 0.22, 0.46),
+	},
+}
+
 const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 
+static var active_kingdom: String = "ocean"
 static var _font_cache: Dictionary = {}
 static var _style_cache: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 static var _fallback_fonts: Array[Font] = []
+
+
+static func set_active_kingdom(kingdom: String) -> void:
+	var k := kingdom if KINGDOM_UI_PALETTES.has(kingdom) else "ocean"
+	active_kingdom = k
+
+
+static func get_kingdom_colors(kingdom: String = "") -> Dictionary:
+	var k := active_kingdom if kingdom == "" else kingdom
+	if not KINGDOM_UI_PALETTES.has(k):
+		k = "ocean"
+	return KINGDOM_UI_PALETTES[k]
 
 
 static func _get_unicode_fallbacks() -> Array[Font]:
@@ -173,14 +325,15 @@ static func smoothstep_f(e0: float, e1: float, x: float) -> float:
 
 
 static func make_modal_panel_style(radius: int = 32) -> StyleBoxTexture:
-	var key := "modal_panel_%d" % radius
+	var kp: Dictionary = get_kingdom_colors()
+	var key := "modal_panel_%s_%d" % [active_kingdom, radius]
 	if _style_cache.has(key):
 		return _style_cache[key]
 	var tex := _build_capsule_texture(
-		COL_MODAL_TOP, COL_MODAL_VIOLET, COL_MODAL_BOT,
-		Color("#04273D"), COL_MODAL_BORDER,
+		kp["modal_top"], kp["modal_mid"], kp["modal_bot"],
+		kp["modal_lip"], kp["modal_border"],
 		112, float(radius), 5.0, 8.0,
-		Color("#FFE0A3"), 2.0
+		kp["modal_frame"], 2.0
 	)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
@@ -221,9 +374,10 @@ static func make_panel_style(
 
 
 static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
+	var kp: Dictionary = get_kingdom_colors()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_TRAY_DEEP
-	sb.border_color = Color("#2CB8BE")
+	sb.bg_color = kp["tray_bg"]
+	sb.border_color = kp["tray_border"]
 	sb.border_width_top = 2
 	sb.border_width_left = 1
 	sb.border_width_right = 1
@@ -233,22 +387,24 @@ static func make_tray_style(radius: int = 22) -> StyleBoxFlat:
 
 
 static func make_recessed_purple_tray_style(radius: int = 24) -> StyleBoxFlat:
+	var kp: Dictionary = get_kingdom_colors()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#064B63")
-	sb.border_color = Color("#39C8C7")
+	sb.bg_color = kp["recessed_bg"]
+	sb.border_color = kp["recessed_border"]
 	sb.border_width_top = 2
 	sb.border_width_left = 2
 	sb.border_width_right = 2
 	sb.border_width_bottom = 2
 	sb.set_corner_radius_all(radius)
-	sb.shadow_color = Color(0.015, 0.08, 0.14, 0.34)
+	sb.shadow_color = kp["shadow"]
 	sb.shadow_size = 3
 	sb.shadow_offset = Vector2(0, 2)
 	return sb
 
 
 static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.08, variant: String = "") -> Dictionary:
-	var key := "tactile|%s|%s|%d|%.2f|%s" % [base.to_html(), lip.to_html(), radius, hover_boost, variant]
+	var kp: Dictionary = get_kingdom_colors()
+	var key := "tactile|%s|%s|%s|%d|%.2f|%s" % [active_kingdom, base.to_html(), lip.to_html(), radius, hover_boost, variant]
 	if _style_cache.has(key):
 		return _style_cache[key]
 
@@ -263,20 +419,20 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		bot_c = Color("#12BA77")
 		lip = COL_GREEN_LIP
 		if variant == "framed_green":
-			frame_c = COL_PEARL_GOLD
+			frame_c = kp["frame_accent"]
 			frame_w = 5.5
 	elif variant == "blue":
-		top_c = COL_BLUE_TOP
-		base = COL_BLUE
-		bot_c = Color("#128DBB")
-		lip = COL_BLUE_LIP
-		rim_c = Color(0.88, 0.99, 1.0, 0.38)
+		top_c = kp["blue_top"]
+		base = kp["blue_base"]
+		bot_c = kp["blue_bot"]
+		lip = kp["blue_lip"]
+		rim_c = Color(0.92, 0.99, 1.0, 0.36)
 	elif variant == "coral":
 		top_c = COL_CORAL_TOP
 		bot_c = Color("#DC3748")
 	elif variant == "lavender" or variant == "light_circle":
-		top_c = COL_LAVENDER_TOP
-		bot_c = Color("#C9F3EE")
+		top_c = Color.WHITE
+		bot_c = (kp["light_bg"] as Color).darkened(0.06)
 		rim_c = Color(1.0, 1.0, 1.0, 0.78)
 
 	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "squircle_unlocked" or variant == "squircle_locked":
@@ -342,6 +498,7 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 
 
 static func style_button(btn: Button, variant: String = "green", radius: int = 22, font_size: int = 20) -> void:
+	var kp: Dictionary = get_kingdom_colors()
 	var base := COL_GREEN
 	var lip := COL_GREEN_LIP
 	var txt_col := Color.WHITE
@@ -354,31 +511,31 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 			base = COL_CORAL
 			lip = COL_CORAL_LIP
 		"blue":
-			base = COL_BLUE
-			lip = COL_BLUE_LIP
+			base = kp["blue_base"]
+			lip = kp["blue_lip"]
 		"lavender":
-			base = COL_LAVENDER
-			lip = COL_LAVENDER_LIP
-			txt_col = COL_INDIGO_TEXT
+			base = kp["light_bg"]
+			lip = kp["light_lip"]
+			txt_col = kp["light_text"]
 		"violet":
-			base = Color("#0D6C87")
-			lip = Color("#053C50")
+			base = kp["violet_btn"]
+			lip = kp["violet_lip"]
 		"pill":
-			base = COL_PEARL_WHITE
-			lip = Color("#8FD3D0")
-			txt_col = COL_INDIGO_TEXT
+			base = kp["light_bg"]
+			lip = kp["light_lip"]
+			txt_col = kp["light_text"]
 		"light_circle":
-			base = COL_PEARL_WHITE
-			lip = Color("#8CD1CF")
-			txt_col = COL_INDIGO_TEXT
+			base = kp["light_bg"]
+			lip = kp["light_lip"]
+			txt_col = kp["light_text"]
 		"squircle_unlocked":
-			base = COL_PEARL_WHITE
-			lip = Color("#87CDCB")
-			txt_col = COL_INDIGO_TEXT
+			base = kp["light_bg"]
+			lip = kp["light_lip"]
+			txt_col = kp["light_text"]
 		"squircle_locked":
-			base = Color("#074E68")
-			lip = Color("#043045")
-			txt_col = COL_PEARL_WHITE
+			base = kp["sq_locked_bg"]
+			lip = kp["sq_locked_lip"]
+			txt_col = kp["body_offwhite"]
 		_:
 			pass
 

@@ -725,6 +725,12 @@ func show_themes_modal() -> void:
 	var close_btn := _make_close_button(func() -> void: close_top())
 	hdr.add_child(close_btn)
 
+	var filter_row := HBoxContainer.new()
+	filter_row.name = "KingdomFilterBar"
+	filter_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	filter_row.add_theme_constant_override("separation", 6)
+	root_col.add_child(filter_row)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "ThemeGalleryScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -753,7 +759,38 @@ func show_themes_modal() -> void:
 
 	var selected: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
 	var card_refs: Dictionary = {}
+	var filter_btns: Dictionary = {}
+	var active_filter := ["all"]
 	var first_focus: Control = null
+
+	var apply_filter := func(fk: String) -> void:
+		active_filter[0] = fk
+		for k_key in filter_btns.keys():
+			var fb: Button = filter_btns[k_key]
+			var is_on := str(k_key) == fk
+			UITheme.style_button(fb, "green" if is_on else "blue", 16, 13)
+			fb.set_meta(&"filter_active", is_on)
+		for tid_k in card_refs.keys():
+			var rec: Dictionary = card_refs[tid_k]
+			var btn: Button = rec["btn"]
+			btn.visible = (fk == "all" or str(rec["kingdom"]) == fk)
+		scroll.scroll_vertical = 0
+
+	var filter_specs := [
+		{"id": "all", "label": "All"},
+		{"id": "ocean", "label": "Ocean"},
+		{"id": "fire", "label": "Fire"},
+		{"id": "ice", "label": "Ice"},
+		{"id": "heaven", "label": "Heaven"},
+	]
+	for fs in filter_specs:
+		var fk_id: String = str(fs["id"])
+		var fb := UITheme.make_button(str(fs["label"]), "green" if fk_id == "all" else "blue", Vector2(clampf(usable_w / 5.5, 58.0, 96.0), 34), 13, 16)
+		fb.name = "FilterBtn_%s" % fk_id
+		fb.set_meta(&"filter_active", fk_id == "all")
+		fb.pressed.connect(func() -> void: apply_filter.call(fk_id))
+		filter_row.add_child(fb)
+		filter_btns[fk_id] = fb
 
 	var update_selection_rings := func(new_sel: String) -> void:
 		for tid_k in card_refs.keys():
@@ -762,16 +799,20 @@ func show_themes_modal() -> void:
 			var ring: Panel = rec["ring"]
 			var btn: Button = rec["btn"]
 			var unl: bool = bool(rec["unlocked"])
+			var km: Dictionary = ThemeCatalog.get_kingdom_meta(str(rec["kingdom"]))
 			ring.visible = is_s
 			btn.set_meta(&"theme_selected", is_s)
-			var base_col: Color = Color("#074B66") if not unl else (rec["mid"] as Color)
-			var st := UITheme.make_panel_style(base_col, UITheme.COL_PEARL_WHITE if is_s else UITheme.COL_AQUA_GLASS.darkened(0.15), 18, 3 if is_s else 2, 6 if is_s else 2)
+			var base_col: Color = (km["locked_bg"] as Color) if not unl else (rec["mid"] as Color)
+			var brd_col: Color = Color.WHITE if is_s else (km["locked_border"] as Color).darkened(0.15)
+			var st := UITheme.make_panel_style(base_col, brd_col, 18, 3 if is_s else 2, 6 if is_s else 2)
 			btn.add_theme_stylebox_override("normal", st)
 			btn.add_theme_stylebox_override("hover", st)
 			btn.add_theme_stylebox_override("pressed", st)
 
 	for t in ThemeCatalog.all_themes():
 		var tid: String = str(t["id"])
+		var k_id: String = str(t.get("kingdom", "ocean"))
+		var km: Dictionary = ThemeCatalog.get_kingdom_meta(k_id)
 		var unlocked: bool = bool(gm.call("is_theme_unlocked", tid)) if gm != null else (tid == ThemeCatalog.DEFAULT_THEME_ID)
 		var is_sel: bool = tid == selected
 		var card_btn := Button.new()
@@ -782,13 +823,14 @@ func show_themes_modal() -> void:
 		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card_btn.focus_mode = Control.FOCUS_ALL
 		card_btn.set_meta(&"theme_id", tid)
+		card_btn.set_meta(&"theme_kingdom", k_id)
 		card_btn.set_meta(&"theme_unlocked", unlocked)
 		card_btn.set_meta(&"theme_selected", is_sel)
 
-		var base_col: Color = Color("#074B66") if not unlocked else (t["mid"] as Color)
+		var base_col: Color = (km["locked_bg"] as Color) if not unlocked else (t["mid"] as Color)
 		var base_st := UITheme.make_panel_style(
 			base_col,
-			UITheme.COL_PEARL_WHITE if is_sel else UITheme.COL_AQUA_GLASS.darkened(0.15),
+			Color.WHITE if is_sel else (km["locked_border"] as Color).darkened(0.15),
 			18,
 			3 if is_sel else 2,
 			6 if is_sel else 2
@@ -809,42 +851,44 @@ func show_themes_modal() -> void:
 
 		var strip_h := clampf(card_h * 0.165, 28.0, 38.0)
 		if unlocked:
-			var prev_path: String = str(t.get("preview_tex", ""))
-			if prev_path == "":
-				prev_path = "res://assets/textures/themes/%s.png" % tid
-			if ResourceLoader.exists(prev_path):
-				var bg_art := UITheme.make_icon(prev_path, Vector2(card_w, card_h))
-				bg_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var prev_tex: Texture2D = ThemeCatalog.load_preview_texture(tid)
+			if prev_tex != null:
+				var bg_art := TextureRect.new()
+				bg_art.texture = prev_tex
+				bg_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				bg_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				bg_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				card_btn.add_child(bg_art)
-			else:
-				var ocean_card := ColorRect.new()
-				ocean_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-				ocean_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				var omat := ShaderMaterial.new()
-				omat.shader = load("res://shaders/starfield_bg.gdshader")
-				omat.set_shader_parameter("top_color", t["top"])
-				omat.set_shader_parameter("mid_color", t["mid"])
-				omat.set_shader_parameter("glow_color", t["glow"])
-				omat.set_shader_parameter("star_tint", t["stars"])
-				omat.set_shader_parameter("has_scene_tex", 0.0)
-				omat.set_shader_parameter("viewport_size", Vector2(card_w, card_h))
-				ocean_card.material = omat
-				card_btn.add_child(ocean_card)
 		else:
 			var lock_fs := clampi(int(round(card_w * 0.125)), 12, 18)
-			var lock_lbl := UITheme.make_label(tr("Complete\n%d levels") % int(t["unlock_levels"]), lock_fs, UITheme.COL_PEARL_WHITE, 2)
+			var lock_lbl := UITheme.make_label(tr("Complete\n%d levels") % int(t["unlock_levels"]), lock_fs, Color.WHITE, 2)
 			lock_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			lock_lbl.offset_bottom = -strip_h
 			lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			card_btn.add_child(lock_lbl)
 
-		# Deep ocean bottom name strip matching Ocean Kingdom card hierarchy
+		# Subtle top-left Kingdom pill tag
+		var k_pill := PanelContainer.new()
+		k_pill.position = Vector2(7, 7)
+		k_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		k_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.02, 0.05, 0.10, 0.72), km["badge_color"] as Color, 8, 1))
+		card_btn.add_child(k_pill)
+		var kp_pad := MarginContainer.new()
+		kp_pad.add_theme_constant_override("margin_left", 6)
+		kp_pad.add_theme_constant_override("margin_right", 6)
+		kp_pad.add_theme_constant_override("margin_top", 2)
+		kp_pad.add_theme_constant_override("margin_bottom", 2)
+		kp_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		k_pill.add_child(kp_pad)
+		kp_pad.add_child(UITheme.make_label(str(km["name"]), clampi(int(round(card_w * 0.082)), 9, 12), km["badge_color"] as Color, 1))
+
+		# Kingdom bottom name strip matching Gallery hierarchy
 		var strip := PanelContainer.new()
 		strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		strip.offset_top = -strip_h
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.02, 0.16, 0.26, 0.90), Color(0, 0, 0, 0), 0, 0))
+		strip.add_theme_stylebox_override("panel", UITheme.make_panel_style(km["strip_bg"] as Color, Color(0, 0, 0, 0), 0, 0))
 		card_btn.add_child(strip)
 		var name_fs := clampi(int(round(card_w * 0.112)), 11, 16)
 		var nm := UITheme.make_label(str(t["name"]), name_fs, Color.WHITE, 2)
@@ -864,7 +908,7 @@ func show_themes_modal() -> void:
 		sel_ring.add_theme_stylebox_override("panel", ring_st)
 		card_btn.add_child(sel_ring)
 
-		card_refs[tid] = {"btn": card_btn, "ring": sel_ring, "unlocked": unlocked, "mid": t["mid"]}
+		card_refs[tid] = {"btn": card_btn, "ring": sel_ring, "unlocked": unlocked, "mid": t["mid"], "kingdom": k_id}
 		card_btn.pressed.connect(func() -> void:
 			if UITheme.is_scroll_drag_suppressing_tap(scroll):
 				return
@@ -887,8 +931,94 @@ func show_themes_modal() -> void:
 
 
 func show_gallery_modal() -> void:
-	## Gallery shortcut directly opens the 3-column Theme selection grid matching reference.
+	## Gallery shortcut directly opens the 3-column Theme selection grid.
 	show_themes_modal()
+
+
+func show_theme_unlock_modal(theme_dict: Dictionary, on_done: Callable) -> void:
+	## Non-coercive theme milestone unlock celebration with preview, kingdom particles,
+	## Apply Theme, and Continue actions. Shown once per theme milestone.
+	if _prevent_duplicate_open("theme_unlock"):
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var tid: String = str(theme_dict.get("id", ThemeCatalog.DEFAULT_THEME_ID))
+	if gm != null:
+		gm.call("mark_theme_unlock_seen", tid)
+	var k_id: String = str(theme_dict.get("kingdom", "ocean"))
+	var km: Dictionary = ThemeCatalog.get_kingdom_meta(k_id)
+	var prev_kingdom := UITheme.active_kingdom
+	UITheme.set_active_kingdom(k_id)
+
+	var dlg := _push_card("WORLD UNLOCKED!", 368.0, false, Callable(), "theme_unlock")
+	var body: VBoxContainer = dlg["body"]
+
+	var tray := PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", UITheme.make_tray_style(24))
+	body.add_child(tray)
+	var tray_pad := MarginContainer.new()
+	tray_pad.add_theme_constant_override("margin_top", 18)
+	tray_pad.add_theme_constant_override("margin_bottom", 18)
+	tray_pad.add_theme_constant_override("margin_left", 16)
+	tray_pad.add_theme_constant_override("margin_right", 16)
+	tray.add_child(tray_pad)
+
+	var tray_col := VBoxContainer.new()
+	tray_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	tray_col.add_theme_constant_override("separation", 10)
+	tray_pad.add_child(tray_col)
+
+	var k_badge := UITheme.make_label("%s Kingdom" % str(km["name"]), 14, km["badge_color"] as Color, 2)
+	tray_col.add_child(k_badge)
+
+	var prev_center := CenterContainer.new()
+	tray_col.add_child(prev_center)
+	var prev_frame := PanelContainer.new()
+	prev_frame.custom_minimum_size = Vector2(146, 224)
+	prev_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	prev_frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(theme_dict["mid"] as Color, km["badge_color"] as Color, 18, 3, 6))
+	prev_center.add_child(prev_frame)
+	var prev_tex: Texture2D = ThemeCatalog.load_preview_texture(tid)
+	if prev_tex != null:
+		var p_img := TextureRect.new()
+		p_img.texture = prev_tex
+		p_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		p_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		p_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		prev_frame.add_child(p_img)
+
+	tray_col.add_child(UITheme.make_label(str(theme_dict.get("name", tid)), 22, Color.WHITE, 3))
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	body.add_child(btn_row)
+
+	var acted := [false]
+	var apply_btn := UITheme.make_button("Apply Theme", "framed_green", Vector2(154, 54), 17, 26)
+	apply_btn.name = "UnlockApplyThemeButton"
+	apply_btn.pressed.connect(func() -> void:
+		if acted[0]:
+			return
+		acted[0] = true
+		if gm != null:
+			gm.call("select_theme", tid)
+		close_top()
+		on_done.call()
+	)
+	btn_row.add_child(apply_btn)
+
+	var cont_btn := UITheme.make_button("Continue", "blue", Vector2(142, 54), 17, 26)
+	cont_btn.name = "UnlockContinueButton"
+	cont_btn.pressed.connect(func() -> void:
+		if acted[0]:
+			return
+		acted[0] = true
+		UITheme.set_active_kingdom(prev_kingdom)
+		close_top()
+		on_done.call()
+	)
+	btn_row.add_child(cont_btn)
+	apply_btn.grab_focus()
 
 
 func show_lives_modal() -> void:

@@ -250,16 +250,20 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 					state["boosters"][bk] = get_booster_charges(bk) + int(m["amount"])
 					unlocked_reward = m.duplicate(true)
 
-	# Check theme unlocks
+	# Check theme unlocks & record unseen milestone notifications once per theme
 	var unlocked_themes: Array = state.get("unlocked_themes", [ThemeCatalog.DEFAULT_THEME_ID])
+	var seen_unlocks: Array = state.get("seen_theme_unlocks", unlocked_themes.duplicate())
 	var done_count: int = completed.size()
 	var newly_unlocked_theme: Dictionary = {}
 	for t in ThemeCatalog.all_themes():
 		var tid: String = str(t["id"])
-		if done_count >= int(t["unlock_levels"]) and not unlocked_themes.has(tid):
-			unlocked_themes.append(tid)
-			newly_unlocked_theme = t
+		if done_count >= int(t["unlock_levels"]):
+			if not unlocked_themes.has(tid):
+				unlocked_themes.append(tid)
+			if not seen_unlocks.has(tid) and newly_unlocked_theme.is_empty():
+				newly_unlocked_theme = t
 	state["unlocked_themes"] = unlocked_themes
+	state["seen_theme_unlocks"] = seen_unlocks
 
 	flush_save()
 	boosters_changed.emit()
@@ -306,6 +310,20 @@ func mark_tutorial_seen(tut_id: String) -> void:
 
 func get_selected_theme() -> String:
 	return ThemeCatalog.migrate_theme_id(str(state.get("selected_theme", ThemeCatalog.DEFAULT_THEME_ID)))
+
+
+func get_selected_kingdom() -> String:
+	var t := ThemeCatalog.get_theme(get_selected_theme())
+	return str(t.get("kingdom", "ocean"))
+
+
+func mark_theme_unlock_seen(theme_id: String) -> void:
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	var seen: Array = state.get("seen_theme_unlocks", [])
+	if not seen.has(canonical):
+		seen.append(canonical)
+		state["seen_theme_unlocks"] = seen
+		flush_save()
 
 
 func is_theme_unlocked(theme_id: String) -> bool:

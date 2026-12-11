@@ -6,6 +6,11 @@ extends Node2D
 const COIN_TEX := preload("res://assets/textures/icon_coin.png")
 
 var _mote_pool: Array[_MoteNode] = []
+static var active_kingdom: String = "ocean"
+
+
+static func set_active_kingdom(kingdom: String) -> void:
+	active_kingdom = kingdom
 
 
 func _ready() -> void:
@@ -20,23 +25,56 @@ func _ready() -> void:
 
 
 func spawn_bubble_fountain(origin: Vector2, count: int = 32) -> void:
+	var wave := _WaveRingNode.new()
+	var wave_col := Color("#42D9D0")
+	var particle_col := Color(0.32, 0.90, 0.88, 0.94)
+	var kind := 0
+	match active_kingdom:
+		"fire":
+			wave_col = Color("#FF8736")
+			particle_col = Color(1.0, 0.68, 0.26, 0.94)
+			kind = 1
+		"ice":
+			wave_col = Color("#8FEAFF")
+			particle_col = Color(0.76, 0.96, 1.0, 0.95)
+			kind = 2
+		"heaven":
+			wave_col = Color("#EFC66E")
+			particle_col = Color(1.0, 0.92, 0.68, 0.94)
+			kind = 3
+		_:
+			pass
+	wave.configure(origin, wave_col)
+	add_child(wave)
+
 	for i in count:
 		var m: _MoteNode = _acquire_mote()
 		var spread_x: float = randf_range(-42.0, 42.0)
 		var spread_y: float = randf_range(-18.0, 22.0)
 		var rad: float = randf_range(4.0, 12.5)
-		var up_spd: float = randf_range(-340.0, -130.0)
+		var up_spd: float = randf_range(-340.0, -130.0) if kind != 2 else randf_range(-190.0, 110.0)
 		var drift_x: float = randf_range(-95.0, 95.0)
 		m.configure_fountain(
 			origin + Vector2(spread_x, spread_y),
 			Vector2(drift_x, up_spd),
 			rad,
 			randf_range(0.70, 1.25),
-			Color(0.32, 0.90, 0.88, 0.94)
+			particle_col,
+			kind
 		)
 
 
 func spawn_sparkle_burst(origin: Vector2, color: Color = Color(0.26, 0.85, 0.82), count: int = 16) -> void:
+	var use_col: Color = color
+	match active_kingdom:
+		"fire":
+			use_col = color.lerp(Color("#FFD17A"), 0.55)
+		"ice":
+			use_col = color.lerp(Color("#8FEAFF"), 0.55)
+		"heaven":
+			use_col = color.lerp(Color("#EFC66E"), 0.55)
+		_:
+			pass
 	for i in count:
 		var m: _MoteNode = _acquire_mote()
 		var ang: float = (TAU / float(count)) * float(i) + randf_range(-0.2, 0.2)
@@ -46,7 +84,7 @@ func spawn_sparkle_burst(origin: Vector2, color: Color = Color(0.26, 0.85, 0.82)
 			Vector2(cos(ang), sin(ang)) * spd,
 			randf_range(3.5, 6.5),
 			randf_range(0.32, 0.58),
-			color
+			use_col
 		)
 
 
@@ -108,6 +146,31 @@ func _acquire_mote() -> _MoteNode:
 	return extra
 
 
+class _WaveRingNode extends Node2D:
+	var _life := 0.0
+	var _max_life := 0.42
+	var _col := Color("#42D9D0")
+
+	func configure(pos: Vector2, col: Color) -> void:
+		position = pos
+		_col = col
+		_life = 0.0
+		z_index = -2
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t: float = clampf(_life / _max_life, 0.0, 1.0)
+		var r: float = lerpf(32.0, 138.0, 1.0 - pow(1.0 - t, 2.2))
+		var a: float = (1.0 - t) * 0.72
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(_col.r, _col.g, _col.b, a), lerpf(5.0, 1.5, t), true)
+
+
 class _MoteNode extends Node2D:
 	var _vel := Vector2.ZERO
 	var _gravity: float = 0.0
@@ -116,11 +179,13 @@ class _MoteNode extends Node2D:
 	var _rad: float = 6.0
 	var _col: Color = Color.WHITE
 	var _is_star: bool = false
+	var _kind: int = 0
 
-	func configure_fountain(pos: Vector2, vel: Vector2, rad: float, dur: float, col: Color) -> void:
+	func configure_fountain(pos: Vector2, vel: Vector2, rad: float, dur: float, col: Color, kind: int = 0) -> void:
 		position = pos
 		_vel = vel
-		_gravity = -175.0
+		_kind = kind
+		_gravity = 90.0 if kind == 2 else -175.0
 		_rad = rad
 		_life = 0.0
 		_max_life = dur
@@ -164,8 +229,24 @@ class _MoteNode extends Node2D:
 			draw_line(Vector2(-_rad, 0), Vector2(_rad, 0), c, 2.0)
 			draw_line(Vector2(0, -_rad), Vector2(0, _rad), c, 2.0)
 			draw_circle(Vector2.ZERO, _rad * 0.45, Color(1.0, 0.94, 0.76, smooth_a))
+		elif _kind == 1:
+			# Fire: glowing ember orb with hot golden core
+			draw_circle(Vector2.ZERO, _rad * 0.95, Color(c.r, c.g * 0.65, 0.15, c.a * 0.35))
+			draw_circle(Vector2.ZERO, _rad * 0.55, Color(1.0, 0.88, 0.48, c.a * 0.92))
+		elif _kind == 2:
+			# Ice: crisp 6-point snowflake crystal
+			for k in 3:
+				var ang: float = float(k) * PI / 3.0
+				var dv := Vector2(cos(ang), sin(ang)) * (_rad * 0.88)
+				draw_line(-dv, dv, Color(0.88, 0.98, 1.0, c.a * 0.88), 1.8)
+			draw_circle(Vector2.ZERO, _rad * 0.28, Color(1, 1, 1, c.a * 0.92))
+		elif _kind == 3:
+			# Heaven: soft glowing golden-pearl feather / celestial orb
+			draw_circle(Vector2.ZERO, _rad * 0.9, Color(1.0, 0.90, 0.65, c.a * 0.28))
+			draw_line(Vector2(-_rad * 0.8, -_rad * 0.25), Vector2(_rad * 0.8, _rad * 0.25), Color(1.0, 0.98, 0.92, c.a * 0.88), 2.4)
+			draw_circle(Vector2.ZERO, _rad * 0.38, Color(1.0, 0.97, 0.82, c.a * 0.90))
 		else:
-			# Volumetric miniature translucent ocean water-pearl sphere
+			# Ocean: miniature translucent water-pearl sphere
 			draw_circle(Vector2.ZERO, _rad, Color(c.r * 0.35, c.g * 0.86, c.b, c.a * 0.26))
 			draw_arc(Vector2.ZERO, _rad * 0.88, 0.25, 2.6, 12, Color(c.r, c.g, c.b, c.a * 0.36), maxf(_rad * 0.14, 1.0), true)
 			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 20, Color(0.76, 1.0, 0.96, c.a * 0.72), maxf(_rad * 0.16, 1.2), true)

@@ -42,7 +42,7 @@ func _run() -> void:
 		st["coins"] = 1500
 		st["hearts"] = 4
 		st["last_heart_refill_unix"] = now_u - 3
-		st["unlocked_themes"] = ["coral_lagoon", "lost_atlantis"]
+		st["unlocked_themes"] = ["ocean_coral_lagoon", "ocean_lost_atlantis"]
 		st["completed_levels"] = {"0": 1}
 		gm.set("state", st)
 		gm.set("_heart_state", HeartRules.init_with_data(4, now_u - 3, now_u))
@@ -115,11 +115,11 @@ func _run() -> void:
 	if unlocked_btn != null:
 		unlocked_btn.emit_signal("pressed")
 		await _wait_seconds(0.05)
-		_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Selecting unlocked Lost Atlantis theme persists in GameManager")
+		_check(str(gm.call("get_selected_theme")) == "ocean_lost_atlantis", "Selecting unlocked Lost Atlantis theme persists in GameManager")
 	if locked_btn != null:
 		locked_btn.emit_signal("pressed")
 		await _wait_seconds(0.05)
-		_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Locked theme tap must NOT overwrite active theme")
+		_check(str(gm.call("get_selected_theme")) == "ocean_lost_atlantis", "Locked theme tap must NOT overwrite active theme")
 	modals.close_all()
 	await _wait_seconds(0.05)
 

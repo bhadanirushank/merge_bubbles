@@ -43,7 +43,7 @@ func _run() -> void:
 	if gm != null:
 		var now_u: int = int(Time.get_unix_time_from_system())
 		var st: Dictionary = save_cls.call("default_data", now_u)
-		st["unlocked_themes"] = ["coral_lagoon", "lost_atlantis"]
+		st["unlocked_themes"] = ["ocean_coral_lagoon", "ocean_lost_atlantis"]
 		st["completed_levels"] = {"1": true}
 		st["user_id"] = "COH-77889"
 		st["settings"]["language"] = "English"
@@ -72,9 +72,9 @@ func _run() -> void:
 
 	var grid := modals.find_child("ThemeGrid", true, false) as GridContainer
 	_check(grid != null and grid.columns == 3, "Gallery displays 3 columns on 540w phone")
-	var c_space := modals.find_child("ThemeCard_coral_lagoon", true, false) as Button
-	var c_cloudy := modals.find_child("ThemeCard_lost_atlantis", true, false) as Button
-	var c_gold := modals.find_child("ThemeCard_jellyfish_forest", true, false) as Button
+	var c_space := modals.find_child("ThemeCard_ocean_coral_lagoon", true, false) as Button
+	var c_cloudy := modals.find_child("ThemeCard_ocean_lost_atlantis", true, false) as Button
+	var c_gold := modals.find_child("ThemeCard_ocean_jellyfish_forest", true, false) as Button
 	_check(c_space != null and c_cloudy != null and c_gold != null, "Gallery displays unlocked & locked Ocean theme cards")
 	if c_space != null:
 		var ratio := c_space.size.y / maxf(c_space.size.x, 1.0)
@@ -89,12 +89,12 @@ func _run() -> void:
 	# Unlocked selection updates border immediately & locked card stays locked
 	c_cloudy.emit_signal("pressed")
 	await _wait_seconds(0.05)
-	_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Unlocked theme selection persists")
+	_check(str(gm.call("get_selected_theme")) == "ocean_lost_atlantis", "Unlocked theme selection persists")
 	_check(bool(c_cloudy.get_meta(&"theme_selected", false)) and not bool(c_space.get_meta(&"theme_selected", false)), "White selected border transfers to Lost Atlantis immediately")
 
 	c_gold.emit_signal("pressed")
 	await _wait_seconds(0.05)
-	_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Locked theme tap keeps previous selection")
+	_check(str(gm.call("get_selected_theme")) == "ocean_lost_atlantis", "Locked theme tap keeps previous selection")
 
 	# Swipe scroll suppression check
 	var g_scroll := modals.find_child("ThemeGalleryScroll", true, false) as ScrollContainer
@@ -102,7 +102,7 @@ func _run() -> void:
 	if g_scroll != null:
 		g_scroll.set_meta(&"last_drag_ms", Time.get_ticks_msec())
 		c_space.emit_signal("pressed")
-		_check(str(gm.call("get_selected_theme")) == "lost_atlantis", "Card press suppressed immediately after scroll swipe")
+		_check(str(gm.call("get_selected_theme")) == "ocean_lost_atlantis", "Card press suppressed immediately after scroll swipe")
 		g_scroll.set_meta(&"last_drag_ms", -999999)
 
 	# Close Gallery back to Home
@@ -113,7 +113,7 @@ func _run() -> void:
 
 	# Restart persistence check for selected theme
 	var reloaded: Dictionary = sm.call("load_save", SAVE_PATH, int(Time.get_unix_time_from_system()))
-	_check(str(reloaded.get("selected_theme", "")) == "lost_atlantis", "Selected theme persists cleanly on disk reload")
+	_check(str(reloaded.get("selected_theme", "")) == "ocean_lost_atlantis", "Selected theme persists cleanly on disk reload")
 
 	# 2. Home Settings Structure, Toggle Slashes, Copy User-Id, Privacy, Terms, Support
 	var gear_btn := home.find_child("HomeSettingsButton", true, false) as BaseButton

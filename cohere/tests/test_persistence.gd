@@ -97,8 +97,8 @@ func test_legacy_theme_migration_preserves_progress() -> bool:
 	}
 	var migrated: Dictionary = script_res.call("validate_and_sanitize", raw, 2000)
 	var unl: Array = migrated["unlocked_themes"]
-	_check(unl.has("coral_lagoon") and unl.has("lost_atlantis") and unl.has("treasure_bay"), "legacy unlocked themes must migrate cleanly to Ocean Kingdom equivalents")
-	_check(str(migrated["selected_theme"]) == "lost_atlantis", "legacy selected theme must migrate cleanly to lost_atlantis")
+	_check(unl.has("ocean_coral_lagoon") and unl.has("ocean_lost_atlantis") and unl.has("ocean_treasure_bay"), "legacy unlocked themes must migrate cleanly to Ocean Kingdom equivalents")
+	_check(str(migrated["selected_theme"]) == "ocean_lost_atlantis", "legacy selected theme must migrate cleanly to ocean_lost_atlantis")
 	_check(int(migrated["current_level_index"]) == 24, "level progress must be preserved across Ocean Kingdom migration")
 	return true
 

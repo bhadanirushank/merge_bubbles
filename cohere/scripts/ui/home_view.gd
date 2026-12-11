@@ -37,6 +37,13 @@ var _lb_btn: Button
 var _lb_badge_lbl: Label
 var _lb_lock_ic: TextureRect
 
+var _card_box: PanelContainer
+var _prof_pill: PanelContainer
+var _h_pill: PanelContainer
+var _c_pill: PanelContainer
+var _gal_pill: PanelContainer
+var _lb_pill: PanelContainer
+
 var _hero_stage: Control
 var _big_bubble: ColorRect
 var _mascot: TextureRect
@@ -64,6 +71,7 @@ func _ready() -> void:
 
 
 func refresh() -> void:
+	apply_kingdom_theme()
 	if _gm == null:
 		_gm = get_node_or_null("/root/GameManager")
 	if _gm == null:
@@ -87,6 +95,35 @@ func refresh() -> void:
 		_lb_badge_lbl.text = tr("Rank") if unlocked_social else (tr("Lvl %d") % 21)
 	if _lb_lock_ic != null:
 		_lb_lock_ic.visible = not unlocked_social
+
+
+func apply_kingdom_theme() -> void:
+	var kp: Dictionary = UITheme.get_kingdom_colors()
+	var k_idx: int = int(ThemeCatalog.get_kingdom_meta(UITheme.active_kingdom).get("index", 0))
+	if _card_box != null:
+		_card_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["tray_bg"], kp["frame_accent"], 16, 2, 4))
+	for pill in [_prof_pill, _h_pill, _c_pill, _gal_pill]:
+		if pill != null:
+			pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["light_bg"], kp["pill_border"], 13, 2, 4))
+	for lbl in [_prof_badge_lbl, _hearts_timer_lbl, _coins_lbl, _gal_pill_lbl]:
+		if lbl != null:
+			lbl.add_theme_color_override("font_color", kp["light_text"])
+	if _lb_pill != null:
+		_lb_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], kp["pill_border"], 12, 1, 4))
+	if _lb_lock_ic != null:
+		_lb_lock_ic.modulate = kp["frame_accent"]
+	if _lb_badge_lbl != null:
+		_lb_badge_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
+	if _gear_btn != null:
+		UITheme.style_button(_gear_btn, "light_circle", 23, 14)
+	if _play_btn != null:
+		UITheme.style_button(_play_btn, "framed_green", 34, 27)
+	if _big_bubble != null and _big_bubble.material is ShaderMaterial:
+		(_big_bubble.material as ShaderMaterial).set_shader_parameter("kingdom_id", k_idx)
+	for item in _ambient_orbs:
+		var orb: ColorRect = item["node"] as ColorRect
+		if orb != null and orb.material is ShaderMaterial:
+			(orb.material as ShaderMaterial).set_shader_parameter("kingdom_id", k_idx)
 
 
 func _on_economy_updated(_arg: Variant = null) -> void:
@@ -149,6 +186,7 @@ func _build_ui() -> void:
 	_top_bar.add_child(_prof_btn)
 
 	var card_box := PanelContainer.new()
+	_card_box = card_box
 	card_box.position = Vector2(4, 0)
 	card_box.size = Vector2(60, 58)
 	card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -160,6 +198,7 @@ func _build_ui() -> void:
 	card_box.add_child(card_art)
 
 	var prof_pill := PanelContainer.new()
+	_prof_pill = prof_pill
 	prof_pill.position = Vector2(0, 48)
 	prof_pill.size = Vector2(68, 22)
 	prof_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -188,6 +227,7 @@ func _build_ui() -> void:
 	_top_bar.add_child(_hearts_btn)
 
 	var h_pill := PanelContainer.new()
+	_h_pill = h_pill
 	h_pill.position = Vector2(22, 9)
 	h_pill.size = Vector2(84, 30)
 	h_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -221,6 +261,7 @@ func _build_ui() -> void:
 	_top_bar.add_child(_coins_btn)
 
 	var c_pill := PanelContainer.new()
+	_c_pill = c_pill
 	c_pill.position = Vector2(22, 9)
 	c_pill.size = Vector2(90, 30)
 	c_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -330,6 +371,7 @@ func _build_ui() -> void:
 	gal_ic.size = Vector2(58, 58)
 	_gal_btn.add_child(gal_ic)
 	var gal_pill := PanelContainer.new()
+	_gal_pill = gal_pill
 	gal_pill.position = Vector2(2, 56)
 	gal_pill.size = Vector2(78, 24)
 	gal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -358,6 +400,7 @@ func _build_ui() -> void:
 	lb_ic.size = Vector2(58, 58)
 	_lb_btn.add_child(lb_ic)
 	var lb_pill := PanelContainer.new()
+	_lb_pill = lb_pill
 	lb_pill.position = Vector2(2, 56)
 	lb_pill.size = Vector2(78, 24)
 	lb_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE

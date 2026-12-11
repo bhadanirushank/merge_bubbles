@@ -177,17 +177,33 @@ func _on_viewport_resized() -> void:
 
 func _apply_theme(theme_id: String) -> void:
 	var t: Dictionary = ThemeCatalog.get_theme(theme_id)
+	var kingdom: String = str(t.get("kingdom", "ocean"))
+	var k_idx: int = int(t.get("kingdom_index", 0))
+
+	UITheme.set_active_kingdom(kingdom)
+	BubbleEntity.active_kingdom_id = k_idx
+	ParticleManager.set_active_kingdom(kingdom)
+
+	if _board_controller != null:
+		for ch in _board_controller.get_children():
+			if ch is BubbleEntity:
+				(ch as BubbleEntity).set_kingdom_id(k_idx)
+	if _home_view != null and _home_view.has_method("apply_kingdom_theme"):
+		_home_view.apply_kingdom_theme()
+	if _game_hud != null and _game_hud.has_method("apply_kingdom_theme"):
+		_game_hud.apply_kingdom_theme()
+
 	if _star_mat == null:
 		return
+	_star_mat.set_shader_parameter("kingdom_id", k_idx)
 	_star_mat.set_shader_parameter("top_color", t["top"])
 	_star_mat.set_shader_parameter("mid_color", t["mid"])
 	_star_mat.set_shader_parameter("glow_color", t["glow"])
 	_star_mat.set_shader_parameter("star_tint", t["stars"])
-	var tex_path: String = str(t.get("preview_tex", ""))
-	if tex_path != "" and ResourceLoader.exists(tex_path):
-		var tx: Texture2D = load(tex_path)
+	var tx: Texture2D = ThemeCatalog.load_background_texture(str(t["id"]))
+	if tx != null:
 		_star_mat.set_shader_parameter("scene_tex", tx)
-		_star_mat.set_shader_parameter("has_scene_tex", 1.0 if tx != null else 0.0)
+		_star_mat.set_shader_parameter("has_scene_tex", 1.0)
 	else:
 		_star_mat.set_shader_parameter("has_scene_tex", 0.0)
 	_star_mat.set_shader_parameter("scene_dim", 0.24 if current_screen == "game" else 0.08)
@@ -460,7 +476,20 @@ func _on_level_won(coin_reward: int) -> void:
 			if not is_instance_valid(self):
 				return
 			var next_idx: int = int(_gm.call("get_current_level_index")) if _gm != null else mini(lvl_idx + 1, LevelRepository.count() - 1)
-			start_level(next_idx)
+			var unlocked_theme: Dictionary = win_res.get("unlocked_theme", {})
+			if not unlocked_theme.is_empty():
+				var tid: String = str(unlocked_theme.get("id", ""))
+				var tk: String = str(unlocked_theme.get("kingdom", "ocean"))
+				var prev_k: String = ParticleManager.active_kingdom
+				ParticleManager.set_active_kingdom(tk)
+				_fx_overlay.spawn_bubble_fountain(get_viewport().get_visible_rect().size * Vector2(0.5, 0.42), 28)
+				ParticleManager.set_active_kingdom(prev_k)
+				_modals.show_theme_unlock_modal(unlocked_theme, func() -> void:
+					if is_instance_valid(self):
+						start_level(next_idx)
+				)
+			else:
+				start_level(next_idx)
 		)
 
 	var unlocked_booster: Dictionary = win_res.get("unlocked_booster", {})

@@ -1,0 +1,52 @@
+# Merge Bubbles (`cohere`) — Project State
+
+**Last Updated:** 2026-12-12 (`HEAD` = `93b5a05`)
+
+## 1. Environment & Paths
+- **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
+- **Godot Project:** `D:\antigravity workspace\game\merge_bubbles\cohere` (`Godot v4.7.2.stable`, `gl_compatibility`, `540x960`)
+- **Godot Binary:** `C:\Users\rushank\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`
+- **Remote:** `https://github.com/bhadanirushank/merge_bubbles` (`main`)
+
+## 2. Core Architecture & Key Files
+- **Boot & Screen Coordinator:** `cohere/scripts/main.gd` (`SplashView` -> `HomeView` -> `BoardController` + `GameHUD` + `Modals`)
+- **Services (Autoloads):** `save_manager.gd`, `audio_manager.gd`, `haptic_manager.gd`, `game_manager.gd`
+- **Core Rules & Data (`scripts/core/`):**
+  - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` levels in `data/levels/levels.json`), `level_solver.gd`, `level_schema.gd`
+  - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU)
+  - `mascot_catalog.gd` (**6 Ocean animal mascots** + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
+  - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
+- **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
+- **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`
+
+## 3. Protected Gameplay & Features
+- Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
+
+## 4. Theme & Mascot Catalog
+- **Ocean (6):** `ocean_coral_lagoon` (0, Octopus), `ocean_lost_atlantis` (10, Sea Turtle), `ocean_jellyfish_forest` (20, Jellyfish), `ocean_treasure_bay` (35, Clownfish), `ocean_pearl_cavern` (60, Seahorse), `ocean_midnight` (100, Anglerfish).
+- **Fire (8):** `fire_ember_valley` (120) through `fire_eternal_sun` (1850).
+- **Ice (8):** `ice_frost_valley` (150) through `ice_eternal_winter` (2050).
+- **Heaven (8):** `heaven_cloud_garden` (180) through `heaven_eternal_paradise` (2300).
+
+## 5. Known Issues & Pending Work
+- **Ember Valley (`fire_ember_valley`) Redesign Blocked by Image Quota:** Current `fire_ember_valley.png` is SVG-generated placeholder quality. `image-generator` returned `HTTP 429 RESOURCE_EXHAUSTED` (resets ~3h25m from `2026-12-12T10:20Z`). Redesign + animated lava/waterfall/flame/fissure/ember implementation waits for quota reset or user-supplied 9:16 painting.
+- **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
+- **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
+- **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).
+
+## 6. Key Commands (PowerShell 5.1)
+```powershell
+$godot = "C:\Users\rushank\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"
+$proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
+& $godot --headless --path $proj --import
+& $godot --headless --path $proj --script res://tests/compile_shaders.gd
+& $godot --headless --path $proj --script res://tests/test_ocean_mascots.gd
+& $godot --headless --path $proj --script res://tests/test_elemental_kingdoms.gd
+& $godot --headless --path $proj --script res://tests/smoke.gd
+```
+
+## 7. Recent Decisions & Milestones
+- `93b5a05`: Added 5 new Ocean Kingdom animal mascots + `MascotCatalog`/`MascotDisplay`/species shader (`23/23` suites passed).
+- `a77eddf`: Expanded catalog to 30 Elemental Kingdom themes across Ocean/Fire/Ice/Heaven (`22/22` suites passed).
+- `cb132eb`: Ocean Kingdom visual identity overhaul.

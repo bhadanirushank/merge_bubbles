@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Renders 24 bespoke 720x1280 stylized painterly environments for Fire (8), Ice (8),
-## and Heaven (8) plus lightweight 200x310 Gallery preview thumbnails for all 30 themes.
+## Legacy elemental baker: regenerates Ice and Heaven backgrounds and Ocean previews.
+## Fire art is authored and baked separately by bake_fire_kingdom_art.gd.
 
 const COMMON_GLSL := """
 float hash21(vec2 p) {
@@ -516,6 +516,9 @@ func _run() -> void:
 
 	var shader_cache := {}
 	for j in jobs:
+		# Protect the redesigned Fire assets from the legacy fallback shader.
+		if str(j["id"]).begins_with("fire_"):
+			continue
 		var sh_src: String = str(j["shader"])
 		if not shader_cache.has(sh_src):
 			var sh := Shader.new()

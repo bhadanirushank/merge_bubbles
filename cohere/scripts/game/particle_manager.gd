@@ -88,6 +88,68 @@ func spawn_sparkle_burst(origin: Vector2, color: Color = Color(0.26, 0.85, 0.82)
 		)
 
 
+func spawn_stone_fusion(origin: Vector2, stage_color: Color) -> void:
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color("#FF9A3C").lerp(stage_color, 0.35))
+	add_child(wave)
+	for i in 14:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = (TAU / 14.0) * float(i) + randf_range(-0.22, 0.22)
+		var spd: float = randf_range(85.0, 210.0)
+		m.configure_fountain(
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(6.0, 18.0),
+			Vector2(cos(ang), sin(ang)) * spd + Vector2(0.0, -45.0),
+			randf_range(3.2, 6.4),
+			randf_range(0.38, 0.68),
+			Color(1.0, 0.72, 0.24).lerp(stage_color, 0.25),
+			1
+		)
+
+
+func spawn_stone_rejection(origin: Vector2) -> void:
+	for i in 9:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = (TAU / 9.0) * float(i) + randf_range(-0.3, 0.3)
+		var spd: float = randf_range(90.0, 195.0)
+		m.configure_sparkle(
+			origin + Vector2(cos(ang), sin(ang)) * 18.0,
+			Vector2(cos(ang), sin(ang)) * spd,
+			randf_range(3.0, 5.2),
+			randf_range(0.24, 0.42),
+			Color(1.0, 0.22, 0.12)
+		)
+
+
+func spawn_stone_shatter(origin: Vector2, stone_radius: float = 64.0) -> void:
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color("#FFB84D"))
+	add_child(wave)
+	var frag_cnt := 16
+	for i in frag_cnt:
+		var ang: float = (TAU / float(frag_cnt)) * float(i) + randf_range(-0.18, 0.18)
+		var dist: float = randf_range(stone_radius * 0.15, stone_radius * 0.55)
+		var shard := _RockShardNode.new()
+		shard.configure(
+			origin + Vector2(cos(ang), sin(ang)) * dist,
+			Vector2(cos(ang), sin(ang)) * randf_range(120.0, 290.0) + Vector2(0.0, -110.0),
+			randf_range(6.5, 13.5),
+			randf_range(0.55, 0.92)
+		)
+		add_child(shard)
+	for i in 28:
+		var m: _MoteNode = _acquire_mote()
+		var ang_s: float = randf_range(0.0, TAU)
+		var spd_s: float = randf_range(110.0, 320.0)
+		m.configure_fountain(
+			origin + Vector2(randf_range(-24.0, 24.0), randf_range(-16.0, 16.0)),
+			Vector2(cos(ang_s), sin(ang_s)) * spd_s + Vector2(0.0, -85.0),
+			randf_range(3.5, 8.2),
+			randf_range(0.55, 1.05),
+			Color(1.0, 0.72, 0.24),
+			1
+		)
+
+
 func spawn_coin_fly(from_pos: Vector2, to_pos: Vector2, count: int = 10, on_arrive: Callable = Callable()) -> void:
 	for i in count:
 		var sp := Sprite2D.new()
@@ -252,3 +314,47 @@ class _MoteNode extends Node2D:
 			draw_arc(Vector2.ZERO, _rad, 0.0, TAU, 20, Color(0.76, 1.0, 0.96, c.a * 0.72), maxf(_rad * 0.16, 1.2), true)
 			draw_circle(Vector2(-_rad * 0.32, -_rad * 0.34), maxf(_rad * 0.26, 1.2), Color(1, 1, 1, c.a * 0.90))
 			draw_circle(Vector2(_rad * 0.34, _rad * 0.32), maxf(_rad * 0.10, 0.8), Color(1.0, 0.90, 0.68, c.a * 0.52))
+
+
+class _RockShardNode extends Node2D:
+	var _vel := Vector2.ZERO
+	var _spin := 0.0
+	var _life := 0.0
+	var _max_life := 0.75
+	var _pts := PackedVector2Array()
+
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float) -> void:
+		position = pos
+		_vel = vel
+		_spin = randf_range(-9.0, 9.0)
+		rotation = randf_range(0.0, TAU)
+		_max_life = dur
+		z_index = 5
+		var sides := 5
+		for k in sides:
+			var a := (TAU / float(sides)) * float(k) + randf_range(-0.25, 0.25)
+			var r := rad * randf_range(0.62, 1.15)
+			_pts.append(Vector2(cos(a), sin(a)) * r)
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		_vel.y += 580.0 * delta
+		_vel.x *= 0.97
+		position += _vel * delta
+		rotation += _spin * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var a: float = clampf(1.0 - pow(_life / _max_life, 1.4), 0.0, 1.0)
+		draw_colored_polygon(_pts, Color(0.14, 0.08, 0.08, a * 0.96))
+		if _pts.size() >= 3:
+			var glow_pts := PackedVector2Array()
+			for p in _pts:
+				glow_pts.append(p * 0.55)
+			draw_colored_polygon(glow_pts, Color(0.95, 0.42, 0.10, a * 0.42))
+			var ring := _pts.duplicate()
+			ring.append(_pts[0])
+			draw_polyline(ring, Color(1.0, 0.62, 0.18, a * 0.78), 1.4, true)

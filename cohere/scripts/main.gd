@@ -196,6 +196,7 @@ func _apply_theme(theme_id: String) -> void:
 	UITheme.set_active_kingdom(kingdom)
 	BubbleEntity.active_kingdom_id = k_idx
 	BubbleEntity.active_ember_boost = 1.0 if is_ember else 0.0
+	BubbleEntity.active_profile_id = WordObjectProfile.activate_for_theme(tid)
 	ParticleManager.set_active_kingdom(kingdom)
 
 	if _board_controller != null:
@@ -204,6 +205,7 @@ func _apply_theme(theme_id: String) -> void:
 				var bent := ch as BubbleEntity
 				bent.set_kingdom_id(k_idx)
 				bent.set_ember_boost(BubbleEntity.active_ember_boost)
+				bent.apply_appearance_profile(BubbleEntity.active_profile_id)
 	if _ember_env != null:
 		if is_ember:
 			_ember_env.activate(current_screen)

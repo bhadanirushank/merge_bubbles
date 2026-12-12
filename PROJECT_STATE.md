@@ -14,11 +14,12 @@
 - **Core Rules & Data (`scripts/core/`):**
   - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` levels in `data/levels/levels.json`), `level_solver.gd`, `level_schema.gd`
   - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU)
+  - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `glass_orb` on all 29 other themes)
   - `mascot_catalog.gd` (**9 active mascots:** 6 Ocean + 3 Fire + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
 - **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `molten_stone.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -30,6 +31,7 @@
 - **Heaven (8):** `heaven_cloud_garden` (180) through `heaven_eternal_paradise` (2300).
 
 ## 5. Known Issues & Pending Work
+- **Molten Stone Prototype (Ember Valley Only):** Realistic volcanic basalt stones (`WordObjectProfile`, `molten_stone.gdshader`, stone fusion/scorch/shatter VFX) active strictly for `fire_ember_valley`, pending user review before applying to the remaining 7 Fire themes.
 - **Fire Mascots Quota Block (5/8 Remaining):** `mascot_fire_dragon`, `mascot_fire_magma_turtle`, and `mascot_fire_salamander` are complete and integrated. `mascot_fire_phoenix`, `mascot_fire_obsidian_wolf`, `mascot_fire_fox`, `mascot_fire_flame_lion`, and `mascot_fire_solar_bird` hit `image-generator` **HTTP 429 `RESOURCE_EXHAUSTED`** (resets ~`4h24m` from `2026-12-12T11:11Z`); those 5 themes use safe `mascot_ocean_octopus` fallback without crude placeholders until quota resets.
 - **Fire Kingdom Environments Complete (`8/8` Animated Themes):** Approved `fire_ember_valley` (`EmberValleyEnv`) plus all 7 expansion themes (`fire_molten_caverns` .. `fire_eternal_sun` via `FireKingdomEnv`). Ice/Heaven themes remain at current catalog visuals until requested.
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
@@ -48,7 +50,8 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
-- `fire_mascots`: **3/8 3D Fire Mascots Complete** (`Dragon`, `Magma Turtle`, `Salamander` integrated; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `33.33s` Movie Maker showcase).
+- `molten_stone`: **Ember Valley Molten Stone Prototype Complete** (`WordObjectProfile` + `molten_stone.gdshader` + basalt textures + shatter/fusion/rejection VFX; `18/18` suites passed + `15.73s` Movie Maker capture).
+- `4e267a0`: **3/8 3D Fire Mascots Complete** (`Dragon`, `Magma Turtle`, `Salamander` integrated; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `33.33s` Movie Maker showcase).
 - `feea53e`: **All 8 Fire Kingdom Environments Complete** (`12/12` headless suites passed including `test_fire_kingdom_expansion.gd`; `21.13s` 7-theme showcase `.mp4` @ `30 FPS`).
 - `d3304eb`: Ember Valley (`fire_ember_valley`) premium volcanic environment redesign + `EmberValleyEnv` (`11/11` suites passed).
 - `93b5a05`: Added 5 new Ocean Kingdom animal mascots + `MascotCatalog`/`MascotDisplay`/species shader (`23/23` suites passed).

@@ -247,7 +247,11 @@ func execute_booster_link() -> bool:
 		var spark_col := Color(0.88, 0.72, 1.0)
 		if keep_node.words.size() >= keep_node.required_size - 1:
 			spark_col = Color(0.45, 1.0, 0.68)
-		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		if WordObjectProfile.is_molten_stone_active():
+			keep_node.play_merge_surge()
+			particles.spawn_stone_fusion(keep_node.position, spark_col)
+		else:
+			particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 	_input_locked = false
 	_handle_events(events)
@@ -315,7 +319,11 @@ func execute_booster_compass() -> bool:
 		var spark_col := Color(0.88, 0.72, 1.0)
 		if keep_node.words.size() >= keep_node.required_size - 1:
 			spark_col = Color(0.45, 1.0, 0.68)
-		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		if WordObjectProfile.is_molten_stone_active():
+			keep_node.play_merge_surge()
+			particles.spawn_stone_fusion(keep_node.position, spark_col)
+		else:
+			particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 	_input_locked = false
 	_handle_events(events)
@@ -787,8 +795,12 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 		var drop_ent: BubbleEntity = _entities.get(drop_id)
 		if keep_ent != null:
 			keep_ent.play_error_flash()
+			if WordObjectProfile.is_molten_stone_active():
+				particles.spawn_stone_rejection(keep_ent.position)
 		if drop_ent != null:
 			drop_ent.play_error_flash()
+			if WordObjectProfile.is_molten_stone_active():
+				particles.spawn_stone_rejection(drop_ent.position)
 		var am := get_node_or_null("/root/AudioManager")
 		if am != null:
 			am.call("play_sfx", "error" if ev0_type == "rejected" else "ui_disabled")
@@ -834,7 +846,11 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 		keep_node.play_merge_punch()
 		is_green_partial = keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
 		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
-		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
+		if WordObjectProfile.is_molten_stone_active():
+			keep_node.play_merge_surge()
+			particles.spawn_stone_fusion(keep_node.position, spark_col)
+		else:
+			particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 		_push_neighbors(keep_id, keep_node.position, keep_node.radius * 2.5, 90.0)
 		_wake_all_active()
 		_is_board_settled = false
@@ -913,9 +929,11 @@ func _begin_category_sequence(event: Dictionary) -> void:
 		return
 
 	var pop_pos: Vector2 = play_bounds.get_center()
+	var pop_radius: float = _base_bubble_radius * 1.36
 	node = _entities.get(bid)
 	if node != null and is_instance_valid(node):
 		pop_pos = node.position
+		pop_radius = node.radius
 		if is_subcat:
 			var tw := create_tween()
 			tw.tween_property(node, "scale", Vector2(0.85, 0.85), AnimationConfig.SUBCAT_SHRINK_TIME * 0.5)
@@ -942,8 +960,11 @@ func _begin_category_sequence(event: Dictionary) -> void:
 		particles.spawn_sparkle_burst(pop_pos, Color(0.75, 0.95, 1.0), 10)
 	else:
 		_remove_entity(bid)
-		particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
-		particles.spawn_bubble_fountain(pop_pos, 32)
+		if WordObjectProfile.is_molten_stone_active():
+			particles.spawn_stone_shatter(pop_pos, pop_radius)
+		else:
+			particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
+			particles.spawn_bubble_fountain(pop_pos, 32)
 
 	# Removing/popping a category opens space anywhere in the pile: wake all non-floor-rooted bubbles cleanly
 	_wake_all_active()

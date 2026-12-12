@@ -12,6 +12,7 @@ const BASE_WORD_FONT_PX := 28
 
 static var active_kingdom_id: int = 0
 static var active_ember_boost: float = 0.0
+static var active_profile_id: String = WordObjectProfile.PROFILE_GLASS_ORB
 
 var bubble_id: int = 0
 var words := PackedStringArray()
@@ -54,6 +55,8 @@ var _cat_tween: Tween
 var _cat_absorb_tween: Tween
 var _cat_title_tween: Tween
 var _cat_mat_tween: Tween
+var _merge_surge_tween: Tween
+var _appearance_profile: String = ""
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
@@ -195,7 +198,7 @@ func _update_proxy_word_dim() -> void:
 
 
 func cancel_active_tweens() -> void:
-	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween, _cat_absorb_tween, _cat_title_tween, _cat_mat_tween]:
+	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween, _cat_absorb_tween, _cat_title_tween, _cat_mat_tween, _merge_surge_tween]:
 		_kill_tween(tw)
 	if _visual_root != null:
 		_visual_root.scale = Vector2.ONE
@@ -293,6 +296,15 @@ func play_merge_punch() -> void:
 	_punch_tween.tween_property(_visual_root, "scale", Vector2.ONE, AnimationConfig.MERGE_PUNCH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+func play_merge_surge() -> void:
+	if _mat == null or _appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE:
+		return
+	_kill_tween(_merge_surge_tween)
+	_mat.set_shader_parameter("merge_surge", 1.0)
+	_merge_surge_tween = create_tween()
+	_merge_surge_tween.tween_method(_set_shader_float.bind("merge_surge"), 1.0, 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func play_nudge_bounce() -> void:
 	if _visual_root == null:
 		return
@@ -320,8 +332,10 @@ func play_category_transform(title_text: String) -> void:
 	reset_impact_deformation()
 	_kill_tween(_cat_mat_tween)
 	if _mat != null:
-		_cat_mat_tween = create_tween()
+		_cat_mat_tween = create_tween().set_parallel(true)
 		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
+		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE:
+			_cat_mat_tween.tween_method(_set_shader_float.bind("shatter_progress"), 0.0, 0.55, 0.35)
 
 	_kill_tween(_cat_tween)
 	_kill_tween(_cat_absorb_tween)
@@ -382,6 +396,8 @@ func play_pop_shrink() -> Tween:
 	_kill_tween(_cat_title_tween)
 	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
+	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE:
+		tw.tween_method(_set_shader_float.bind("shatter_progress"), _get_shader_float("shatter_progress", 0.4), 1.0, AnimationConfig.CAT_POP_SHRINK_TIME * 0.75)
 	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "modulate:a", 0.0, AnimationConfig.CAT_POP_SHRINK_TIME)
 	return tw
@@ -494,11 +510,9 @@ func _ensure_visuals() -> void:
 		_sphere_rect.name = "GlassSurface"
 		_sphere_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_mat = ShaderMaterial.new()
-		_mat.shader = BUBBLE_SHADER
-		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
-		_mat.set_shader_parameter("ember_boost", active_ember_boost)
 		_sphere_rect.material = _mat
 		_visual_root.add_child(_sphere_rect)
+	apply_appearance_profile(active_profile_id)
 
 	if _word_container == null:
 		_word_container = Node2D.new()
@@ -829,6 +843,28 @@ func _apply_category_title_immediate(title_text: String) -> void:
 	title_lbl.scale = spec["scale"]
 	title_lbl.modulate.a = 1.0
 	title_lbl.visible = true
+
+
+func apply_appearance_profile(profile_id: String) -> void:
+	if _mat == null:
+		return
+	var target_pid := profile_id if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE else WordObjectProfile.PROFILE_GLASS_ORB
+	if _appearance_profile != target_pid:
+		_appearance_profile = target_pid
+		var sh: Shader = WordObjectProfile.get_shader_for_profile(target_pid)
+		_mat.shader = sh if sh != null else BUBBLE_SHADER
+		if target_pid == WordObjectProfile.PROFILE_MOLTEN_STONE:
+			_mat.set_shader_parameter("basalt_albedo", WordObjectProfile.get_albedo_texture())
+			_mat.set_shader_parameter("basalt_relief", WordObjectProfile.get_relief_texture())
+			_mat.set_shader_parameter("merge_surge", 0.0)
+			_mat.set_shader_parameter("shatter_progress", 0.0)
+		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
+		_mat.set_shader_parameter("ember_boost", active_ember_boost)
+		_refresh_shader_state()
+
+
+func get_appearance_profile() -> String:
+	return _appearance_profile
 
 
 func set_kingdom_id(kid: int) -> void:

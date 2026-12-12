@@ -110,12 +110,12 @@ static func migrate_theme_id(raw_id: String) -> String:
 static func all_themes() -> Array[Dictionary]:
 	return [
 		# --- OCEAN KINGDOM (6) ---
-		{"id": "ocean_coral_lagoon", "name": "Coral Lagoon", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 0, "bg_tex": "res://assets/textures/themes/coral_lagoon.png", "preview_tex": "res://assets/textures/themes/previews/ocean_coral_lagoon.png", "top": Color("#0A8EA4"), "mid": Color("#074E6B"), "glow": Color("#42D9D0"), "stars": Color("#E9FFF8"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
-		{"id": "ocean_lost_atlantis", "name": "Lost Atlantis", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 10, "bg_tex": "res://assets/textures/themes/lost_atlantis.png", "preview_tex": "res://assets/textures/themes/previews/ocean_lost_atlantis.png", "top": Color("#0B7894"), "mid": Color("#053B56"), "glow": Color("#38CFC7"), "stars": Color("#FFE0A3"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
-		{"id": "ocean_jellyfish_forest", "name": "Jellyfish Forest", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 20, "bg_tex": "res://assets/textures/themes/jellyfish_forest.png", "preview_tex": "res://assets/textures/themes/previews/ocean_jellyfish_forest.png", "top": Color("#065874"), "mid": Color("#042D46"), "glow": Color("#FF8D91"), "stars": Color("#42D9D0"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FF8D91")},
-		{"id": "ocean_treasure_bay", "name": "Treasure Bay", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 35, "bg_tex": "res://assets/textures/themes/treasure_bay.png", "preview_tex": "res://assets/textures/themes/previews/ocean_treasure_bay.png", "top": Color("#0B8B9E"), "mid": Color("#054863"), "glow": Color("#FFE0A3"), "stars": Color("#E9FFF8"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
-		{"id": "ocean_pearl_cavern", "name": "Pearl Cavern", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 60, "bg_tex": "res://assets/textures/themes/pearl_cavern.png", "preview_tex": "res://assets/textures/themes/previews/ocean_pearl_cavern.png", "top": Color("#055272"), "mid": Color("#042B43"), "glow": Color("#5AEBE2"), "stars": Color("#FFE0A3"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
-		{"id": "ocean_midnight", "name": "Midnight Ocean", "kingdom": "ocean", "kingdom_index": 0, "unlock_levels": 100, "bg_tex": "res://assets/textures/themes/midnight_ocean.png", "preview_tex": "res://assets/textures/themes/previews/ocean_midnight.png", "top": Color("#032238"), "mid": Color("#062D46"), "glow": Color("#34C4C2"), "stars": Color("#42D9D0"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#E9FFF8")},
+		{"id": "ocean_coral_lagoon", "name": "Coral Lagoon", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_octopus", "unlock_levels": 0, "bg_tex": "res://assets/textures/themes/coral_lagoon.png", "preview_tex": "res://assets/textures/themes/previews/ocean_coral_lagoon.png", "top": Color("#0A8EA4"), "mid": Color("#074E6B"), "glow": Color("#42D9D0"), "stars": Color("#E9FFF8"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
+		{"id": "ocean_lost_atlantis", "name": "Lost Atlantis", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_turtle", "unlock_levels": 10, "bg_tex": "res://assets/textures/themes/lost_atlantis.png", "preview_tex": "res://assets/textures/themes/previews/ocean_lost_atlantis.png", "top": Color("#0B7894"), "mid": Color("#053B56"), "glow": Color("#38CFC7"), "stars": Color("#FFE0A3"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
+		{"id": "ocean_jellyfish_forest", "name": "Jellyfish Forest", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_jellyfish", "unlock_levels": 20, "bg_tex": "res://assets/textures/themes/jellyfish_forest.png", "preview_tex": "res://assets/textures/themes/previews/ocean_jellyfish_forest.png", "top": Color("#065874"), "mid": Color("#042D46"), "glow": Color("#FF8D91"), "stars": Color("#42D9D0"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FF8D91")},
+		{"id": "ocean_treasure_bay", "name": "Treasure Bay", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_clownfish", "unlock_levels": 35, "bg_tex": "res://assets/textures/themes/treasure_bay.png", "preview_tex": "res://assets/textures/themes/previews/ocean_treasure_bay.png", "top": Color("#0B8B9E"), "mid": Color("#054863"), "glow": Color("#FFE0A3"), "stars": Color("#E9FFF8"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
+		{"id": "ocean_pearl_cavern", "name": "Pearl Cavern", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_seahorse", "unlock_levels": 60, "bg_tex": "res://assets/textures/themes/pearl_cavern.png", "preview_tex": "res://assets/textures/themes/previews/ocean_pearl_cavern.png", "top": Color("#055272"), "mid": Color("#042B43"), "glow": Color("#5AEBE2"), "stars": Color("#FFE0A3"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#FFE0A3")},
+		{"id": "ocean_midnight", "name": "Midnight Ocean", "kingdom": "ocean", "kingdom_index": 0, "mascot_id": "mascot_ocean_anglerfish", "unlock_levels": 100, "bg_tex": "res://assets/textures/themes/midnight_ocean.png", "preview_tex": "res://assets/textures/themes/previews/ocean_midnight.png", "top": Color("#032238"), "mid": Color("#062D46"), "glow": Color("#34C4C2"), "stars": Color("#42D9D0"), "merge_fx": Color("#42D9D0"), "cat_fx": Color("#E9FFF8")},
 
 		# --- INTERLEAVED FIRE (8), ICE (8), HEAVEN (8) ACROSS LEVELS 120-2300 ---
 		{"id": "fire_ember_valley", "name": "Ember Valley", "kingdom": "fire", "kingdom_index": 1, "unlock_levels": 120, "bg_tex": "res://assets/textures/themes/fire_ember_valley.png", "preview_tex": "res://assets/textures/themes/previews/fire_ember_valley.png", "top": Color("#4C1B1E"), "mid": Color("#29121C"), "glow": Color("#FF8736"), "stars": Color("#FFD17A"), "merge_fx": Color("#FF8736"), "cat_fx": Color("#FFD17A")},
@@ -212,6 +212,15 @@ static func load_preview_texture(theme_id: String) -> Texture2D:
 	if tex != null:
 		_preview_cache[tid] = tex
 	return tex
+
+
+static func get_mascot_id_for_theme(theme_id: String) -> String:
+	var t := get_theme(theme_id)
+	return MascotCatalog.get_mascot_id_for_theme(t)
+
+
+static func get_mascot_for_theme(theme_id: String) -> Dictionary:
+	return MascotCatalog.get_mascot(get_mascot_id_for_theme(theme_id))
 
 
 static func next_unlock_target(completed_count: int) -> Dictionary:

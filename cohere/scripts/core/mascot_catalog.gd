@@ -1,0 +1,271 @@
+class_name MascotCatalog
+extends RefCounted
+
+## Data-driven catalog of animated animal mascots keyed by stable IDs.
+## Designed for Ocean Kingdom's 6 unique animals while supporting extensible
+## per-theme assignments for Fire, Ice, and Heaven kingdoms.
+
+const DEFAULT_MASCOT_ID := "mascot_ocean_octopus"
+const MAX_POSE_CACHE := 6
+
+static var _pose_lru_order: Array[String] = []
+static var _pose_cache: Dictionary = {}
+static var _portrait_cache: Dictionary = {}
+
+
+static func clear_runtime_caches() -> void:
+	_pose_lru_order.clear()
+	_pose_cache.clear()
+	_portrait_cache.clear()
+
+
+static func evict_unused_except(active_mascot_id: String) -> void:
+	var keep_prefix := active_mascot_id + ":"
+	var survivors: Array[String] = []
+	for k in _pose_lru_order:
+		if k.begins_with(keep_prefix) or k.begins_with(DEFAULT_MASCOT_ID + ":"):
+			survivors.append(k)
+		else:
+			_pose_cache.erase(k)
+	_pose_lru_order = survivors
+
+
+static func all_mascots() -> Array[Dictionary]:
+	return [
+		{
+			"id": "mascot_ocean_octopus",
+			"species": "octopus",
+			"species_index": 0,
+			"name": "Baby Octopus",
+			"kingdom": "ocean",
+			"theme_id": "ocean_coral_lagoon",
+			"animation_profile": "octopus_tentacles",
+			"personality": "Cheerful, bouncy, and welcoming",
+			"display_scale": Vector2(1.00, 1.00),
+			"display_offset": Vector2(0.0, 0.0),
+			"win_scale": Vector2(1.00, 1.00),
+			"sad_scale": Vector2(1.00, 1.00),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.365, 0.455),
+			"eye_r": Vector2(0.635, 0.455),
+			"eye_rad": 0.088,
+			"lid_color": Color("#5ED2D6"),
+			"sparkle_color": Color("#42D9D0"),
+			"textures": {
+				"idle": "res://assets/textures/mascot_home.png",
+				"win": "res://assets/textures/mascot_win.png",
+				"sad": "res://assets/textures/mascot_sad.png",
+				"sleep": "res://assets/textures/mascot_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_octopus_portrait.png",
+			},
+		},
+		{
+			"id": "mascot_ocean_turtle",
+			"species": "turtle",
+			"species_index": 1,
+			"name": "Baby Sea Turtle",
+			"kingdom": "ocean",
+			"theme_id": "ocean_lost_atlantis",
+			"animation_profile": "turtle_flippers",
+			"personality": "Calm, curious, and wise",
+			"display_scale": Vector2(1.04, 1.04),
+			"display_offset": Vector2(0.0, 2.0),
+			"win_scale": Vector2(1.04, 1.04),
+			"sad_scale": Vector2(1.04, 1.04),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.245, 0.405),
+			"eye_r": Vector2(0.415, 0.422),
+			"eye_rad": 0.080,
+			"lid_color": Color("#6AD7C4"),
+			"sparkle_color": Color("#FFE0A3"),
+			"textures": {
+				"idle": "res://assets/textures/mascots/mascot_ocean_turtle_home.png",
+				"win": "res://assets/textures/mascots/mascot_ocean_turtle_win.png",
+				"sad": "res://assets/textures/mascots/mascot_ocean_turtle_sad.png",
+				"sleep": "res://assets/textures/mascots/mascot_ocean_turtle_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_turtle_portrait.png",
+			},
+		},
+		{
+			"id": "mascot_ocean_jellyfish",
+			"species": "jellyfish",
+			"species_index": 2,
+			"name": "Baby Jellyfish",
+			"kingdom": "ocean",
+			"theme_id": "ocean_jellyfish_forest",
+			"animation_profile": "jellyfish_bell",
+			"personality": "Dreamy, gentle, and glowing",
+			"display_scale": Vector2(1.02, 1.02),
+			"display_offset": Vector2(0.0, 2.0),
+			"win_scale": Vector2(1.04, 1.04),
+			"sad_scale": Vector2(1.02, 1.02),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.312, 0.405),
+			"eye_r": Vector2(0.562, 0.405),
+			"eye_rad": 0.088,
+			"lid_color": Color("#C7B0DA"),
+			"sparkle_color": Color("#FF9CD8"),
+			"textures": {
+				"idle": "res://assets/textures/mascots/mascot_ocean_jellyfish_home.png",
+				"win": "res://assets/textures/mascots/mascot_ocean_jellyfish_win.png",
+				"sad": "res://assets/textures/mascots/mascot_ocean_jellyfish_sad.png",
+				"sleep": "res://assets/textures/mascots/mascot_ocean_jellyfish_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_jellyfish_portrait.png",
+			},
+		},
+		{
+			"id": "mascot_ocean_clownfish",
+			"species": "clownfish",
+			"species_index": 3,
+			"name": "Baby Clownfish",
+			"kingdom": "ocean",
+			"theme_id": "ocean_treasure_bay",
+			"animation_profile": "clownfish_swim",
+			"personality": "Energetic, playful, and adventurous",
+			"display_scale": Vector2(1.05, 1.05),
+			"display_offset": Vector2(-2.0, 2.0),
+			"win_scale": Vector2(1.06, 1.06),
+			"sad_scale": Vector2(1.04, 1.04),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.238, 0.468),
+			"eye_r": Vector2(0.408, 0.466),
+			"eye_rad": 0.080,
+			"lid_color": Color("#F49342"),
+			"sparkle_color": Color("#FFC966"),
+			"textures": {
+				"idle": "res://assets/textures/mascots/mascot_ocean_clownfish_home.png",
+				"win": "res://assets/textures/mascots/mascot_ocean_clownfish_win.png",
+				"sad": "res://assets/textures/mascots/mascot_ocean_clownfish_sad.png",
+				"sleep": "res://assets/textures/mascots/mascot_ocean_clownfish_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_clownfish_portrait.png",
+			},
+		},
+		{
+			"id": "mascot_ocean_seahorse",
+			"species": "seahorse",
+			"species_index": 4,
+			"name": "Baby Seahorse",
+			"kingdom": "ocean",
+			"theme_id": "ocean_pearl_cavern",
+			"animation_profile": "seahorse_curled",
+			"personality": "Sweet, elegant, and curious",
+			"display_scale": Vector2(1.10, 1.10),
+			"display_offset": Vector2(-4.0, -2.0),
+			"win_scale": Vector2(1.10, 1.10),
+			"sad_scale": Vector2(1.08, 1.08),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.352, 0.352),
+			"eye_r": Vector2(0.512, 0.352),
+			"eye_rad": 0.068,
+			"lid_color": Color("#DFB7CA"),
+			"sparkle_color": Color("#FFD6F0"),
+			"textures": {
+				"idle": "res://assets/textures/mascots/mascot_ocean_seahorse_home.png",
+				"win": "res://assets/textures/mascots/mascot_ocean_seahorse_win.png",
+				"sad": "res://assets/textures/mascots/mascot_ocean_seahorse_sad.png",
+				"sleep": "res://assets/textures/mascots/mascot_ocean_seahorse_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_seahorse_portrait.png",
+			},
+		},
+		{
+			"id": "mascot_ocean_anglerfish",
+			"species": "anglerfish",
+			"species_index": 5,
+			"name": "Baby Anglerfish",
+			"kingdom": "ocean",
+			"theme_id": "ocean_midnight",
+			"animation_profile": "anglerfish_lure",
+			"personality": "Mysterious, friendly, and playful",
+			"display_scale": Vector2(1.03, 1.03),
+			"display_offset": Vector2(-2.0, 0.0),
+			"win_scale": Vector2(1.05, 1.05),
+			"sad_scale": Vector2(1.03, 1.03),
+			"splash_scale": Vector2(1.00, 1.00),
+			"eye_l": Vector2(0.288, 0.518),
+			"eye_r": Vector2(0.512, 0.514),
+			"eye_rad": 0.090,
+			"lid_color": Color("#2F6795"),
+			"sparkle_color": Color("#64EFFF"),
+			"textures": {
+				"idle": "res://assets/textures/mascots/mascot_ocean_anglerfish_home.png",
+				"win": "res://assets/textures/mascots/mascot_ocean_anglerfish_win.png",
+				"sad": "res://assets/textures/mascots/mascot_ocean_anglerfish_sad.png",
+				"sleep": "res://assets/textures/mascots/mascot_ocean_anglerfish_splash.png",
+				"portrait": "res://assets/textures/mascots/mascot_ocean_anglerfish_portrait.png",
+			},
+		},
+	]
+
+
+static func has_mascot(mascot_id: String) -> bool:
+	for m in all_mascots():
+		if str(m["id"]) == mascot_id:
+			return true
+	return false
+
+
+static func get_mascot(mascot_id: String) -> Dictionary:
+	var list := all_mascots()
+	for m in list:
+		if str(m["id"]) == mascot_id:
+			return m
+	return list[0]
+
+
+static func get_mascot_id_for_theme(theme_dict: Dictionary) -> String:
+	var explicit_id := str(theme_dict.get("mascot_id", ""))
+	if explicit_id != "" and has_mascot(explicit_id):
+		return explicit_id
+	var tid := str(theme_dict.get("id", ""))
+	for m in all_mascots():
+		if str(m["theme_id"]) == tid:
+			return str(m["id"])
+	return DEFAULT_MASCOT_ID
+
+
+static func load_pose_texture(mascot_id: String, pose: String = "idle") -> Texture2D:
+	var m := get_mascot(mascot_id)
+	var mid := str(m["id"])
+	var pkey := pose if pose in ["idle", "win", "sad", "sleep", "portrait"] else "idle"
+	if pkey == "portrait":
+		return load_portrait_texture(mid)
+
+	var cache_key := "%s:%s" % [mid, pkey]
+	if _pose_cache.has(cache_key):
+		_pose_lru_order.erase(cache_key)
+		_pose_lru_order.append(cache_key)
+		return _pose_cache[cache_key] as Texture2D
+
+	var textures: Dictionary = m.get("textures", {})
+	var path := str(textures.get(pkey, textures.get("idle", "")))
+	var tex: Texture2D = null
+	if path != "" and ResourceLoader.exists(path):
+		tex = ResourceLoader.load(path, "Texture2D", ResourceLoader.CACHE_MODE_REUSE) as Texture2D
+	if tex == null and mid != DEFAULT_MASCOT_ID:
+		push_error("MascotCatalog: missing texture '%s' for '%s', falling back to octopus" % [path, mid])
+		return load_pose_texture(DEFAULT_MASCOT_ID, pkey)
+
+	if tex != null:
+		_pose_cache[cache_key] = tex
+		_pose_lru_order.append(cache_key)
+		while _pose_lru_order.size() > MAX_POSE_CACHE:
+			var old_key: String = _pose_lru_order.pop_front()
+			_pose_cache.erase(old_key)
+	return tex
+
+
+static func load_portrait_texture(mascot_id: String) -> Texture2D:
+	var m := get_mascot(mascot_id)
+	var mid := str(m["id"])
+	if _portrait_cache.has(mid):
+		return _portrait_cache[mid] as Texture2D
+	var textures: Dictionary = m.get("textures", {})
+	var path := str(textures.get("portrait", textures.get("idle", "")))
+	var tex: Texture2D = null
+	if path != "" and ResourceLoader.exists(path):
+		tex = ResourceLoader.load(path, "Texture2D", ResourceLoader.CACHE_MODE_REUSE) as Texture2D
+	if tex == null and mid != DEFAULT_MASCOT_ID:
+		return load_portrait_texture(DEFAULT_MASCOT_ID)
+	if tex != null:
+		_portrait_cache[mid] = tex
+	return tex

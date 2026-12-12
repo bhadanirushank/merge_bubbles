@@ -883,6 +883,26 @@ func show_themes_modal() -> void:
 		k_pill.add_child(kp_pad)
 		kp_pad.add_child(UITheme.make_label(str(km["name"]), clampi(int(round(card_w * 0.082)), 9, 12), km["badge_color"] as Color, 1))
 
+		# Ocean theme subtle top-right character cameo badge
+		var mid: String = str(t.get("mascot_id", ""))
+		if mid != "":
+			var p_tex: Texture2D = MascotCatalog.load_portrait_texture(mid)
+			if p_tex != null:
+				var cameo := PanelContainer.new()
+				cameo.name = "MascotCameo_%s" % tid
+				cameo.position = Vector2(card_w - 34.0, 6.0)
+				cameo.size = Vector2(28, 28)
+				cameo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cameo.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.02, 0.08, 0.15, 0.80), km["badge_color"] as Color, 14, 1))
+				card_btn.add_child(cameo)
+				var c_ic := TextureRect.new()
+				c_ic.texture = p_tex
+				c_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				c_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				c_ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				c_ic.modulate.a = 0.98 if unlocked else 0.72
+				cameo.add_child(c_ic)
+
 		# Kingdom bottom name strip matching Gallery hierarchy
 		var strip := PanelContainer.new()
 		strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -986,7 +1006,21 @@ func show_theme_unlock_modal(theme_dict: Dictionary, on_done: Callable) -> void:
 		p_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		prev_frame.add_child(p_img)
 
-	tray_col.add_child(UITheme.make_label(str(theme_dict.get("name", tid)), 22, Color.WHITE, 3))
+	var name_row := HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_theme_constant_override("separation", 8)
+	tray_col.add_child(name_row)
+	var unl_mid: String = str(theme_dict.get("mascot_id", ""))
+	if unl_mid != "":
+		var m_port := MascotCatalog.load_portrait_texture(unl_mid)
+		if m_port != null:
+			var m_ic := TextureRect.new()
+			m_ic.texture = m_port
+			m_ic.custom_minimum_size = Vector2(36, 36)
+			m_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			m_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			name_row.add_child(m_ic)
+	name_row.add_child(UITheme.make_label(str(theme_dict.get("name", tid)), 22, Color.WHITE, 3))
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1351,7 +1385,12 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 	fail_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	fail_row.add_theme_constant_override("separation", 10)
 	ic_wrap.add_child(fail_row)
-	fail_row.add_child(UITheme.make_icon("res://assets/textures/mascot_sad.png", Vector2(114, 114)))
+	var gm_fail := get_node_or_null("/root/GameManager")
+	var fail_tid: String = str(gm_fail.call("get_selected_theme")) if gm_fail != null else ThemeCatalog.DEFAULT_THEME_ID
+	var fail_mascot := MascotDisplay.new()
+	fail_mascot.name = "FailedMascotDisplay"
+	fail_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(fail_tid), "sad", Vector2(114, 114), false)
+	fail_row.add_child(fail_mascot)
 	fail_row.add_child(UITheme.make_icon("res://assets/textures/icon_heart_x.png", Vector2(82, 82)))
 
 	var msg := UITheme.make_label(tr("Level failed!"), 21, Color.WHITE, 3)
@@ -1397,7 +1436,11 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 
 	var mascot_wrap := CenterContainer.new()
 	tray_col.add_child(mascot_wrap)
-	mascot_wrap.add_child(UITheme.make_icon("res://assets/textures/mascot_win.png", Vector2(144, 144)))
+	var win_tid: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	var win_mascot := MascotDisplay.new()
+	win_mascot.name = "WinMascotDisplay"
+	win_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(win_tid), "win", Vector2(144, 144), false)
+	mascot_wrap.add_child(win_mascot)
 
 	var done: int = int(reward_info.get("completed_count", lvl_num))
 	var next_t: Dictionary = ThemeCatalog.next_unlock_target(done)

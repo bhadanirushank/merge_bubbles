@@ -27,7 +27,7 @@ var _pub_layer: ColorRect
 var _pub_logo: Label
 var _load_layer: Control
 var _bubbles_layer: Control
-var _mascot: TextureRect
+var _mascot: MascotDisplay
 var _logo_tex: TextureRect
 var _progress_track: PanelContainer
 var _progress_fill: Panel
@@ -57,6 +57,15 @@ func start(duration_sec: float = 1.5) -> void:
 		_pub_layer.modulate.a = 1.0
 	if _load_layer != null:
 		_load_layer.modulate.a = 0.0
+	refresh_selected_mascot()
+
+
+func refresh_selected_mascot() -> void:
+	if _mascot == null:
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var tid: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(tid), "sleep", Vector2(276, 276), false)
 
 
 func debug_jump_to_loading(progress: float = 0.65) -> void:
@@ -109,7 +118,11 @@ func _build_ui() -> void:
 	moon_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(moon_stage)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_splash.png", Vector2(276, 276))
+	_mascot = MascotDisplay.new()
+	_mascot.name = "SplashMascotDisplay"
+	var gm := get_node_or_null("/root/GameManager")
+	var tid: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(tid), "sleep", Vector2(276, 276), false)
 	moon_stage.add_child(_mascot)
 
 	# 3. Translucent Deep-Ocean Quote Box
@@ -202,11 +215,6 @@ func _update_visuals(load_t: float) -> void:
 		var a: Vector2 = item["anchor"]
 		var ph: float = float(item["phase"]) + _elapsed * 1.15
 		orb.position = Vector2(a.x * vis.x - orb.size.x * 0.5 + sin(ph) * 9.0, a.y * vis.y - orb.size.y * 0.5 + cos(ph * 0.8) * 11.0)
-	if _mascot != null:
-		_mascot.position.y = sin(_elapsed * 1.9) * 6.0
-		_mascot.pivot_offset = _mascot.size * 0.5
-		var bs := 1.0 + sin(_elapsed * 1.4) * 0.015
-		_mascot.scale = Vector2(bs, bs)
 
 	var eased := 1.0 - pow(1.0 - clampf(load_t, 0.0, 1.0), 2.1)
 	var track_w := maxf(_progress_track.size.x - 10.0, 320.0)

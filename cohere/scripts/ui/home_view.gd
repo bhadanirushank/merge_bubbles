@@ -46,9 +46,7 @@ var _lb_pill: PanelContainer
 
 var _hero_stage: Control
 var _big_bubble: ColorRect
-var _mascot: TextureRect
-var _mascot_tap_btn: Button
-var _mascot_react_t := 0.0
+var _mascot: MascotDisplay
 var _orb_layer: Control
 var _ambient_orbs: Array[Dictionary] = []
 var _bob_time := 0.0
@@ -120,6 +118,10 @@ func apply_kingdom_theme() -> void:
 		UITheme.style_button(_play_btn, "framed_green", 34, 27)
 	if _big_bubble != null and _big_bubble.material is ShaderMaterial:
 		(_big_bubble.material as ShaderMaterial).set_shader_parameter("kingdom_id", k_idx)
+	if _mascot != null:
+		var sel_tid: String = str(_gm.call("get_selected_theme")) if _gm != null else ThemeCatalog.DEFAULT_THEME_ID
+		var mascot_id: String = ThemeCatalog.get_mascot_id_for_theme(sel_tid)
+		_mascot.transition_to_mascot(mascot_id, "idle")
 	for item in _ambient_orbs:
 		var orb: ColorRect = item["node"] as ColorRect
 		if orb != null and orb.material is ShaderMaterial:
@@ -316,21 +318,12 @@ func _build_ui() -> void:
 	_big_bubble.position = Vector2(31, 96)
 	_hero_stage.add_child(_big_bubble)
 
-	_mascot = UITheme.make_icon("res://assets/textures/mascot_home.png", Vector2(198, 198))
+	_mascot = MascotDisplay.new()
+	_mascot.name = "HeroMascotDisplay"
 	_mascot.position = Vector2(56, 118)
-	_mascot.size = Vector2(198, 198)
 	_hero_stage.add_child(_mascot)
-
-	_mascot_tap_btn = _make_transparent_hit_button("MascotTapButton", Vector2(198, 198))
-	_mascot_tap_btn.position = Vector2(56, 118)
-	_mascot_tap_btn.size = Vector2(198, 198)
-	_mascot_tap_btn.pressed.connect(func() -> void:
-		_mascot_react_t = 0.65
-		var am := get_node_or_null("/root/AudioManager")
-		if am != null:
-			am.call("play_sfx", "merge")
-	)
-	_hero_stage.add_child(_mascot_tap_btn)
+	var init_tid: String = str(_gm.call("get_selected_theme")) if _gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(init_tid), "idle", Vector2(198, 198), true)
 
 	# Bubble 1: Foreground lower-left overlapping rim glass bubble (64px)
 	var fg_orb := UITheme.make_glass_orb(64.0, 0.25, 0.45)
@@ -514,20 +507,6 @@ func _process(delta: float) -> void:
 	_bob_time += delta
 	if _big_bubble != null:
 		_big_bubble.position.y = 96.0 + sin(_bob_time * 1.45) * 5.0
-	if _mascot != null:
-		var react_hop := 0.0
-		var react_sq := 0.0
-		if _mascot_react_t > 0.0:
-			_mascot_react_t = maxf(_mascot_react_t - delta, 0.0)
-			var p := 1.0 - (_mascot_react_t / 0.65)
-			react_hop = -absf(sin(p * PI * 2.0)) * 14.0 * (1.0 - p * 0.4)
-			react_sq = sin(p * PI * 4.0) * 0.08 * (1.0 - p)
-		_mascot.position.y = 118.0 + sin(_bob_time * 1.75 + 0.35) * 6.5 + react_hop
-		_mascot.pivot_offset = _mascot.size * 0.5
-		_mascot.rotation = sin(_bob_time * 1.15) * 0.036
-		var br_x := 1.0 + sin(_bob_time * 2.2) * 0.018 - react_sq
-		var br_y := 1.0 - sin(_bob_time * 2.2) * 0.014 + react_sq
-		_mascot.scale = Vector2(br_x, br_y)
 	var vis := get_viewport_rect().size
 	var ui_s: float = clampf(minf(vis.x / 540.0, vis.y / 960.0), 0.78, 1.45)
 	for item in _ambient_orbs:

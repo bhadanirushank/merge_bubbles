@@ -16,6 +16,7 @@ uniform float error_flash = 0.0;
 uniform float frozen_amount = 0.0;
 uniform float locked_amount = 0.0;
 uniform float hero_clarity = 0.0;
+uniform float ember_boost = 0.0;
 uniform vec2 squash = vec2(1.0, 1.0);
 uniform vec2 impact_axis = vec2(0.0, 1.0);
 uniform float impact_strain = 0.0;
@@ -67,6 +68,11 @@ void fragment() {
 			base_rim = vec3(1.000, 0.880, 0.560);
 			irid_a = vec3(1.0, 0.530, 0.210);
 			irid_b = vec3(1.0, 0.840, 0.480);
+			if (ember_boost > 0.01) {
+				base_core = mix(base_core, vec3(0.215, 0.068, 0.065), ember_boost * 0.90);
+				base_edge = mix(base_edge, vec3(1.000, 0.470, 0.130), ember_boost);
+				base_rim = mix(base_rim, vec3(1.000, 0.910, 0.620), ember_boost);
+			}
 		} else if (kingdom_id == 2) {
 			// Ice Kingdom: Translucent frost-glass sphere with crystalline cyan highlights
 			base_core = vec3(0.065, 0.215, 0.365);

@@ -20,6 +20,9 @@ func _bake() -> void:
 	sheet.fill(Color("#191322"))
 	var index := 0
 	for id in ART:
+		if id == "fire_ember_valley":
+			# Preserve the redesigned Ember Valley painting and Gallery preview.
+			continue
 		var img := Image.new()
 		var error := img.load_svg_from_string(ART[id], 2.0)
 		if error != OK or img.is_empty():

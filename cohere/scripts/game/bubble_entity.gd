@@ -11,6 +11,7 @@ const LOCK_TEX := preload("res://assets/textures/icon_lock.png")
 const BASE_WORD_FONT_PX := 28
 
 static var active_kingdom_id: int = 0
+static var active_ember_boost: float = 0.0
 
 var bubble_id: int = 0
 var words := PackedStringArray()
@@ -495,6 +496,7 @@ func _ensure_visuals() -> void:
 		_mat = ShaderMaterial.new()
 		_mat.shader = BUBBLE_SHADER
 		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
+		_mat.set_shader_parameter("ember_boost", active_ember_boost)
 		_sphere_rect.material = _mat
 		_visual_root.add_child(_sphere_rect)
 
@@ -834,10 +836,16 @@ func set_kingdom_id(kid: int) -> void:
 		_mat.set_shader_parameter("kingdom_id", kid)
 
 
+func set_ember_boost(amt: float) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("ember_boost", amt)
+
+
 func _refresh_shader_state() -> void:
 	if _mat == null:
 		return
 	_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
+	_mat.set_shader_parameter("ember_boost", active_ember_boost)
 	var is_cat: float = 1.0 if (form == "category_pop" or form == "subcat_transform") else 0.0
 	var is_green: float = 1.0 if (form == "stack" and words.size() >= required_size - 1) else 0.0
 	var is_pink: float = 1.0 if (form == "stack" and words.size() >= 2 and words.size() < required_size - 1) else 0.0

@@ -369,6 +369,27 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.25) * 0.036
 					br_x = 1.0 + sin(_time * 2.1) * 0.018
 					br_y = 1.0 - sin(_time * 2.1) * 0.015
+				"fire_dragon":
+					# Cheerful hovering flutter-bob aligned with independent wing beat
+					bob_y = sin(_time * 3.4) * 5.2 + sin(_time * 1.3) * 2.5
+					bob_x = sin(_time * 1.1) * 2.6
+					rot = cos(_time * 1.4) * 0.034
+					br_x = 1.0 + sin(_time * 2.6) * 0.016
+					br_y = 1.0 - sin(_time * 2.6) * 0.013
+				"magma_turtle":
+					# Steady warm breathing & ponderous cozy head nod
+					bob_y = sin(_time * 1.45) * 4.0
+					bob_x = cos(_time * 0.85) * 2.2
+					rot = sin(_time * 1.05) * 0.026
+					br_x = 1.0 + sin(_time * 1.8) * 0.015
+					br_y = 1.0 - sin(_time * 1.8) * 0.012
+				"fire_salamander":
+					# Nimble curious head-tilt sway & sunny bounce
+					bob_y = sin(_time * 2.1) * 4.8
+					bob_x = sin(_time * 1.4) * 3.4
+					rot = sin(_time * 1.7) * 0.042
+					br_x = 1.0 + sin(_time * 2.4) * 0.016
+					br_y = 1.0 - sin(_time * 2.4) * 0.013
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5

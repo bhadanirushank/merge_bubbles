@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0=octopus, 1=turtle, 2=jellyfish, 3=clownfish, 4=seahorse, 5=anglerfish
+uniform int species_id = 0; // 0..5 Ocean; 6=fire_dragon, 7=magma_turtle, 8=fire_salamander
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -63,6 +63,36 @@ void fragment() {
 			uv.y += cos(t * 2.4 * act) * 0.012 * lure_mask;
 			float pfin_mask = smoothstep(0.54, 0.82, uv.y) * edge_safe;
 			uv.y += sin(t * 3.8 * act + uv.x * 12.0) * 0.009 * pfin_mask;
+		} else if (species_id == 6) {
+			// Baby Fire Dragon: independent L/R wings flap + curved tail/flame sway + tiny horn/ear quiver
+			float wing_band = smoothstep(0.42, 0.50, uv.y) * (1.0 - smoothstep(0.68, 0.78, uv.y));
+			float wing_l = (1.0 - smoothstep(0.06, 0.30, uv.x)) * wing_band * edge_safe;
+			float wing_r = smoothstep(0.64, 0.90, uv.x) * wing_band * edge_safe;
+			float flap = sin(t * 3.4 * act);
+			uv.y += flap * 0.018 * (wing_l + wing_r);
+			uv.x += cos(t * 3.4 * act) * 0.008 * (wing_l - wing_r);
+			float tail_m = smoothstep(0.66, 0.86, uv.x) * smoothstep(0.60, 0.82, uv.y) * edge_safe;
+			uv.y += sin(t * 2.8 * act + uv.x * 8.0) * 0.015 * tail_m;
+			uv.x += cos(t * 2.4 * act) * 0.009 * tail_m;
+		} else if (species_id == 7) {
+			// Magma Turtle: gentle front/back volcanic leg paddling + head nod + small tail wag
+			float legs_m = smoothstep(0.58, 0.84, uv.y) * edge_safe;
+			float phase_step = (uv.x < 0.45) ? 0.0 : 1.5;
+			uv.y += sin(t * 2.3 * act + uv.x * 9.0 + phase_step) * 0.012 * legs_m;
+			float head_m = (1.0 - smoothstep(0.42, 0.56, uv.x)) * (1.0 - smoothstep(0.48, 0.62, uv.y)) * edge_safe;
+			uv.y += sin(t * 1.6 * act) * 0.007 * head_m;
+			float stail_m = smoothstep(0.76, 0.90, uv.x) * smoothstep(0.54, 0.72, uv.y) * edge_safe;
+			uv.y += sin(t * 3.2 * act) * 0.012 * stail_m;
+		} else if (species_id == 8) {
+			// Fire Salamander: feathery gill frills flutter + sinuous curving long tail + gentle paw bounce
+			float gill_band = (1.0 - smoothstep(0.46, 0.56, uv.y)) * edge_safe;
+			float gill_l = (1.0 - smoothstep(0.14, 0.30, uv.x)) * gill_band;
+			float gill_r = smoothstep(0.56, 0.80, uv.x) * gill_band;
+			uv.y += sin(t * 3.8 * act + uv.y * 16.0) * 0.014 * (gill_l + gill_r);
+			uv.x += sin(t * 2.6 * act) * 0.008 * (gill_l - gill_r);
+			float stail_m = smoothstep(0.68, 0.90, uv.x) * smoothstep(0.38, 0.82, uv.y) * edge_safe;
+			uv.x += sin(t * 2.7 * act + uv.y * 10.0) * 0.016 * stail_m;
+			uv.y += cos(t * 2.4 * act + uv.x * 8.0) * 0.012 * stail_m;
 		}
 	}
 
@@ -91,6 +121,27 @@ void fragment() {
 			// Seahorse pearlescent shimmer
 			float pearly = 0.5 + 0.5 * sin(uv.y * 10.0 - t * 2.2);
 			rgb += vec3(1.0, 0.88, 0.96) * pearly * 0.04;
+		} else if (species_id == 6) {
+			// Dragon tail flame pulse + subtle warm golden breath sparkle near muzzle during reaction
+			float fl_d = length(uv - vec2(0.805, 0.705));
+			float tail_glow = exp(-fl_d * 18.0) * (0.16 + 0.14 * sin(t * 5.2) + reaction_amt * 0.25);
+			rgb += vec3(1.0, 0.78, 0.28) * tail_glow;
+			if (reaction_amt > 0.05) {
+				float muz_d = length(uv - vec2(0.45, 0.47));
+				rgb += vec3(1.0, 0.62, 0.16) * exp(-muz_d * 11.0) * reaction_amt * 0.28;
+			}
+		} else if (species_id == 7) {
+			// Magma Turtle: glowing shell fissures breathe slowly in molten amber-orange
+			float sh_m = smoothstep(0.46, 0.80, uv.x) * smoothstep(0.28, 0.72, uv.y);
+			float hot_seam = smoothstep(0.45, 0.85, rgb.r - rgb.b) * smoothstep(0.25, 0.65, rgb.g);
+			float pulse = 0.5 + 0.5 * sin(t * 1.9 + uv.y * 5.0);
+			rgb += vec3(1.0, 0.56, 0.12) * sh_m * hot_seam * (0.12 + 0.20 * pulse + reaction_amt * 0.22);
+		} else if (species_id == 8) {
+			// Fire Salamander: soft bioluminescent coral-gold flank & cheek marking pulse
+			float flank = smoothstep(0.48, 0.82, uv.y) * smoothstep(0.18, 0.45, abs(uv.x - 0.45));
+			float coral_dot = smoothstep(0.15, 0.45, rgb.r - rgb.g * 0.55 - rgb.b);
+			float glow_m = 0.5 + 0.5 * sin(t * 2.2 + uv.x * 6.0);
+			rgb += vec3(1.0, 0.48, 0.22) * flank * coral_dot * (0.10 + 0.16 * glow_m);
 		}
 	}
 

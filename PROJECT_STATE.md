@@ -14,7 +14,7 @@
 - **Core Rules & Data (`scripts/core/`):**
   - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` levels in `data/levels/levels.json`), `level_solver.gd`, `level_schema.gd`
   - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU)
-  - `mascot_catalog.gd` (**6 Ocean animal mascots** + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
+  - `mascot_catalog.gd` (**9 active mascots:** 6 Ocean + 3 Fire + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
 - **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`
@@ -25,12 +25,13 @@
 
 ## 4. Theme & Mascot Catalog
 - **Ocean (6):** `ocean_coral_lagoon` (0, Octopus), `ocean_lost_atlantis` (10, Sea Turtle), `ocean_jellyfish_forest` (20, Jellyfish), `ocean_treasure_bay` (35, Clownfish), `ocean_pearl_cavern` (60, Seahorse), `ocean_midnight` (100, Anglerfish).
-- **Fire (8):** `fire_ember_valley` (120) through `fire_eternal_sun` (1850).
+- **Fire (8):** `fire_ember_valley` (120, Baby Fire Dragon), `fire_molten_caverns` (220, Magma Turtle), `fire_crimson_dunes` (350, Fire Salamander), `fire_phoenix_temple` (520) .. `fire_eternal_sun` (1850).
 - **Ice (8):** `ice_frost_valley` (150) through `ice_eternal_winter` (2050).
 - **Heaven (8):** `heaven_cloud_garden` (180) through `heaven_eternal_paradise` (2300).
 
 ## 5. Known Issues & Pending Work
-- **Fire Kingdom Complete (`8/8` Animated Themes):** Approved `fire_ember_valley` (`EmberValleyEnv`) plus all 7 expansion themes (`fire_molten_caverns`, `fire_crimson_dunes`, `fire_phoenix_temple`, `fire_obsidian_fortress`, `fire_blazing_forest`, `fire_dragon_summit`, `fire_eternal_sun` via `FireKingdomEnv` + `fire_kingdom_env.gdshader` + `fire_masks/`). Ice/Heaven themes remain at current catalog visuals until requested; Fire mascots not yet started.
+- **Fire Mascots Quota Block (5/8 Remaining):** `mascot_fire_dragon`, `mascot_fire_magma_turtle`, and `mascot_fire_salamander` are complete and integrated. `mascot_fire_phoenix`, `mascot_fire_obsidian_wolf`, `mascot_fire_fox`, `mascot_fire_flame_lion`, and `mascot_fire_solar_bird` hit `image-generator` **HTTP 429 `RESOURCE_EXHAUSTED`** (resets ~`4h24m` from `2026-12-12T11:11Z`); those 5 themes use safe `mascot_ocean_octopus` fallback without crude placeholders until quota resets.
+- **Fire Kingdom Environments Complete (`8/8` Animated Themes):** Approved `fire_ember_valley` (`EmberValleyEnv`) plus all 7 expansion themes (`fire_molten_caverns` .. `fire_eternal_sun` via `FireKingdomEnv`). Ice/Heaven themes remain at current catalog visuals until requested.
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
 - **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
 - **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).
@@ -47,7 +48,8 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
-- `fire_expansion`: **All 8 Fire Kingdom Environments Complete** (`12/12` headless suites passed including `test_fire_kingdom_expansion.gd`; `21.13s` 7-theme showcase `.mp4` @ `30 FPS`).
+- `fire_mascots`: **3/8 3D Fire Mascots Complete** (`Dragon`, `Magma Turtle`, `Salamander` integrated; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `33.33s` Movie Maker showcase).
+- `feea53e`: **All 8 Fire Kingdom Environments Complete** (`12/12` headless suites passed including `test_fire_kingdom_expansion.gd`; `21.13s` 7-theme showcase `.mp4` @ `30 FPS`).
 - `d3304eb`: Ember Valley (`fire_ember_valley`) premium volcanic environment redesign + `EmberValleyEnv` (`11/11` suites passed).
 - `93b5a05`: Added 5 new Ocean Kingdom animal mascots + `MascotCatalog`/`MascotDisplay`/species shader (`23/23` suites passed).
 - `a77eddf`: Expanded catalog to 30 Elemental Kingdom themes across Ocean/Fire/Ice/Heaven (`22/22` suites passed).

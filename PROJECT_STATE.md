@@ -17,8 +17,8 @@
   - `mascot_catalog.gd` (**6 Ocean animal mascots** + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
-- **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`
+- **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -30,7 +30,7 @@
 - **Heaven (8):** `heaven_cloud_garden` (180) through `heaven_eternal_paradise` (2300).
 
 ## 5. Known Issues & Pending Work
-- **Ember Valley (`fire_ember_valley`) Redesigned — Pending User Approval Before Other 7 Fire Themes:** `fire_ember_valley.png` (`1080x1920` painted volcanic canyon), `previews/fire_ember_valley.png` (`200x310`), `ember_valley_masks/ember_lava_mask.png` (`540x960`), `ember_valley_env.gdshader`, and `EmberValleyEnv` (`ember_valley_env.gd`) implemented and verified. Remaining 7 Fire Kingdom themes (`fire_molten_caverns` .. `fire_eternal_sun`) stay intentionally untouched pending user review of Ember Valley.
+- **Fire Kingdom Complete (`8/8` Animated Themes):** Approved `fire_ember_valley` (`EmberValleyEnv`) plus all 7 expansion themes (`fire_molten_caverns`, `fire_crimson_dunes`, `fire_phoenix_temple`, `fire_obsidian_fortress`, `fire_blazing_forest`, `fire_dragon_summit`, `fire_eternal_sun` via `FireKingdomEnv` + `fire_kingdom_env.gdshader` + `fire_masks/`). Ice/Heaven themes remain at current catalog visuals until requested; Fire mascots not yet started.
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
 - **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
 - **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).
@@ -47,7 +47,8 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
-- `ember_valley`: **Headless & Visual QA Complete** (`11/11` headless suites passed including `test_ember_valley.gd`; `17.4s` Movie Maker capture @ 30 FPS). Waiting for user sign-off before transforming remaining 7 Fire themes.
+- `fire_expansion`: **All 8 Fire Kingdom Environments Complete** (`12/12` headless suites passed including `test_fire_kingdom_expansion.gd`; `21.13s` 7-theme showcase `.mp4` @ `30 FPS`).
+- `d3304eb`: Ember Valley (`fire_ember_valley`) premium volcanic environment redesign + `EmberValleyEnv` (`11/11` suites passed).
 - `93b5a05`: Added 5 new Ocean Kingdom animal mascots + `MascotCatalog`/`MascotDisplay`/species shader (`23/23` suites passed).
 - `a77eddf`: Expanded catalog to 30 Elemental Kingdom themes across Ocean/Fire/Ice/Heaven (`22/22` suites passed).
 - `cb132eb`: Ocean Kingdom visual identity overhaul.

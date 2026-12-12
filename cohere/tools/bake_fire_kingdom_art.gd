@@ -13,6 +13,11 @@ const ART := {
 }
 
 func _initialize() -> void:
+	# Preserve all 8 bespoke painted Fire Kingdom themes and previews unless FORCE_LEGACY_SVG=1.
+	if OS.get_environment("FORCE_LEGACY_SVG") != "1":
+		print("SKIP_LEGACY_SVG all 8 bespoke Fire Kingdom environments preserved")
+		quit(0)
+		return
 	call_deferred("_bake")
 
 func _bake() -> void:

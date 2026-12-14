@@ -41,8 +41,8 @@ func _run() -> void:
 		"fire_eternal_sun":       {"mid": "mascot_fire_solar_bird",    "sp": "solar_bird",      "prof": "solar_sunbird_glory"},
 	}
 
-	# 1. Catalog assignments, 5 poses, distinct profiles & total count (6 Ocean + 8 Fire = 14)
-	_check(MascotCatalog.all_mascots().size() == 14, "Catalog contains all 14 implemented mascots (6 Ocean + 8 Fire)")
+	# 1. Catalog assignments, 5 poses, distinct profiles & non-regressing mascot catalog count
+	_check(MascotCatalog.all_mascots().size() >= 14, "Catalog contains all 14+ implemented mascots (6 Ocean + 8 Fire)")
 	var seen_profiles := {}
 	var seen_species := {}
 	for tid in expected_fire:
@@ -59,8 +59,8 @@ func _run() -> void:
 			_check(tex != null and tex.get_width() >= 64 and tex.get_height() >= 64, "%s %s texture valid" % [exp["mid"], pkey])
 	_check(seen_profiles.size() == 8, "All 8 Fire mascots have distinct animation profiles")
 	_check(seen_species.size() == 8, "All 8 Fire mascots are distinct species")
-	_check(ThemeCatalog.get_mascot_id_for_theme("ice_frost_valley") == MascotCatalog.DEFAULT_MASCOT_ID,
-		"Ice theme still uses default octopus cleanly without errors")
+	_check(ThemeCatalog.get_mascot_id_for_theme("heaven_cloud_garden") == MascotCatalog.DEFAULT_MASCOT_ID,
+		"Heaven theme still uses default octopus cleanly without errors")
 
 	# 2. All 10 states & zero sprite duplication across theme switching in Main
 	var sm := root.get_node_or_null("/root/SaveManager")

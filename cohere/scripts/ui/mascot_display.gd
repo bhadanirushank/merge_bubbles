@@ -425,6 +425,41 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.25) * 0.032
 					br_x = 1.0 + sin(_time * 2.8) * 0.016
 					br_y = 1.0 - sin(_time * 2.8) * 0.014
+				"ice_penguin":
+					# Cheerful chubby penguin side-to-side waddle & tiny wing-flap bounce
+					bob_x = sin(_time * 2.2) * 4.5
+					bob_y = -absf(cos(_time * 2.2)) * 3.8
+					rot = sin(_time * 2.2) * 0.068
+					br_x = 1.0 + sin(_time * 4.4) * 0.016
+					br_y = 1.0 - sin(_time * 4.4) * 0.014
+				"arctic_fox":
+					# Playful snow-fox curious head-tilt & nimble hop rhythm
+					bob_y = -absf(sin(_time * 2.1)) * 3.6 + sin(_time * 1.3) * 1.8
+					bob_x = sin(_time * 1.35) * 2.8
+					rot = cos(_time * 1.45) * 0.042
+					br_x = 1.0 + sin(_time * 2.5) * 0.015
+					br_y = 1.0 - sin(_time * 2.5) * 0.013
+				"ice_seal":
+					# Squishy baby seal joyful body wiggle & gentle roll rock
+					bob_y = sin(_time * 2.0) * 3.2
+					bob_x = sin(_time * 1.2) * 2.4
+					rot = sin(_time * 1.9) * 0.046
+					br_x = 1.0 + sin(_time * 2.6) * 0.024
+					br_y = 1.0 - sin(_time * 2.6) * 0.020
+				"snowy_owl":
+					# Soft owlet hover float with subtle curious head tilt
+					bob_y = sin(_time * 3.0) * 5.0 + sin(_time * 1.2) * 2.2
+					bob_x = cos(_time * 1.05) * 2.6
+					rot = sin(_time * 1.35) * 0.052
+					br_x = 1.0 + sin(_time * 3.2) * 0.017
+					br_y = 1.0 - sin(_time * 3.2) * 0.014
+				"ice_reindeer":
+					# Merry hoof-tap bounce & proud gentle antler nod
+					bob_y = -absf(sin(_time * 2.4)) * 4.0 + sin(_time * 1.2) * 1.5
+					bob_x = sin(_time * 1.25) * 2.4
+					rot = sin(_time * 1.6) * 0.036
+					br_x = 1.0 + sin(_time * 2.4) * 0.016
+					br_y = 1.0 - sin(_time * 2.4) * 0.013
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5

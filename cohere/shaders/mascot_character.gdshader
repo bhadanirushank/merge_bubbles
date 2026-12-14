@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0..5 Ocean; 6=dragon, 7=turtle, 8=salamander, 9=phoenix, 10=wolf, 11=fox, 12=lion, 13=solar_bird
+uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14=penguin, 15=arctic_fox, 16=seal, 17=snowy_owl, 18=reindeer
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -137,6 +137,43 @@ void fragment() {
 			uv.x += sin(t * 2.4 * act + uv.y * 14.0) * 0.009 * halo_m;
 			float rtail_m = smoothstep(0.60, 0.90, uv.x) * smoothstep(0.66, 0.90, uv.y) * edge_safe;
 			uv.y += sin(t * 2.6 * act + uv.x * 10.0) * 0.015 * rtail_m;
+		} else if (species_id == 14) {
+			// Baby Penguin: playful small wing flaps + chubby belly tummy squish
+			float pwing_band = smoothstep(0.42, 0.50, uv.y) * (1.0 - smoothstep(0.68, 0.78, uv.y));
+			float pwing_l = (1.0 - smoothstep(0.14, 0.30, uv.x)) * pwing_band * edge_safe;
+			float pwing_r = smoothstep(0.68, 0.84, uv.x) * pwing_band * edge_safe;
+			uv.y += sin(t * 4.4 * act + abs(uv.x - 0.5) * 3.0) * 0.019 * (pwing_l + pwing_r);
+			float belly_m = smoothstep(0.56, 0.82, uv.y) * (1.0 - smoothstep(0.24, 0.42, abs(uv.x - 0.5))) * edge_safe;
+			uv.x += sin(t * 2.2 * act) * 0.008 * belly_m;
+		} else if (species_id == 15) {
+			// Arctic Fox: crisp white ear twitch + lush icy-tipped tail S-wave
+			float af_ear = (1.0 - smoothstep(0.16, 0.30, uv.y)) * edge_safe;
+			uv.y += pow(max(0.0, sin(t * 2.1 * act + uv.x * 3.4)), 7.0) * 0.013 * af_ear;
+			float af_tail = smoothstep(0.62, 0.88, uv.x) * smoothstep(0.48, 0.86, uv.y) * edge_safe;
+			uv.x += sin(t * 2.6 * act + uv.y * 9.0) * 0.018 * af_tail;
+			uv.y += cos(t * 2.3 * act + uv.x * 7.0) * 0.010 * af_tail;
+		} else if (species_id == 16) {
+			// Seal Pup: cheerful front flipper clap/wave + hind tail flipper wag
+			float sflip_m = smoothstep(0.60, 0.82, uv.y) * (1.0 - smoothstep(0.62, 0.74, uv.x)) * edge_safe;
+			uv.y += sin(t * 3.6 * act + uv.x * 7.0) * 0.017 * sflip_m;
+			float shind_m = smoothstep(0.70, 0.90, uv.x) * smoothstep(0.60, 0.82, uv.y) * edge_safe;
+			uv.y += sin(t * 3.1 * act + uv.x * 8.0) * 0.015 * shind_m;
+		} else if (species_id == 17) {
+			// Snowy Owl Chick: soft fanned chevron wing flutter + gentle feather crest ripple
+			float ow_band = smoothstep(0.32, 0.44, uv.y) * (1.0 - smoothstep(0.72, 0.82, uv.y));
+			float ow_l = (1.0 - smoothstep(0.10, 0.30, uv.x)) * ow_band * edge_safe;
+			float ow_r = smoothstep(0.66, 0.88, uv.x) * ow_band * edge_safe;
+			uv.y += sin(t * 3.4 * act + abs(uv.x - 0.46) * 4.0) * 0.018 * (ow_l + ow_r);
+			float otail_m = smoothstep(0.70, 0.88, uv.y) * smoothstep(0.48, 0.76, uv.x) * edge_safe;
+			uv.x += sin(t * 2.4 * act + uv.y * 12.0) * 0.008 * otail_m;
+		} else if (species_id == 18) {
+			// Baby Reindeer: cute ear wiggle + cream tail wag + cozy chest scarf bounce
+			float re_ear = smoothstep(0.14, 0.24, uv.y) * (1.0 - smoothstep(0.32, 0.40, uv.y)) * smoothstep(0.18, 0.34, abs(uv.x - 0.48)) * edge_safe;
+			uv.y += sin(t * 2.6 * act + uv.x * 5.0) * 0.012 * re_ear;
+			float rtail_f = smoothstep(0.68, 0.84, uv.x) * smoothstep(0.62, 0.82, uv.y) * edge_safe;
+			uv.x += sin(t * 4.2 * act + uv.y * 9.0) * 0.016 * rtail_f;
+			float ruff_m = smoothstep(0.54, 0.70, uv.y) * (1.0 - smoothstep(0.28, 0.44, abs(uv.x - 0.48))) * edge_safe;
+			uv.y += sin(t * 2.4 * act) * 0.006 * ruff_m;
 		}
 	}
 
@@ -213,6 +250,16 @@ void fragment() {
 			float sun_hi = smoothstep(0.68, 0.96, rgb.r) * smoothstep(0.55, 0.90, rgb.g);
 			float pulse = 0.5 + 0.5 * sin(t * 2.0 + uv.x * 5.0);
 			rgb += vec3(1.0, 0.88, 0.45) * sun_hi * (0.07 + 0.11 * pulse + reaction_amt * 0.20);
+		} else if (species_id >= 14 && species_id <= 18) {
+			// Ice Kingdom animals: crisp icy crystal frost sheen & reaction aurora glow
+			float frost_pulse = 0.5 + 0.5 * sin(t * 1.9 + uv.y * 5.0);
+			float rim = smoothstep(0.72, 0.98, dot(rgb, vec3(0.3, 0.5, 0.2)));
+			rgb += glow_color.rgb * rim * (0.04 + 0.06 * frost_pulse + reaction_amt * 0.14);
+			if (species_id == 18) {
+				// Baby Reindeer shiny berry-red nose warm sparkle
+				float nd = length(uv - vec2(0.48, 0.46));
+				rgb += vec3(1.0, 0.36, 0.36) * exp(-nd * 22.0) * (0.08 + 0.10 * sin(t * 2.5) + reaction_amt * 0.24);
+			}
 		}
 	}
 

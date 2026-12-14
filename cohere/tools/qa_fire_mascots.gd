@@ -7,9 +7,14 @@ extends SceneTree
 const QA_SAVE_PATH := "user://qa_fire_mascots_save.json"
 
 const FIRE_MASCOT_THEMES := [
-	{"tid": "fire_ember_valley", "mid": "mascot_fire_dragon"},
-	{"tid": "fire_molten_caverns", "mid": "mascot_fire_magma_turtle"},
-	{"tid": "fire_crimson_dunes", "mid": "mascot_fire_salamander"},
+	{"tid": "fire_ember_valley",      "mid": "mascot_fire_dragon"},
+	{"tid": "fire_molten_caverns",    "mid": "mascot_fire_magma_turtle"},
+	{"tid": "fire_crimson_dunes",     "mid": "mascot_fire_salamander"},
+	{"tid": "fire_phoenix_temple",    "mid": "mascot_fire_phoenix"},
+	{"tid": "fire_obsidian_fortress", "mid": "mascot_fire_obsidian_wolf"},
+	{"tid": "fire_blazing_forest",    "mid": "mascot_fire_fox"},
+	{"tid": "fire_dragon_summit",     "mid": "mascot_fire_flame_lion"},
+	{"tid": "fire_eternal_sun",       "mid": "mascot_fire_solar_bird"},
 ]
 
 
@@ -70,7 +75,7 @@ func _run() -> void:
 	var modals := main.get_node("UILayer/Modals") as Modals
 	var splash := main.get_node("UILayer/SplashView") as SplashView
 
-	# 1. Home screens for each of the 3 Fire Kingdom mascots
+	# 1. Home screens for each of the 8 Fire Kingdom mascots (4x2 contact sheet)
 	var home_imgs: Array[Image] = []
 	for item in FIRE_MASCOT_THEMES:
 		var tid: String = str(item["tid"])
@@ -81,26 +86,29 @@ func _run() -> void:
 		var img := await _snap(screens_dir.path_join("%s_home.png" % mid))
 		home_imgs.append(img)
 
-	# Side-by-side 3 Home screens comparison sheet
-	var hw := 340
-	var hh := 604
-	var pad := 14
-	var home_sheet := Image.create(pad * 4 + hw * 3, pad * 2 + hh, false, Image.FORMAT_RGBA8)
+	# 4 columns x 2 rows sheet of all 8 Fire Kingdom Home screens
+	var hw := 270
+	var hh := 480
+	var pad := 12
+	var home_sheet := Image.create(pad * 5 + hw * 4, pad * 3 + hh * 2, false, Image.FORMAT_RGBA8)
 	home_sheet.fill(Color(0.055, 0.032, 0.038, 1.0))
 	for i in home_imgs.size():
+		var col := i % 4
+		var row := int(i / 4.0)
 		var sc := home_imgs[i].duplicate() as Image
 		sc.convert(Image.FORMAT_RGBA8)
 		sc.resize(hw, hh, Image.INTERPOLATE_CUBIC)
-		home_sheet.blit_rect(sc, Rect2i(0, 0, hw, hh), Vector2i(pad + i * (hw + pad), pad))
-	home_sheet.save_png(rep_dir.path_join("fire_mascots_3_home_sheet.png"))
+		home_sheet.blit_rect(sc, Rect2i(0, 0, hw, hh), Vector2i(pad + col * (hw + pad), pad + row * (hh + pad)))
+	home_sheet.save_png(rep_dir.path_join("fire_mascots_8_home_sheet.png"))
 
-	# 2. All 5 Pose Variants Sheet (3 rows x 5 columns: idle, win, sad, sleep, portrait)
-	var cw := 220
+	# 2. All 5 Pose Variants Sheet for the 5 newly completed mascots (5 rows x 5 cols: idle, win, sad, sleep, portrait)
+	var cw := 200
 	var pkeys := ["idle", "win", "sad", "sleep", "portrait"]
-	var pose_sheet := Image.create(pad * 6 + cw * 5, pad * 4 + cw * 3, false, Image.FORMAT_RGBA8)
+	var new_5 := FIRE_MASCOT_THEMES.slice(3)
+	var pose_sheet := Image.create(pad * 6 + cw * 5, pad * 6 + cw * new_5.size(), false, Image.FORMAT_RGBA8)
 	pose_sheet.fill(Color(0.11, 0.055, 0.075, 1.0))
-	for row_idx in FIRE_MASCOT_THEMES.size():
-		var mid_r: String = str(FIRE_MASCOT_THEMES[row_idx]["mid"])
+	for row_idx in new_5.size():
+		var mid_r: String = str(new_5[row_idx]["mid"])
 		for col_idx in pkeys.size():
 			var tex := MascotCatalog.load_pose_texture(mid_r, pkeys[col_idx])
 			if tex != null:
@@ -108,10 +116,10 @@ func _run() -> void:
 				pimg.convert(Image.FORMAT_RGBA8)
 				pimg.resize(cw, cw, Image.INTERPOLATE_CUBIC)
 				pose_sheet.blend_rect(pimg, Rect2i(0, 0, cw, cw), Vector2i(pad + col_idx * (cw + pad), pad + row_idx * (cw + pad)))
-	pose_sheet.save_png(rep_dir.path_join("fire_mascots_poses_sheet.png"))
+	pose_sheet.save_png(rep_dir.path_join("fire_mascots_5_poses_sheet.png"))
 
-	# 3. Gallery + Unlock + Win + Fail + Splash live integrations
-	gm.call("select_theme", "fire_ember_valley")
+	# 3. Gallery + Win + Fail + Splash live integrations for the newly completed mascots
+	gm.call("select_theme", "fire_phoenix_temple")
 	main.call("show_home")
 	await _wait_rendered(12)
 	modals.show_themes_modal()
@@ -120,38 +128,40 @@ func _run() -> void:
 	if f_fire != null:
 		f_fire.emit_signal("pressed")
 	await _wait_rendered(14)
-	var img_gal := await _snap(screens_dir.path_join("fire_mascots_gallery.png"))
+	var img_gal := await _snap(screens_dir.path_join("fire_mascots_gallery_all8.png"))
 	modals.close_all()
 	await _wait_rendered(4)
 
 	modals.show_perfect_win_modal(5, {"completed_count": 5, "coin_reward": 50}, func(_p: Variant = null) -> void: pass)
 	await _wait_rendered(18)
-	var img_win := await _snap(screens_dir.path_join("fire_dragon_win_modal.png"))
+	var img_win := await _snap(screens_dir.path_join("fire_phoenix_win_modal.png"))
 	modals.close_all()
 	await _wait_rendered(4)
 
-	gm.call("select_theme", "fire_molten_caverns")
+	gm.call("select_theme", "fire_blazing_forest")
 	modals.show_level_failed_modal(func() -> void: pass, func() -> void: pass, 5)
 	await _wait_rendered(18)
-	var img_fail := await _snap(screens_dir.path_join("magma_turtle_fail_modal.png"))
+	var img_fail := await _snap(screens_dir.path_join("fire_fox_fail_modal.png"))
 	modals.close_all()
 	await _wait_rendered(4)
 
-	gm.call("select_theme", "fire_crimson_dunes")
+	gm.call("select_theme", "fire_eternal_sun")
 	main.call("show_splash", 1.5)
 	await _wait_rendered(14)
-	var img_splash := await _snap(screens_dir.path_join("fire_salamander_splash.png"))
+	var img_splash := await _snap(screens_dir.path_join("solar_bird_splash.png"))
 
-	# Stitch 4-panel showcase sheet: Gallery | Win Dragon | Fail Turtle | Splash Salamander
-	var modal_sheet := Image.create(pad * 5 + hw * 4, pad * 2 + hh, false, Image.FORMAT_RGBA8)
+	# Stitch 4-panel showcase sheet: Gallery (8 portraits) | Win Phoenix | Fail Fox | Splash Solar Bird
+	var mw := 340
+	var mh := 604
+	var modal_sheet := Image.create(pad * 5 + mw * 4, pad * 2 + mh, false, Image.FORMAT_RGBA8)
 	modal_sheet.fill(Color(0.055, 0.032, 0.038, 1.0))
 	var m_list := [img_gal, img_win, img_fail, img_splash]
 	for idx in m_list.size():
 		var ms := m_list[idx].duplicate() as Image
 		ms.convert(Image.FORMAT_RGBA8)
-		ms.resize(hw, hh, Image.INTERPOLATE_CUBIC)
-		modal_sheet.blit_rect(ms, Rect2i(0, 0, hw, hh), Vector2i(pad + idx * (hw + pad), pad))
-	modal_sheet.save_png(rep_dir.path_join("fire_mascots_modals_and_splash.png"))
+		ms.resize(mw, mh, Image.INTERPOLATE_CUBIC)
+		modal_sheet.blit_rect(ms, Rect2i(0, 0, mw, mh), Vector2i(pad + idx * (mw + pad), pad))
+	modal_sheet.save_png(rep_dir.path_join("fire_mascots_5_modals_and_splash.png"))
 
 	if FileAccess.file_exists(QA_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(QA_SAVE_PATH))

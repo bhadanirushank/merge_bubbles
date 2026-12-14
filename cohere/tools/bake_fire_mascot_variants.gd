@@ -198,7 +198,70 @@ func _run() -> void:
 			"splash_scale": 0.68,
 			"splash_offset": Vector2(-2, -8),
 		},
+		"mascot_fire_phoenix": {
+			"src": "mascot_fire_phoenix_home.png",
+			"eye_l": Vector2(0.412, 0.398),
+			"eye_r": Vector2(0.584, 0.422),
+			"eye_rad": 0.056,
+			"lid": Color("#F4843D"),
+			"crown_pos": Vector2(236, 98),
+			"crown_scale": Vector2(0.56, 0.52),
+			"splash_scale": 0.66,
+			"splash_offset": Vector2(0, 4),
+		},
+		"mascot_fire_obsidian_wolf": {
+			"src": "mascot_fire_obsidian_wolf_home.png",
+			"eye_l": Vector2(0.392, 0.392),
+			"eye_r": Vector2(0.566, 0.394),
+			"eye_rad": 0.050,
+			"lid": Color("#46444E"),
+			"crown_pos": Vector2(248, 124),
+			"crown_scale": Vector2(0.68, 0.64),
+			"splash_scale": 0.68,
+			"splash_offset": Vector2(-2, 4),
+		},
+		"mascot_fire_fox": {
+			"src": "mascot_fire_fox_home.png",
+			"eye_l": Vector2(0.356, 0.378),
+			"eye_r": Vector2(0.514, 0.384),
+			"eye_rad": 0.050,
+			"lid": Color("#F08338"),
+			"crown_pos": Vector2(232, 134),
+			"crown_scale": Vector2(0.62, 0.58),
+			"splash_scale": 0.65,
+			"splash_offset": Vector2(0, 8),
+		},
+		"mascot_fire_flame_lion": {
+			"src": "mascot_fire_flame_lion_home.png",
+			"eye_l": Vector2(0.376, 0.370),
+			"eye_r": Vector2(0.542, 0.376),
+			"eye_rad": 0.054,
+			"lid": Color("#F5A547"),
+			"crown_pos": Vector2(252, 82),
+			"crown_scale": Vector2(0.62, 0.58),
+			"splash_scale": 0.65,
+			"splash_offset": Vector2(0, 6),
+		},
+		"mascot_fire_solar_bird": {
+			"src": "mascot_fire_solar_bird_home.png",
+			"eye_l": Vector2(0.370, 0.402),
+			"eye_r": Vector2(0.498, 0.405),
+			"eye_rad": 0.045,
+			"lid": Color("#FCE09D"),
+			"crown_pos": Vector2(228, 108),
+			"crown_scale": Vector2(0.56, 0.52),
+			"splash_scale": 0.62,
+			"splash_offset": Vector2(0, 6),
+		},
 	}
+
+	var only_ids := [
+		"mascot_fire_phoenix",
+		"mascot_fire_obsidian_wolf",
+		"mascot_fire_fox",
+		"mascot_fire_flame_lion",
+		"mascot_fire_solar_bird",
+	]
 
 	var filter_sh := Shader.new()
 	filter_sh.code = FIRE_POSE_FILTER
@@ -209,7 +272,7 @@ func _run() -> void:
 	var crown_sh := Shader.new()
 	crown_sh.code = FIRE_CROWN_SHADER
 
-	for mid in specs.keys():
+	for mid in only_ids:
 		var cfg: Dictionary = specs[mid]
 		var tex := ImageTexture.create_from_image(Image.load_from_file(dir.path_join(str(cfg["src"]))))
 

@@ -1,16 +1,18 @@
 extends SceneTree
 
-## Deterministic 33-second (990 frames @ 30 FPS) Movie Maker showcase:
-## Demonstrates >= 10.5 seconds of continuous idle breathing, natural blinking,
-## species articulation, and tap celebration per implemented Fire Kingdom mascot
-## (Baby Fire Dragon, Magma Turtle, Fire Salamander) plus live theme-switching transitions.
+## Deterministic 25-second (750 frames @ 30 FPS) Movie Maker showcase:
+## Demonstrates continuous idle breathing, natural blinking, species articulation,
+## and tap celebration across all 5 newly generated Fire Kingdom mascots
+## (Baby Phoenix, Obsidian Wolf, Fire Fox, Flame Lion, Solar Bird).
 
 const CAPTURE_SAVE_PATH := "user://qa_fire_mascot_movie_save.json"
 
 const SEQUENCE_THEMES := [
-	"fire_ember_valley",
-	"fire_molten_caverns",
-	"fire_crimson_dunes",
+	"fire_phoenix_temple",
+	"fire_obsidian_fortress",
+	"fire_blazing_forest",
+	"fire_dragon_summit",
+	"fire_eternal_sun",
 ]
 
 
@@ -51,15 +53,15 @@ func _run() -> void:
 	var home := main.get_node("UILayer/HomeView") as HomeView
 	var hero_m := home.find_child("HeroMascotDisplay", true, false) as MascotDisplay
 
-	# 11.0s (330 frames) per mascot: ~7s continuous idle+blink + tap reaction + recovery
+	# 5.0s (150 frames) per mascot: ~3s continuous idle+blink + tap reaction + recovery
 	for tid in SEQUENCE_THEMES:
 		gm.call("select_theme", tid)
-		await _wait_frames(210)
+		await _wait_frames(90)
 		if hero_m != null:
 			var tap_btn := hero_m.find_child("MascotTapButton", true, false) as Button
 			if tap_btn != null:
 				tap_btn.emit_signal("pressed")
-		await _wait_frames(120)
+		await _wait_frames(60)
 
 	if FileAccess.file_exists(CAPTURE_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAPTURE_SAVE_PATH))

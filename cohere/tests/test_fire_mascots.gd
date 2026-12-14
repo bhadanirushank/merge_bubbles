@@ -31,13 +31,18 @@ func _wait_seconds(secs: float) -> void:
 
 func _run() -> void:
 	var expected_fire := {
-		"fire_ember_valley":   {"mid": "mascot_fire_dragon",       "sp": "fire_dragon",     "prof": "dragon_wings_tail"},
-		"fire_molten_caverns": {"mid": "mascot_fire_magma_turtle", "sp": "magma_turtle",    "prof": "magma_shell_legs"},
-		"fire_crimson_dunes":  {"mid": "mascot_fire_salamander",   "sp": "fire_salamander", "prof": "salamander_frills_tail"},
+		"fire_ember_valley":      {"mid": "mascot_fire_dragon",        "sp": "fire_dragon",     "prof": "dragon_wings_tail"},
+		"fire_molten_caverns":    {"mid": "mascot_fire_magma_turtle",  "sp": "magma_turtle",    "prof": "magma_shell_legs"},
+		"fire_crimson_dunes":     {"mid": "mascot_fire_salamander",    "sp": "fire_salamander", "prof": "salamander_frills_tail"},
+		"fire_phoenix_temple":    {"mid": "mascot_fire_phoenix",       "sp": "fire_phoenix",    "prof": "phoenix_wings_crest"},
+		"fire_obsidian_fortress": {"mid": "mascot_fire_obsidian_wolf", "sp": "obsidian_wolf",   "prof": "obsidian_wolf_ear_howl"},
+		"fire_blazing_forest":    {"mid": "mascot_fire_fox",           "sp": "fire_fox",        "prof": "fox_tail_ears"},
+		"fire_dragon_summit":     {"mid": "mascot_fire_flame_lion",    "sp": "flame_lion",      "prof": "lion_mane_tail"},
+		"fire_eternal_sun":       {"mid": "mascot_fire_solar_bird",    "sp": "solar_bird",      "prof": "solar_sunbird_glory"},
 	}
 
-	# 1. Catalog assignments, 5 poses, distinct profiles & total count (6 Ocean + 3 Fire = 9)
-	_check(MascotCatalog.all_mascots().size() == 9, "Catalog contains 9 implemented mascots (6 Ocean + 3 Fire)")
+	# 1. Catalog assignments, 5 poses, distinct profiles & total count (6 Ocean + 8 Fire = 14)
+	_check(MascotCatalog.all_mascots().size() == 14, "Catalog contains all 14 implemented mascots (6 Ocean + 8 Fire)")
 	var seen_profiles := {}
 	var seen_species := {}
 	for tid in expected_fire:
@@ -52,13 +57,10 @@ func _run() -> void:
 		for pkey in ["idle", "win", "sad", "sleep", "portrait"]:
 			var tex := MascotCatalog.load_pose_texture(str(exp["mid"]), pkey)
 			_check(tex != null and tex.get_width() >= 64 and tex.get_height() >= 64, "%s %s texture valid" % [exp["mid"], pkey])
-	_check(seen_profiles.size() == 3, "Implemented Fire mascots have distinct animation profiles")
-	_check(seen_species.size() == 3, "Implemented Fire mascots are distinct species")
-
-	# Safe fallback for the 5 pending quota-blocked themes
-	for pending_tid in ["fire_phoenix_temple", "fire_obsidian_fortress", "fire_blazing_forest", "fire_dragon_summit", "fire_eternal_sun"]:
-		_check(ThemeCatalog.get_mascot_id_for_theme(pending_tid) == MascotCatalog.DEFAULT_MASCOT_ID,
-			"Quota-pending %s falls back cleanly to default octopus without placeholder errors" % pending_tid)
+	_check(seen_profiles.size() == 8, "All 8 Fire mascots have distinct animation profiles")
+	_check(seen_species.size() == 8, "All 8 Fire mascots are distinct species")
+	_check(ThemeCatalog.get_mascot_id_for_theme("ice_frost_valley") == MascotCatalog.DEFAULT_MASCOT_ID,
+		"Ice theme still uses default octopus cleanly without errors")
 
 	# 2. All 10 states & zero sprite duplication across theme switching in Main
 	var sm := root.get_node_or_null("/root/SaveManager")
@@ -105,31 +107,44 @@ func _run() -> void:
 	await _wait_seconds(0.30)
 	_check(hero.get_current_mascot_id() == "mascot_fire_salamander", "Home switches to Fire Salamander cleanly")
 
-	# Verify Splash, Win & Fail modals reflect selected Fire mascot
+	# Switch through all 5 newly completed Fire Kingdom themes
+	for pair in [
+		["fire_phoenix_temple", "mascot_fire_phoenix"],
+		["fire_obsidian_fortress", "mascot_fire_obsidian_wolf"],
+		["fire_blazing_forest", "mascot_fire_fox"],
+		["fire_dragon_summit", "mascot_fire_flame_lion"],
+		["fire_eternal_sun", "mascot_fire_solar_bird"],
+	]:
+		gm.call("select_theme", str(pair[0]))
+		await _wait_seconds(0.26)
+		_check(hero.get_current_mascot_id() == str(pair[1]), "Home switches to %s cleanly" % pair[1])
+		_check(hero.get_active_child_sprite_count() == 1, "Single active child sprite on %s" % pair[1])
+
+	# Verify Splash, Win & Fail modals reflect newly added Fire mascots
 	main.call("show_splash", 1.2)
 	await _wait_seconds(0.05)
 	var sp_m := splash.find_child("SplashMascotDisplay", true, false) as MascotDisplay
-	_check(sp_m != null and sp_m.get_current_mascot_id() == "mascot_fire_salamander", "SplashView displays sleeping Fire Salamander")
+	_check(sp_m != null and sp_m.get_current_mascot_id() == "mascot_fire_solar_bird", "SplashView displays sleeping Solar Bird")
 
 	modals.show_perfect_win_modal(5, {"completed_count": 5, "coin_reward": 50}, func(_p: Variant = null) -> void: pass)
 	await _wait_seconds(0.05)
 	var win_m := modals.find_child("WinMascotDisplay", true, false) as MascotDisplay
-	_check(win_m != null and win_m.get_current_mascot_id() == "mascot_fire_salamander", "Win modal displays Fire Salamander")
+	_check(win_m != null and win_m.get_current_mascot_id() == "mascot_fire_solar_bird", "Win modal displays Solar Bird")
 	modals.close_all()
 
-	gm.call("select_theme", "fire_ember_valley")
+	gm.call("select_theme", "fire_obsidian_fortress")
 	modals.show_level_failed_modal(func() -> void: pass, func() -> void: pass, 5)
 	await _wait_seconds(0.05)
 	var fail_m := modals.find_child("FailedMascotDisplay", true, false) as MascotDisplay
-	_check(fail_m != null and fail_m.get_current_mascot_id() == "mascot_fire_dragon", "Failed modal displays Baby Fire Dragon")
+	_check(fail_m != null and fail_m.get_current_mascot_id() == "mascot_fire_obsidian_wolf", "Failed modal displays Obsidian Wolf")
 	modals.close_all()
 
 	# Verify persistence across GameManager save reload
 	sm.call("save_atomic", gm.get("state"))
 	var reloaded: Dictionary = sm.call("load_save")
-	_check(str(reloaded.get("selected_theme", "")) == "fire_ember_valley", "Fire theme persisted cleanly across save")
+	_check(str(reloaded.get("selected_theme", "")) == "fire_obsidian_fortress", "Fire theme persisted cleanly across save")
 	splash.refresh_selected_mascot()
-	_check(sp_m != null and sp_m.get_current_mascot_id() == "mascot_fire_dragon", "SplashView restores Baby Fire Dragon from persisted save")
+	_check(sp_m != null and sp_m.get_current_mascot_id() == "mascot_fire_obsidian_wolf", "SplashView restores Obsidian Wolf from persisted save")
 
 	main.queue_free()
 	await _wait_seconds(0.05)

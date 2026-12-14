@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0..5 Ocean; 6=fire_dragon, 7=magma_turtle, 8=fire_salamander
+uniform int species_id = 0; // 0..5 Ocean; 6=dragon, 7=turtle, 8=salamander, 9=phoenix, 10=wolf, 11=fox, 12=lion, 13=solar_bird
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -93,6 +93,50 @@ void fragment() {
 			float stail_m = smoothstep(0.68, 0.90, uv.x) * smoothstep(0.38, 0.82, uv.y) * edge_safe;
 			uv.x += sin(t * 2.7 * act + uv.y * 10.0) * 0.016 * stail_m;
 			uv.y += cos(t * 2.4 * act + uv.x * 8.0) * 0.012 * stail_m;
+		} else if (species_id == 9) {
+			// Baby Phoenix: graceful soaring wings flap + fiery crest feather shimmer + tail plume wave
+			float wing_band = smoothstep(0.32, 0.44, uv.y) * (1.0 - smoothstep(0.72, 0.82, uv.y));
+			float wing_l = (1.0 - smoothstep(0.10, 0.34, uv.x)) * wing_band * edge_safe;
+			float wing_r = smoothstep(0.62, 0.88, uv.x) * wing_band * edge_safe;
+			uv.y += sin(t * 3.8 * act + abs(uv.x - 0.48) * 5.0) * 0.021 * (wing_l + wing_r);
+			uv.x += cos(t * 3.8 * act) * 0.007 * (wing_l - wing_r);
+			float crest_m = (1.0 - smoothstep(0.20, 0.32, uv.y)) * smoothstep(0.36, 0.64, uv.x) * edge_safe;
+			uv.x += sin(t * 3.0 * act + uv.y * 14.0) * 0.010 * crest_m;
+			float ptail_m = smoothstep(0.62, 0.88, uv.x) * smoothstep(0.60, 0.84, uv.y) * edge_safe;
+			uv.y += sin(t * 3.2 * act + uv.x * 9.0) * 0.014 * ptail_m;
+		} else if (species_id == 10) {
+			// Obsidian Wolf: playful ear twitch + gentle chest fur breathe + fluffy tail wag
+			float ear_m = (1.0 - smoothstep(0.18, 0.30, uv.y)) * smoothstep(0.22, 0.40, uv.x) * (1.0 - smoothstep(0.62, 0.78, uv.x)) * edge_safe;
+			float twitch = pow(max(0.0, sin(t * 1.9 * act)), 8.0);
+			uv.y += twitch * 0.014 * ear_m;
+			float wtail_m = smoothstep(0.68, 0.90, uv.x) * smoothstep(0.50, 0.82, uv.y) * edge_safe;
+			uv.x += sin(t * 3.4 * act + uv.y * 6.0) * 0.018 * wtail_m;
+			uv.y += cos(t * 3.4 * act) * 0.008 * wtail_m;
+		} else if (species_id == 11) {
+			// Fire Fox: tall pointed ear twitch + lush billowing flame-tail S-curve wave
+			float ear_f = (1.0 - smoothstep(0.16, 0.28, uv.y)) * edge_safe;
+			uv.y += pow(max(0.0, sin(t * 2.2 * act + uv.x * 3.0)), 6.0) * 0.013 * ear_f;
+			float ftail_m = smoothstep(0.62, 0.88, uv.x) * smoothstep(0.42, 0.84, uv.y) * edge_safe;
+			uv.x += sin(t * 2.9 * act + uv.y * 10.0) * 0.019 * ftail_m;
+			uv.y += cos(t * 2.5 * act + uv.x * 7.0) * 0.011 * ftail_m;
+		} else if (species_id == 12) {
+			// Flame Lion: billowing golden-orange flame mane tufts + joyful tail flame wag
+			float md = length((uv - vec2(0.46, 0.36)) * vec2(1.0, 1.06));
+			float mane_m = smoothstep(0.14, 0.22, md) * (1.0 - smoothstep(0.28, 0.36, md)) * (1.0 - smoothstep(0.56, 0.68, uv.y)) * edge_safe;
+			uv.x += sin(t * 3.1 * act + uv.y * 15.0) * 0.009 * mane_m;
+			uv.y += cos(t * 2.7 * act + uv.x * 12.0) * 0.007 * mane_m;
+			float ltail_m = smoothstep(0.70, 0.88, uv.x) * smoothstep(0.44, 0.72, uv.y) * edge_safe;
+			uv.x += sin(t * 3.6 * act + uv.y * 8.0) * 0.016 * ltail_m;
+		} else if (species_id == 13) {
+			// Solar Bird: majestic slow wing glide + radiant sun-ray halo crest shimmer + twin ribbon tail wave
+			float wing_band = smoothstep(0.28, 0.42, uv.y) * (1.0 - smoothstep(0.70, 0.82, uv.y));
+			float wing_l = (1.0 - smoothstep(0.08, 0.32, uv.x)) * wing_band * edge_safe;
+			float wing_r = smoothstep(0.60, 0.92, uv.x) * wing_band * edge_safe;
+			uv.y += sin(t * 2.8 * act + abs(uv.x - 0.45) * 4.5) * 0.020 * (wing_l + wing_r);
+			float halo_m = (1.0 - smoothstep(0.18, 0.32, uv.y)) * edge_safe;
+			uv.x += sin(t * 2.4 * act + uv.y * 14.0) * 0.009 * halo_m;
+			float rtail_m = smoothstep(0.60, 0.90, uv.x) * smoothstep(0.66, 0.90, uv.y) * edge_safe;
+			uv.y += sin(t * 2.6 * act + uv.x * 10.0) * 0.015 * rtail_m;
 		}
 	}
 
@@ -142,6 +186,33 @@ void fragment() {
 			float coral_dot = smoothstep(0.15, 0.45, rgb.r - rgb.g * 0.55 - rgb.b);
 			float glow_m = 0.5 + 0.5 * sin(t * 2.2 + uv.x * 6.0);
 			rgb += vec3(1.0, 0.48, 0.22) * flank * coral_dot * (0.10 + 0.16 * glow_m);
+		} else if (species_id == 9) {
+			// Baby Phoenix: warm golden wingtip & crown flame pulse
+			float flame_gold = smoothstep(0.28, 0.65, rgb.r - rgb.b) * smoothstep(0.45, 0.85, rgb.g);
+			float crest_or_tips = max(1.0 - smoothstep(0.18, 0.34, uv.y), smoothstep(0.68, 0.92, abs(uv.x - 0.5) * 2.0));
+			float pulse = 0.5 + 0.5 * sin(t * 3.0 + uv.y * 6.0);
+			rgb += vec3(1.0, 0.72, 0.22) * flame_gold * crest_or_tips * (0.08 + 0.14 * pulse + reaction_amt * 0.22);
+		} else if (species_id == 10) {
+			// Obsidian Wolf: molten-amber markings on forehead, cheeks, paws & ember tail tip breathe brightly
+			float amber_rune = smoothstep(0.28, 0.62, rgb.r - rgb.b) * smoothstep(0.15, 0.55, rgb.g);
+			float pulse = 0.5 + 0.5 * sin(t * 2.1 + uv.y * 4.5);
+			rgb += vec3(1.0, 0.60, 0.14) * amber_rune * (0.12 + 0.22 * pulse + reaction_amt * 0.28);
+		} else if (species_id == 11) {
+			// Fire Fox: luminous golden flame-tip tail glow & warm fur rim
+			float ftd = length(uv - vec2(0.75, 0.56));
+			float tail_glow = exp(-ftd * 10.5) * (0.14 + 0.14 * sin(t * 3.2) + reaction_amt * 0.24);
+			rgb += vec3(1.0, 0.74, 0.26) * tail_glow;
+		} else if (species_id == 12) {
+			// Flame Lion: radiant flame-tuft mane + tail tip ember pulse
+			float hot_fur = smoothstep(0.32, 0.70, rgb.r - rgb.b);
+			float tail_d = length(uv - vec2(0.80, 0.54));
+			float pulse = 0.5 + 0.5 * sin(t * 2.6 + uv.y * 5.0);
+			rgb += vec3(1.0, 0.58, 0.18) * (hot_fur * (0.05 + 0.08 * pulse) + exp(-tail_d * 15.0) * (0.16 + reaction_amt * 0.24));
+		} else if (species_id == 13) {
+			// Solar Bird: radiant sunlight shimmer along golden halo crest & sunlit wing highlights
+			float sun_hi = smoothstep(0.68, 0.96, rgb.r) * smoothstep(0.55, 0.90, rgb.g);
+			float pulse = 0.5 + 0.5 * sin(t * 2.0 + uv.x * 5.0);
+			rgb += vec3(1.0, 0.88, 0.45) * sun_hi * (0.07 + 0.11 * pulse + reaction_amt * 0.20);
 		}
 	}
 

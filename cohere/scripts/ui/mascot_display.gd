@@ -390,6 +390,41 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.7) * 0.042
 					br_x = 1.0 + sin(_time * 2.4) * 0.016
 					br_y = 1.0 - sin(_time * 2.4) * 0.013
+				"fire_phoenix":
+					# Joyful airy flight hover synced with crimson-gold wingbeats
+					bob_y = sin(_time * 3.8) * 5.8 + sin(_time * 1.35) * 2.8
+					bob_x = cos(_time * 1.2) * 3.0
+					rot = sin(_time * 1.55) * 0.036
+					br_x = 1.0 + sin(_time * 3.8) * 0.018
+					br_y = 1.0 - sin(_time * 3.8) * 0.015
+				"obsidian_wolf":
+					# Gentle loyal puppy sit-breathe & curious head tilt
+					bob_y = sin(_time * 1.7) * 3.6
+					bob_x = sin(_time * 0.9) * 1.8
+					rot = sin(_time * 1.25 + 0.4) * 0.034
+					br_x = 1.0 + sin(_time * 2.0) * 0.016
+					br_y = 1.0 - sin(_time * 2.0) * 0.014
+				"fire_fox":
+					# Sprightly nimble playful kit bounce & tail sway rhythm
+					bob_y = -absf(sin(_time * 2.3)) * 4.2 + sin(_time * 1.4) * 2.0
+					bob_x = sin(_time * 1.5) * 3.2
+					rot = cos(_time * 1.7) * 0.044
+					br_x = 1.0 + sin(_time * 2.6) * 0.017
+					br_y = 1.0 - sin(_time * 2.6) * 0.014
+				"flame_lion":
+					# Proud warm heroic cub stance with steady chest swell
+					bob_y = sin(_time * 1.85) * 3.8
+					bob_x = cos(_time * 0.95) * 2.0
+					rot = sin(_time * 1.15) * 0.028
+					br_x = 1.0 + sin(_time * 2.1) * 0.017
+					br_y = 1.0 - sin(_time * 2.1) * 0.014
+				"solar_bird":
+					# Serene radiant celestial glide synced with slow sun-wing beat
+					bob_y = sin(_time * 2.4) * 6.4
+					bob_x = cos(_time * 1.0) * 3.2
+					rot = sin(_time * 1.25) * 0.032
+					br_x = 1.0 + sin(_time * 2.8) * 0.016
+					br_y = 1.0 - sin(_time * 2.8) * 0.014
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5

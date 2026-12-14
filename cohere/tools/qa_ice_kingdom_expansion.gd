@@ -1,17 +1,21 @@
 extends SceneTree
 
-## Developer-only Visual QA Harness for the Ice Kingdom Expansion:
-## Captures updated Gallery (Ice filter), Home, and Level 5 Gameplay renders for the
-## 3 completed Ice Kingdom themes (Frost Valley, Crystal Woods, Glacier Palace),
-## checks live shader/particle animation delta, and stitches comparison sheets into
-## reports/ice_kingdom_expansion/.
+## Developer-only Visual QA Harness for all 8 Ice Kingdom Expansion Themes:
+## Captures updated Gallery (Ice filter), Home, and Level 5 Gameplay renders for all 8 themes
+## (Frost Valley through Eternal Winter), verifies animated shader deltas, and stitches an
+## 8-theme comparison sheet inside reports/ice_kingdom_expansion/.
 
 const QA_SAVE_PATH := "user://qa_ice_expansion_save.json"
 
-const COMPLETED_ICE_IDS := [
+const ALL_ICE_IDS := [
 	"ice_frost_valley",
 	"ice_crystal_woods",
+	"ice_frozen_falls",
 	"ice_glacier_palace",
+	"ice_aurora_lake",
+	"ice_winter_bloom",
+	"ice_frost_dragon",
+	"ice_eternal_winter",
 ]
 
 
@@ -103,12 +107,12 @@ func _run() -> void:
 	modals.close_all()
 	await _wait_rendered(6)
 
-	# 2. Capture Home & Level 5 Gameplay for the 3 completed Ice themes + check animation delta
+	# 2. Capture Home & Level 5 Gameplay for all 8 Ice themes + check animation delta
 	var home_imgs: Array[Image] = []
 	var game_imgs: Array[Image] = []
 
-	for idx in COMPLETED_ICE_IDS.size():
-		var tid: String = COMPLETED_ICE_IDS[idx]
+	for idx in ALL_ICE_IDS.size():
+		var tid: String = ALL_ICE_IDS[idx]
 		gm.call("select_theme", tid)
 		main.call("show_home")
 		await _wait_rendered(20)
@@ -127,12 +131,12 @@ func _run() -> void:
 		var d := _pixel_delta(g0, g1)
 		print("ICE_THEME_CAPTURED ", tid, " anim_delta=", snappedf(d, 0.01))
 
-	# 3. Compose 3-Theme Home + Gameplay + Gallery Master Sheet
-	var pw := 270
-	var ph := 480
+	# 3. Compose 8-Theme Master Comparison Sheet (8 columns x 2 rows: Home over Gameplay L5)
+	var pw := 220
+	var ph := 391
 	var pad := 12
-	var cols := COMPLETED_ICE_IDS.size()
-	var total_w := pad * (cols + 2) + pw * (cols + 1)
+	var cols := ALL_ICE_IDS.size()
+	var total_w := pad * (cols + 1) + pw * cols
 	var total_h := pad * 3 + ph * 2
 	var sheet := Image.create(total_w, total_h, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.035, 0.058, 0.095, 1.0))
@@ -148,14 +152,9 @@ func _run() -> void:
 		g_scaled.resize(pw, ph, Image.INTERPOLATE_CUBIC)
 		sheet.blit_rect(g_scaled, Rect2i(0, 0, pw, ph), Vector2i(pad + i * (pw + pad), pad * 2 + ph))
 
-	var gal_scaled := img_gal.duplicate() as Image
-	gal_scaled.convert(Image.FORMAT_RGBA8)
-	gal_scaled.resize(pw, ph, Image.INTERPOLATE_CUBIC)
-	sheet.blit_rect(gal_scaled, Rect2i(0, 0, pw, ph), Vector2i(pad + cols * (pw + pad), pad))
-
-	var sheet_path := rep_dir.path_join("ice_3_themes_comparison_sheet.png")
+	var sheet_path := rep_dir.path_join("ice_8_themes_comparison_sheet.png")
 	sheet.save_png(sheet_path)
-	print("ICE_3_SHEET_SAVED ", sheet_path)
+	print("ICE_8_SHEET_SAVED ", sheet_path)
 
 	if FileAccess.file_exists(QA_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(QA_SAVE_PATH))

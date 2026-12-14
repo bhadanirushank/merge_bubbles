@@ -1,10 +1,11 @@
 class_name IceKingdomEnv
 extends Control
 
-## Unified on-demand animated environment controller for the completed Ice Kingdom themes:
-## Frost Valley, Crystal Woods, and Glacier Palace.
-## Lazy-loads only the active Ice theme artwork/mask, suspends on background pause,
-## and drives lightweight cold snowfall, crystal sparkle, and icy mist overlays.
+## Unified on-demand animated environment controller for all 8 Ice Kingdom themes:
+## Frost Valley, Crystal Woods, Frozen Falls, Glacier Palace, Aurora Lake,
+## Winter Bloom, Frost Dragon Realm, and Eternal Winter.
+## Lazy-loads only active theme assets, adapts seasonal winter particles per biome,
+## and suspends/releases resources cleanly on theme switch/pause.
 
 const SHADER_PATH := "res://shaders/ice_kingdom_env.gdshader"
 const PARTICLE_BUDGET := 24
@@ -32,6 +33,46 @@ const THEME_CONFIG := {
 		"mask": "res://assets/textures/themes/ice_masks/ice_glacier_palace_mask.png",
 		"particle": "glacier_palace",
 		"game_dim": 0.20,
+		"home_dim": 0.03,
+	},
+	"ice_frozen_falls": {
+		"mode": 3,
+		"bg": "res://assets/textures/themes/ice_frozen_falls.png",
+		"mask": "res://assets/textures/themes/ice_masks/ice_frozen_falls_mask.png",
+		"particle": "frozen_falls",
+		"game_dim": 0.22,
+		"home_dim": 0.04,
+	},
+	"ice_aurora_lake": {
+		"mode": 4,
+		"bg": "res://assets/textures/themes/ice_aurora_lake.png",
+		"mask": "res://assets/textures/themes/ice_masks/ice_aurora_lake_mask.png",
+		"particle": "aurora_lake",
+		"game_dim": 0.18,
+		"home_dim": 0.03,
+	},
+	"ice_winter_bloom": {
+		"mode": 5,
+		"bg": "res://assets/textures/themes/ice_winter_bloom.png",
+		"mask": "res://assets/textures/themes/ice_masks/ice_winter_bloom_mask.png",
+		"particle": "winter_bloom",
+		"game_dim": 0.20,
+		"home_dim": 0.03,
+	},
+	"ice_frost_dragon": {
+		"mode": 6,
+		"bg": "res://assets/textures/themes/ice_frost_dragon.png",
+		"mask": "res://assets/textures/themes/ice_masks/ice_frost_dragon_mask.png",
+		"particle": "frost_dragon",
+		"game_dim": 0.18,
+		"home_dim": 0.03,
+	},
+	"ice_eternal_winter": {
+		"mode": 7,
+		"bg": "res://assets/textures/themes/ice_eternal_winter.png",
+		"mask": "res://assets/textures/themes/ice_masks/ice_eternal_winter_mask.png",
+		"particle": "eternal_winter",
+		"game_dim": 0.18,
 		"home_dim": 0.03,
 	},
 }
@@ -228,6 +269,72 @@ class _IceParticlesOverlay extends Control:
 					x_f = randf_range(0.04, 0.96)
 					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
 					vy = randf_range(18.0, 34.0)
+			"frozen_falls":
+				if randf() < 0.38:
+					sub = "sparkle"
+					x_f = randf_range(0.05, 0.34) if randf() < 0.5 else randf_range(0.66, 0.95)
+					y_f = randf_range(0.42, 0.92)
+					vx = randf_range(-10.0, 10.0)
+					vy = -randf_range(12.0, 28.0)
+					rad = randf_range(1.4, 2.5)
+					max_life = randf_range(2.4, 4.2)
+				else:
+					x_f = randf_range(0.04, 0.96)
+					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
+					vy = randf_range(24.0, 44.0)
+			"aurora_lake":
+				if randf() < 0.40:
+					sub = "aurora_mote"
+					x_f = randf_range(0.05, 0.95)
+					y_f = randf_range(0.06, 0.42) if randf() < 0.6 else randf_range(0.72, 0.95)
+					vx = randf_range(-10.0, 12.0)
+					vy = randf_range(-8.0, 8.0)
+					rad = randf_range(1.6, 2.9)
+					max_life = randf_range(3.0, 5.4)
+				else:
+					x_f = randf_range(0.04, 0.96)
+					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
+					vy = randf_range(16.0, 30.0)
+			"winter_bloom":
+				if randf() < 0.48:
+					sub = "petal"
+					x_f = randf_range(0.05, 0.35) if randf() < 0.5 else randf_range(0.65, 0.95)
+					y_f = randf_range(0.18, 0.92) if random_phase else randf_range(0.10, 0.34)
+					vx = randf_range(-12.0, 12.0)
+					vy = randf_range(14.0, 28.0)
+					rad = randf_range(3.4, 5.6)
+					max_life = randf_range(3.6, 6.2)
+				else:
+					x_f = randf_range(0.04, 0.96)
+					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
+					vy = randf_range(18.0, 32.0)
+			"frost_dragon":
+				if randf() < 0.42:
+					sub = "sparkle"
+					x_f = randf_range(0.05, 0.34) if randf() < 0.5 else randf_range(0.66, 0.95)
+					y_f = randf_range(0.32, 0.94) if random_phase else randf_range(0.55, 0.94)
+					vx = randf_range(8.0, 24.0)
+					vy = -randf_range(22.0, 44.0)
+					rad = randf_range(1.6, 2.8)
+					max_life = randf_range(2.4, 4.4)
+				else:
+					x_f = randf_range(0.04, 0.96)
+					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
+					vx = randf_range(14.0, 32.0)
+					vy = randf_range(22.0, 40.0)
+			"eternal_winter":
+				if randf() < 0.50:
+					sub = "aurora_mote" if randf() < 0.5 else "sparkle"
+					x_f = randf_range(0.04, 0.36) if randf() < 0.5 else randf_range(0.64, 0.96)
+					y_f = randf_range(0.12, 0.94)
+					vx = randf_range(-10.0, 10.0)
+					vy = randf_range(-16.0, 14.0)
+					rad = randf_range(1.6, 3.0)
+					max_life = randf_range(2.8, 5.0)
+				else:
+					x_f = randf_range(0.04, 0.96)
+					y_f = randf_range(0.04, 0.92) if random_phase else randf_range(-0.04, 0.12)
+					vy = randf_range(16.0, 32.0)
 			_:
 				# Frost Valley: slow gentle snowfall + occasional icy cliff glint
 				if randf() < 0.25:
@@ -286,6 +393,17 @@ class _IceParticlesOverlay extends Control:
 				draw_line(pos - Vector2(rad * 1.9, 0.0), pos + Vector2(rad * 1.9, 0.0), Color(0.86, 0.98, 1.0, alpha * 0.85), 1.0, true)
 				draw_line(pos - Vector2(0.0, rad * 1.9), pos + Vector2(0.0, rad * 1.9), Color(0.86, 0.98, 1.0, alpha * 0.85), 1.0, true)
 				draw_circle(pos, rad * 0.55, Color(1.0, 1.0, 1.0, alpha * 0.95))
+			elif sub == "aurora_mote":
+				var a_col := Color(0.45, 0.96, 0.84, alpha * 0.24) if fmod(float(m["phase"]), 2.0) < 1.0 else Color(0.76, 0.62, 1.0, alpha * 0.24)
+				draw_circle(pos, rad * 2.2, a_col)
+				draw_circle(pos, rad * 0.72, Color(0.92, 0.99, 1.0, alpha * 0.90))
+			elif sub == "petal":
+				var ang: float = sin(float(m["phase"]) + p * 8.0) * 0.7
+				var d := Vector2(cos(ang), sin(ang))
+				var n := Vector2(-d.y, d.x)
+				var pts := PackedVector2Array([pos - d * rad, pos + n * (rad * 0.52), pos + d * rad, pos - n * (rad * 0.52)])
+				draw_colored_polygon(pts, Color(0.82, 0.78, 1.0, alpha * 0.65))
+				draw_circle(pos, rad * 0.42, Color(0.92, 0.99, 1.0, alpha * 0.75))
 			else:
 				draw_circle(pos, rad * 1.8, Color(0.65, 0.92, 1.0, alpha * 0.18))
 				draw_circle(pos, rad * 0.72, Color(0.95, 0.99, 1.0, alpha * 0.82))

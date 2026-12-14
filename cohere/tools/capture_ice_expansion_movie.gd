@@ -1,15 +1,21 @@
 extends SceneTree
 
-## Deterministic 15-second (450 frames @ 30 FPS) Movie Maker showcase cycling through
-## the 3 newly completed Ice Kingdom environments (Frost Valley, Crystal Woods, Glacier Palace)
-## across Home and Level 5 Gameplay, verifying snowfall, crystal sparkles, cold mist, and legibility.
+## Deterministic 24-second (720 frames @ 30 FPS) Movie Maker showcase cycling through
+## all 8 Ice Kingdom environments (Frost Valley through Eternal Winter) across Home
+## and Level 5 Gameplay, verifying snowfall, aurora curtains, frosted petals,
+## frozen cave glow, and crystal sparkle animation cleanly.
 
 const CAPTURE_SAVE_PATH := "user://qa_ice_movie_save.json"
 
 const THEMES := [
 	"ice_frost_valley",
 	"ice_crystal_woods",
+	"ice_frozen_falls",
 	"ice_glacier_palace",
+	"ice_aurora_lake",
+	"ice_winter_bloom",
+	"ice_frost_dragon",
+	"ice_eternal_winter",
 ]
 
 
@@ -49,13 +55,13 @@ func _run() -> void:
 	root.add_child(main)
 	await _wait_frames(4)
 
-	# 5.0s (150f) per completed Ice environment: 75f Home + 75f Level 5 Gameplay
+	# 3.0s (90f) per Ice environment: 45f Home + 45f Level 5 Gameplay = 720 frames = 24.0s
 	for tid in THEMES:
 		gm.call("select_theme", tid)
 		main.call("show_home")
-		await _wait_frames(75)
+		await _wait_frames(45)
 		main.call("start_level", 4)
-		await _wait_frames(75)
+		await _wait_frames(45)
 
 	if FileAccess.file_exists(CAPTURE_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAPTURE_SAVE_PATH))

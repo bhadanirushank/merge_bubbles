@@ -1,25 +1,22 @@
 extends SceneTree
 
-## Automated integration & regression tests for the Ice Kingdom Expansion:
+## Automated integration & regression tests for all 8 Ice Kingdom Expansion themes:
 ## - Preserves all 30 catalog themes and all 8 Ice Kingdom IDs, names & unlock levels (150..2050)
-## - Validates 1080x1920 backgrounds, 200x310 previews, and 540x960 RGB masks for the 3 completed Ice themes
-## - Exercises IceKingdomEnv activation, biome modes 0..2, particle budgets, Home/Game dims,
+## - Validates 1080x1920 backgrounds, 200x310 previews, and 540x960 RGB masks across all 8 themes
+## - Exercises IceKingdomEnv activation, biome modes 0..7, particle budgets, Home/Game dims,
 ##   mutual exclusion with FireKingdomEnv / EmberValleyEnv, texture cleanup, and bake overwrite guard.
 
 const SAVE_PATH := "user://test_ice_expansion_save.json"
 
 const COMPLETED_ICE := {
-	"ice_frost_valley":   {"name": "Frost Valley",   "unlock": 150, "mode": 0},
-	"ice_crystal_woods":  {"name": "Crystal Woods",  "unlock": 260, "mode": 1},
-	"ice_glacier_palace": {"name": "Glacier Palace", "unlock": 590, "mode": 2},
-}
-
-const PENDING_ICE := {
-	"ice_frozen_falls":   {"name": "Frozen Falls",       "unlock": 400},
-	"ice_aurora_lake":    {"name": "Aurora Lake",        "unlock": 820},
-	"ice_winter_bloom":   {"name": "Winter Bloom",       "unlock": 1100},
-	"ice_frost_dragon":   {"name": "Frost Dragon Realm", "unlock": 1500},
-	"ice_eternal_winter": {"name": "Eternal Winter",     "unlock": 2050},
+	"ice_frost_valley":   {"name": "Frost Valley",       "unlock": 150,  "mode": 0},
+	"ice_crystal_woods":  {"name": "Crystal Woods",      "unlock": 260,  "mode": 1},
+	"ice_frozen_falls":   {"name": "Frozen Falls",       "unlock": 400,  "mode": 3},
+	"ice_glacier_palace": {"name": "Glacier Palace",     "unlock": 590,  "mode": 2},
+	"ice_aurora_lake":    {"name": "Aurora Lake",        "unlock": 820,  "mode": 4},
+	"ice_winter_bloom":   {"name": "Winter Bloom",       "unlock": 1100, "mode": 5},
+	"ice_frost_dragon":   {"name": "Frost Dragon Realm", "unlock": 1500, "mode": 6},
+	"ice_eternal_winter": {"name": "Eternal Winter",     "unlock": 2050, "mode": 7},
 }
 
 var _passed := 0
@@ -68,18 +65,10 @@ func _run() -> void:
 		_check(mask_img != null and mask_img.get_width() == 540 and mask_img.get_height() == 960,
 			"%s mask is 540x960" % tid)
 
-	# 2. Verify pending Ice themes stay safely preserved without errors
-	for tid in PENDING_ICE:
-		var exp_p: Dictionary = PENDING_ICE[tid]
-		var tp := ThemeCatalog.get_theme(tid)
-		_check(str(tp.get("name", "")) == str(exp_p["name"]), "Pending Ice name intact for %s" % tid)
-		_check(int(tp.get("unlock_levels", -1)) == int(exp_p["unlock"]), "Pending Ice unlock intact for %s" % tid)
-		_check(not IceKingdomEnv.supports_theme(tid), "Quota-pending %s falls back safely to preserved catalog bg" % tid)
-
-	# 3. Overwrite guard check in bake_elemental_themes.gd
+	# 2. Overwrite guard check in bake_elemental_themes.gd for all Ice themes
 	var bake_src := FileAccess.get_file_as_string("res://tools/bake_elemental_themes.gd")
-	_check(bake_src.contains("ice_frost_valley") and bake_src.contains("ice_crystal_woods") and bake_src.contains("ice_glacier_palace"),
-		"bake_elemental_themes.gd protects completed Ice Kingdom art from overwrites")
+	_check(bake_src.contains("tid_guard.begins_with(\"ice_\")"),
+		"bake_elemental_themes.gd protects all 8 Ice Kingdom assets from legacy overwrites")
 
 	# 4. Runtime lifecycle checks in main.tscn
 	var sm := root.get_node_or_null("/root/SaveManager")
@@ -131,9 +120,9 @@ func _run() -> void:
 		_check(ember_env.is_active() and not ice_env.is_active(), "Switching to Fire releases IceKingdomEnv")
 		_check(ice_env.get("_base_tex_ref") == null, "IceKingdomEnv frees texture on Fire switch")
 
-		gm.call("select_theme", "ice_aurora_lake")
+		gm.call("select_theme", "heaven_cloud_garden")
 		await _wait_seconds(0.04)
-		_check(not ice_env.is_active(), "Quota-pending Ice theme falls back cleanly without IceKingdomEnv error")
+		_check(not ice_env.is_active(), "Heaven theme falls back cleanly without IceKingdomEnv error")
 
 	main.queue_free()
 	await _wait_seconds(0.04)

@@ -65,6 +65,7 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 		"tutorial_id": str(level.get("tutorial_id", "")),
 		"mechanic_intro": str(level.get("mechanic_intro", "")),
 		"lesson": str(level.get("lesson", "")),
+		"resolved_pop_sets": {},
 		"status": "playing",
 	}
 
@@ -91,7 +92,19 @@ static func merge(board: Dictionary, keep_id: int, drop_id: int) -> Dictionary:
 	var drop: Dictionary = next["bubbles"][drop_i]
 
 	if not is_interactable(keep) or not is_interactable(drop):
-		return {"board": next, "events": [{"type": "blocked", "keep_id": keep_id, "drop_id": drop_id}]}
+		var keep_cl: int = int(keep.get("chain_lock_count", 0))
+		var drop_cl: int = int(drop.get("chain_lock_count", 0))
+		var reason: String = "chain_lock" if (keep_cl > 0 or drop_cl > 0) else "blocked"
+		var locked_id: int = drop_id if drop_cl > 0 else keep_id
+		var rem_cnt: int = maxi(keep_cl, drop_cl)
+		return {"board": next, "events": [{
+			"type": "blocked",
+			"reason": reason,
+			"keep_id": keep_id,
+			"drop_id": drop_id,
+			"locked_id": locked_id,
+			"remaining": rem_cnt,
+		}]}
 
 	if int(next["moves"]) <= 0:
 		next["status"] = "failed"
@@ -181,8 +194,14 @@ static func resolve_category_pop(board: Dictionary, bubble_id: int) -> Dictionar
 	var form: String = str(bubble["form"])
 	if form != "category_pop" and form != "subcat_transform":
 		return {"board": next, "events": [{"type": "ignored"}]}
+	var pop_sid: String = str(bubble["set_id"])
+	var popped_sets: Dictionary = next.get("resolved_pop_sets", {})
+	if popped_sets.has(pop_sid):
+		return {"board": next, "events": [{"type": "ignored"}]}
+	popped_sets[pop_sid] = true
+	next["resolved_pop_sets"] = popped_sets
 
-	var spec: Dictionary = next["sets"][str(bubble["set_id"])]
+	var spec: Dictionary = next["sets"][pop_sid]
 	next["cleared"] = int(next["cleared"]) + 1
 	events.append({
 		"type": "cleared",
@@ -212,8 +231,8 @@ static func resolve_category_pop(board: Dictionary, bubble_id: int) -> Dictionar
 	else:
 		next["bubbles"].remove_at(index)
 
-	# Tick modifiers (frozen thaw, locked unlock, hidden reveal) on category pop
-	_tick_modifiers_on_pop(next, events)
+	# Tick modifiers (frozen thaw, locked unlock, hidden reveal, chain_lock countdown) on category pop
+	_tick_modifiers_on_pop(next, events, bubble_id)
 
 	# Release any newly unlocked waves
 	var wave_events: Array = _release_eligible_waves(next)
@@ -428,9 +447,15 @@ static func has_any_valid_move(board: Dictionary) -> bool:
 	return false
 
 
+static func is_chain_locked(bubble: Dictionary) -> bool:
+	return int(bubble.get("chain_lock_count", 0)) > 0
+
+
 static func is_interactable(bubble: Dictionary) -> bool:
 	var form: String = str(bubble.get("form", "word"))
 	if form == "category_pop" or form == "subcat_transform":
+		return false
+	if int(bubble.get("chain_lock_count", 0)) > 0:
 		return false
 	if int(bubble.get("frozen_layers", 0)) > 0:
 		return false
@@ -462,6 +487,7 @@ static func _release_eligible_waves(board: Dictionary) -> Array:
 				var bid: int = int(board["next_id"])
 				board["next_id"] = bid + 1
 				var mod: Dictionary = board["modifiers"].get(word_str, {})
+				var chain_cnt: int = int(mod.get("chain_lock_count", 0))
 				board["bubbles"].append({
 					"id": bid,
 					"words": PackedStringArray([word_str]),
@@ -471,6 +497,8 @@ static func _release_eligible_waves(board: Dictionary) -> Array:
 					"locked": bool(mod.get("locked", false)),
 					"hidden": bool(mod.get("hidden", false)),
 					"scrambled": bool(mod.get("scrambled", false)),
+					"chain_lock_count": chain_cnt,
+					"chain_lock_initial": chain_cnt,
 				})
 				spawned_ids.append(bid)
 			events.append({
@@ -482,11 +510,24 @@ static func _release_eligible_waves(board: Dictionary) -> Array:
 	return events
 
 
-static func _tick_modifiers_on_pop(board: Dictionary, events: Array) -> void:
+static func _tick_modifiers_on_pop(board: Dictionary, events: Array, source_bubble_id: int = -1) -> void:
 	var bubbles: Array = board["bubbles"]
 	for i in bubbles.size():
 		var b: Dictionary = bubbles[i]
 		var changed := false
+		var cur_chain: int = int(b.get("chain_lock_count", 0))
+		if cur_chain > 0:
+			var next_chain: int = maxi(cur_chain - 1, 0)
+			b["chain_lock_count"] = next_chain
+			changed = true
+			events.append({
+				"type": "chain_lock_decremented",
+				"id": int(b["id"]),
+				"from_count": cur_chain,
+				"to_count": next_chain,
+				"unlocked": next_chain == 0,
+				"source_bubble_id": source_bubble_id,
+			})
 		if int(b.get("frozen_layers", 0)) > 0:
 			b["frozen_layers"] = int(b["frozen_layers"]) - 1
 			changed = true
@@ -584,6 +625,8 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 			"locked": bool(src.get("locked", false)),
 			"hidden": bool(src.get("hidden", false)),
 			"scrambled": bool(src.get("scrambled", false)),
+			"chain_lock_count": int(src.get("chain_lock_count", 0)),
+			"chain_lock_initial": int(src.get("chain_lock_initial", 0)),
 		})
 	var waves_copy: Array = []
 	for w in board["waves"]:
@@ -619,5 +662,24 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 		"tutorial_id": str(board.get("tutorial_id", "")),
 		"mechanic_intro": str(board.get("mechanic_intro", "")),
 		"lesson": str(board.get("lesson", "")),
+		"resolved_pop_sets": (board.get("resolved_pop_sets", {}) as Dictionary).duplicate(true),
 		"status": str(board["status"]),
 	}
+
+
+static func serialize_board(board: Dictionary) -> Dictionary:
+	return _copy_board(board)
+
+
+static func deserialize_board(snap: Dictionary) -> Dictionary:
+	var restored: Dictionary = _copy_board(snap)
+	var fixed_bubbles: Array = []
+	for b in restored.get("bubbles", []):
+		var d: Dictionary = b
+		var packed := PackedStringArray()
+		for w in d.get("words", []):
+			packed.append(str(w))
+		d["words"] = packed
+		fixed_bubbles.append(d)
+	restored["bubbles"] = fixed_bubbles
+	return restored

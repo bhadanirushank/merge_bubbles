@@ -5,7 +5,7 @@ extends RefCounted
 ## Supports categories, waves, subcategory spawns, bubble modifiers,
 ## streak config, booster unlocks, and tutorial flags.
 
-const VALID_MODIFIERS: Array[String] = ["normal", "frozen", "locked", "hidden", "scrambled"]
+const VALID_MODIFIERS: Array[String] = ["normal", "frozen", "locked", "hidden", "scrambled", "chain_lock"]
 
 
 static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary:
@@ -55,12 +55,15 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 	var raw_mods: Dictionary = raw.get("modifiers", {})
 	for key in raw_mods.keys():
 		var m: Dictionary = raw_mods[key]
+		var m_kind: String = str(m.get("kind", "normal"))
+		var chain_cnt: int = clampi(int(m.get("chain_lock_count", m.get("chain_lock", 1 if m_kind == "chain_lock" else 0))), 0, 3)
 		modifiers_out[str(key)] = {
-			"kind": str(m.get("kind", "normal")),
+			"kind": m_kind,
 			"frozen_layers": int(m.get("frozen_layers", 0)),
 			"locked": bool(m.get("locked", false)),
 			"hidden": bool(m.get("hidden", false)),
 			"scrambled": bool(m.get("scrambled", false)),
+			"chain_lock_count": chain_cnt,
 		}
 
 	var goal: int = int(raw.get("goal", sets_out.size()))

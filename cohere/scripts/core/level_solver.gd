@@ -81,6 +81,21 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 		if not wave_words.has(ws) and not spawn_words.has(ws):
 			errors.append("Word '%s' is neither in a wave nor spawned by a subcategory" % str(ws))
 
+	# Validate raw lock bounds (0..3) and static chain-lock / wave dependency solvability
+	var raw_mods: Dictionary = raw_level.get("modifiers", {})
+	for mk in raw_mods.keys():
+		var mv: Dictionary = raw_mods[mk]
+		var cl_raw: int = int(mv.get("chain_lock_count", mv.get("chain_lock", 0)))
+		if cl_raw < 0 or cl_raw > 3:
+			errors.append("Invalid chain_lock_count=%d on '%s' in level %d (must be 0..3)" % [cl_raw, str(mk), int(level["id"])])
+
+	if not errors.is_empty():
+		return _result(false, errors, 0, 0)
+
+	var dep_errors: Array[String] = _validate_chain_dependencies(level, sets_by_id)
+	for de in dep_errors:
+		errors.append(de)
+
 	if not errors.is_empty():
 		return _result(false, errors, 0, 0)
 
@@ -157,6 +172,73 @@ static func _pick_next_pair(board: Dictionary) -> Array[int]:
 		return []
 	var chosen: Array = by_set[best_sid]
 	return [int(chosen[0]["id"]), int(chosen[1]["id"])]
+
+
+static func _validate_chain_dependencies(level: Dictionary, sets_by_id: Dictionary) -> Array[String]:
+	## Verifies category completion reachability considering wave release triggers,
+	## subcategory spawns, frozen/locked modifiers, and Category Chain Lock counters.
+	var errs: Array[String] = []
+	var word_to_wave := {}
+	var word_trigger := {}
+	for w_entry in level.get("waves", []):
+		var w: Dictionary = w_entry
+		var wi: int = int(w["index"])
+		var trig: int = int(w["trigger_pops"])
+		for ww in w["words"]:
+			word_to_wave[str(ww)] = wi
+			word_trigger[str(ww)] = trig
+
+	# Simulates category completion order ignoring sub-merges until all required_size words are unlocked
+	var b_sim: Dictionary = MergeRuleEngine.new_board(level)
+	var completed: Dictionary = {}
+	var goal: int = int(level["goal"])
+	var safety: int = 0
+	while completed.size() < goal and safety <= sets_by_id.size() + 2:
+		safety += 1
+		var by_sid := {}
+		var all_by_sid := {}
+		for b in b_sim["bubbles"]:
+			var item: Dictionary = b
+			var sid: String = str(item["set_id"])
+			if not all_by_sid.has(sid):
+				all_by_sid[sid] = []
+			all_by_sid[sid].append(item)
+			if MergeRuleEngine.is_interactable(item):
+				if not by_sid.has(sid):
+					by_sid[sid] = []
+				by_sid[sid].append(item)
+
+		var pick_sid: String = ""
+		for sid in by_sid.keys():
+			if completed.has(sid):
+				continue
+			var spec: Dictionary = sets_by_id[sid]
+			var req_sz: int = int(spec["required_size"])
+			var avail_words: Array = by_sid[sid]
+			var spawned_total: Array = all_by_sid.get(sid, [])
+			# All required words must be present on board and unlocked
+			if spawned_total.size() == avail_words.size() and avail_words.size() >= req_sz:
+				pick_sid = str(sid)
+				break
+
+		if pick_sid == "":
+			if completed.is_empty():
+				errs.append("Level %d has no completable initial category (all blocked by locks/waves)" % int(level["id"]))
+			else:
+				errs.append("Level %d has circular or unresolvable chain-lock dependency after %d/%d clears" % [int(level["id"]), completed.size(), goal])
+			break
+
+		completed[pick_sid] = true
+		var items: Array = by_sid[pick_sid]
+		var kid: int = int(items[0]["id"])
+		# Fast-forward complete that category on simulation board
+		for k in range(1, items.size()):
+			var res: Dictionary = MergeRuleEngine.merge(b_sim, kid, int(items[k]["id"]))
+			b_sim = res["board"]
+		var pop_res: Dictionary = MergeRuleEngine.resolve_category_pop(b_sim, kid)
+		b_sim = pop_res["board"]
+
+	return errs
 
 
 static func _result(ok: bool, errors: Array[String], merges: int, moves_left: int) -> Dictionary:

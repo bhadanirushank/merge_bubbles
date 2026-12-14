@@ -164,7 +164,31 @@ def _handcrafted_early_levels():
         ],
         "modifiers": {},
     }
-    return {1: l1, 2: l2, 3: l3}
+    l21 = {
+        "id": 21,
+        "name": "Level 21",
+        "moves": 16,  # min 6 + 10 extra for first Category Chain Lock tutorial
+        "goal": 2,
+        "streak_required": 5,
+        "streak_bonus": 1,
+        "spend_move_on_invalid": True,
+        "coin_reward": 50,
+        "tutorial_id": "chain_lock",
+        "lesson": "",
+        "mechanic_intro": "chain_lock",
+        "hint_charges": 2,
+        "sets": [
+            {"id": "fruits_tut21", "title": "Fruits", "words": ["Apple", "Banana", "Mango", "Orange"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "animals_tut21", "title": "Animals", "words": ["Dog", "Cat", "Lion", "Tiger"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+        ],
+        "waves": [
+            {"index": 0, "trigger_pops": 0, "words": ["Apple", "Banana", "Mango", "Orange", "Dog", "Cat", "Lion", "Tiger"]},
+        ],
+        "modifiers": {
+            "Tiger": {"kind": "chain_lock", "chain_lock_count": 1},
+        },
+    }
+    return {1: l1, 2: l2, 3: l3, 21: l21}
 
 
 def _level_profile(lid):
@@ -410,6 +434,121 @@ def _assign_modifiers(sets_list, mod_plan, rng):
     return modifiers
 
 
+def _chain_lock_profile(lid, is_breather, n_cats):
+    """
+    Returns (num_locks, max_counter, extra_flex_moves) obeying Section 7 targets.
+    Breathers & selected levels remain 0-lock for relaxing variety.
+    """
+    if lid <= 20 or is_breather:
+        return 0, 0, 0
+    if lid <= 50:
+        # Selected challenge levels (~40%): max 1 locked object, counter 1
+        if lid % 5 in (2, 4):
+            return 1, 1, 1
+        return 0, 0, 0
+    if lid <= 100:
+        if lid % 4 in (0, 2):
+            return min(2, max(1, n_cats - 2)), 2, 1
+        return 0, 0, 0
+    if lid <= 250:
+        if lid % 3 != 1:
+            cnt = 1 + (lid % 3)  # 1..3
+            return min(cnt, max(1, n_cats - 2)), 2, 1 if cnt == 1 else 2
+        return 0, 0, 0
+    if lid <= 500:
+        if lid % 3 != 1:
+            cnt = 2 + (lid % 3)  # 2..4
+            return min(cnt, max(2, n_cats - 2)), 3, 2
+        return 0, 0, 0
+    if lid <= 1000:
+        if lid % 4 != 1:
+            cnt = 2 + (lid % 4)  # 2..5
+            return min(cnt, max(2, n_cats - 2)), 3, 2
+        return 0, 0, 0
+    if lid <= 1500:
+        if lid % 4 != 1:
+            cnt = 3 + (lid % 3)  # 3..5
+            return min(cnt, max(2, n_cats - 2)), 3, 2
+        return 0, 0, 0
+    # 1501..2350
+    if lid % 4 != 1 or lid == 2350:
+        cnt = 3 + (lid % 4)  # 3..6
+        if lid == 2350:
+            cnt = 6
+        return min(cnt, max(3, n_cats - 2)), 3, 2
+    return 0, 0, 0
+
+
+def _assign_chain_locks(sets_list, waves, modifiers, lid, n_locks, max_counter, rng):
+    """
+    Assigns Category Chain Lock objects in guaranteed acyclic dependency order:
+    - Sets 0 and 1 (Wave 0) stay completely free of locks so >=2 categories can clear immediately.
+    - Track simulated wave spawns + category clear sequence so every locked set at order idx
+      strictly requires `counter <= pops_occurring_after_its_wave_spawns`.
+    - Also respects existing modifiers (never overwrite frozen/locked/hidden/scrambled on the same word).
+    """
+    if n_locks <= 0:
+        return modifiers
+
+    wave_triggers = {int(w["index"]): int(w["trigger_pops"]) for w in waves}
+    total_sets = len(sets_list)
+
+    # Candidate sets ordered idx = 2 .. total_sets - 1
+    # At index `idx` (0-based topological completion order):
+    # `idx` prior sets finish before `sets_list[idx]`, starting at pop #0 for Wave 0 or pop #T for Wave > 0.
+    # Therefore max_after_spawn_pops before idx = idx - T!
+    candidates = []
+    for idx in range(2, total_sets):
+        s = sets_list[idx]
+        w_idx = int(s["wave"])
+        trig = wave_triggers.get(w_idx, 0)
+        pops_while_present = idx - trig
+        # Must leave at least 1 other unlocked/earlier set before final end, and counter <= pops_while_present
+        cap = min(max_counter, pops_while_present)
+        if cap >= 1:
+            # Wave 0 holds priority so players immediately see and strategize around chain locks
+            candidates.append((0 if w_idx == 0 else 1, idx, s, cap))
+
+    if not candidates:
+        return modifiers
+
+    # Sort putting Wave 0 sets first, then spread across remaining sets
+    candidates.sort(key=lambda t: (t[0], t[1]))
+
+    placed = 0
+    used_set_ids = set()
+    # Check if any word in set already has a blocking modifier so we don't stack modifiers awkwardly
+    for _, idx, s, cap in candidates:
+        if placed >= n_locks:
+            break
+        if s["id"] in used_set_ids:
+            continue
+        if any(modifiers.get(w, {}).get("kind") in ("frozen", "locked") for w in s["words"]):
+            continue
+        free_words = [w for w in s["words"] if w not in modifiers]
+        if not free_words:
+            continue
+
+        # Choose counter up to cap, mixing 1..max_counter naturally
+        if max_counter == 1:
+            cnt = 1
+        elif placed == 0 and cap >= max_counter:
+            cnt = max_counter
+        else:
+            cnt = min(cap, 1 + ((lid + placed) % max_counter))
+
+        # Safety check: if a set had another blocker modifier (frozen/locked), skip to keep crisp single mechanic per bubble
+        word = free_words[rng.randrange(len(free_words))]
+        modifiers[word] = {
+            "kind": "chain_lock",
+            "chain_lock_count": cnt,
+        }
+        used_set_ids.add(s["id"])
+        placed += 1
+
+    return modifiers
+
+
 def generate_all():
     with open(CATALOG_PATH, "r", encoding="utf-8") as f:
         catalog = json.load(f)
@@ -523,8 +662,11 @@ def generate_all():
 
         waves = _assign_waves(chosen_sets)
         modifiers = _assign_modifiers(chosen_sets, mod_plan, rng)
+        is_breather = (lid >= 18) and (lid % 7 == 0)
+        n_locks, max_counter, lock_extra = _chain_lock_profile(lid, is_breather, n_cats)
+        modifiers = _assign_chain_locks(chosen_sets, waves, modifiers, lid, n_locks, max_counter, rng)
         min_moves = n_cats * 3
-        total_moves = min_moves + extra_moves
+        total_moves = min_moves + extra_moves + lock_extra
 
         levels.append({
             "id": lid,

@@ -32,6 +32,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 		"seen_theme_unlocks": [ThemeCatalog.DEFAULT_THEME_ID],
 		"selected_theme": ThemeCatalog.DEFAULT_THEME_ID,
 		"discovered_categories": [],
+		"in_progress_board": {},
 		"settings": {
 			"music": true,
 			"sfx": true,
@@ -140,6 +141,9 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 
 	if raw.get("discovered_categories") is Array:
 		out["discovered_categories"] = (raw["discovered_categories"] as Array).duplicate()
+
+	if raw.get("in_progress_board") is Dictionary:
+		out["in_progress_board"] = (raw["in_progress_board"] as Dictionary).duplicate(true)
 
 	if raw.get("settings") is Dictionary:
 		var s: Dictionary = raw["settings"]

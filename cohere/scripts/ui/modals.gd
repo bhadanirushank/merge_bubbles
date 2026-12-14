@@ -1519,12 +1519,14 @@ func show_mechanic_intro_modal(kind: String) -> void:
 	var titles := {
 		"frozen": "Frozen Bubbles",
 		"locked": "Locked Bubbles",
+		"chain_lock": "Chain Lock",
 		"hidden": "Hidden Bubbles",
 		"scrambled": "Scrambled Bubbles",
 	}
 	var bodies := {
 		"frozen": "Ice-coated bubbles cannot move or merge yet.\nComplete valid merges on the board to crack the ice!",
 		"locked": "Padlocked bubbles unlock automatically as you complete categories on the board.",
+		"chain_lock": "Chained bubbles show how many other categories you must complete before they unlock!",
 		"hidden": "Mystery '?' bubbles keep their word secret until you advance merges or reveal them!",
 		"scrambled": "Scrambled letters hide the word until you start forming its category.",
 	}

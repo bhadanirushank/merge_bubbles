@@ -15,6 +15,8 @@ signal streak_reward_triggered(bonus: int)
 signal tutorial_step_advanced(step: String)
 signal bubble_returned(bubble_id: int, origin_pos: Vector2, landed_pos: Vector2)
 signal bubble_free_released(bubble_id: int, release_pos: Vector2, release_vel: Vector2)
+signal chain_lock_rejected(remaining: int)
+signal chain_lock_unlocked(bubble_id: int)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -404,7 +406,7 @@ func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		var u_res: Dictionary = MergeRuleEngine.unscramble_bubble(board, hit.bubble_id)
 		board = u_res["board"]
 		_sync_entity(hit.bubble_id)
-	if not hit.is_interactable():
+	if not hit.is_draggable():
 		hit.play_error_flash()
 		var am_dis := get_node_or_null("/root/AudioManager")
 		if am_dis != null:
@@ -466,6 +468,10 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 				session.transition_to(DragSession.State.FREE_RELEASED)
 				_tap_selected_id = session.bubble_id
 				drag_ent.play_nudge_bounce()
+				if drag_ent.is_chain_locked():
+					var co_tap := drag_ent.get_chain_overlay()
+					if co_tap != null:
+						co_tap.play_padlock_pulse()
 				drag_ent.release_free(Vector2.ZERO)
 				_wake_unsupported_and_near(drag_ent.bubble_id, drag_ent.position, drag_ent.radius * 3.5)
 				session.transition_to(DragSession.State.IDLE)
@@ -484,6 +490,10 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 		else:
 			session.transition_to(DragSession.State.FREE_RELEASED)
 			drag_ent.play_nudge_bounce()
+			if drag_ent.is_chain_locked():
+				var co_tap2 := drag_ent.get_chain_overlay()
+				if co_tap2 != null:
+					co_tap2.play_padlock_pulse()
 			drag_ent.release_free(Vector2.ZERO)
 			_wake_unsupported_and_near(drag_ent.bubble_id, drag_ent.position, drag_ent.radius * 3.5)
 			session.transition_to(DragSession.State.IDLE)
@@ -561,7 +571,8 @@ func _update_hover_target() -> void:
 		_set_hover_target(-1)
 		return
 	var target: BubbleEntity = _pick_drop_target(drag_ent, _drag_center(drag_ent, drag_session, _drag_pointer_pos))
-	var next_id: int = target.bubble_id if (target != null and target.is_interactable()) else -1
+	var can_hover: bool = target != null and drag_ent.is_interactable() and target.is_interactable()
+	var next_id: int = target.bubble_id if can_hover else -1
 	_set_hover_target(next_id)
 
 
@@ -620,8 +631,21 @@ func _resolve_drop(session: DragSession, drag_ent: BubbleEntity, target: BubbleE
 	if ev0_type == "blocked" or ev0_type == "ignored" or ev0_type == "self_drop":
 		session.transition_to(DragSession.State.REJECTED)
 		if ev0_type == "blocked":
-			target.play_error_flash()
-			drag_ent.play_error_flash()
+			var ev0: Dictionary = events[0]
+			var reason: String = str(ev0.get("reason", ""))
+			if reason == "chain_lock":
+				var locked_id: int = int(ev0.get("locked_id", -1))
+				var rem: int = int(ev0.get("remaining", 1))
+				if target.bubble_id == locked_id:
+					target.play_chain_lock_rejected()
+					drag_ent.play_error_flash()
+				else:
+					drag_ent.play_chain_lock_rejected()
+					target.play_error_flash()
+				chain_lock_rejected.emit(rem)
+			else:
+				target.play_error_flash()
+				drag_ent.play_error_flash()
 			var am_blk := get_node_or_null("/root/AudioManager")
 			if am_blk != null:
 				am_blk.call("play_sfx", "ui_disabled")
@@ -886,7 +910,41 @@ func _check_low_moves_audio() -> void:
 			am.call("play_sfx", "low_moves")
 
 
-func _handle_events(events: Array) -> void:
+func _handle_events(events: Array, origin_pos: Vector2 = Vector2.INF) -> void:
+	var chain_handled_ids := {}
+	for ev in events:
+		var event: Dictionary = ev
+		var kind: String = str(event["type"])
+		if kind == "chain_lock_decremented":
+			var bid_c: int = int(event["id"])
+			chain_handled_ids[bid_c] = true
+			var from_c: int = int(event["from_count"])
+			var to_c: int = int(event["to_count"])
+			var ent_c: BubbleEntity = _entities.get(bid_c)
+			if ent_c != null and is_instance_valid(ent_c):
+				ent_c.chain_lock_count = to_c
+				var src_p: Vector2 = origin_pos if origin_pos != Vector2.INF else play_bounds.get_center()
+				var gen_lvl := level_index
+				particles.spawn_chain_energy_trail(src_p, ent_c, ParticleManager.active_kingdom, func() -> void:
+					if not is_instance_valid(self) or level_index != gen_lvl or not is_instance_valid(ent_c):
+						return
+					var am_c := get_node_or_null("/root/AudioManager")
+					if am_c != null:
+						am_c.call("play_sfx", "booster" if to_c == 0 else "coin")
+					if to_c == 0:
+						particles.spawn_chain_break(ent_c.position, ent_c.radius, ParticleManager.active_kingdom)
+						ent_c.play_chain_countdown(from_c, 0, func() -> void:
+							if is_instance_valid(self) and is_instance_valid(ent_c):
+								_wake_all_active()
+						)
+						chain_lock_unlocked.emit(bid_c)
+					else:
+						particles.spawn_chain_crack(ent_c.position, ParticleManager.active_kingdom)
+						ent_c.play_chain_countdown(from_c, to_c)
+				)
+			elif to_c == 0:
+				chain_lock_unlocked.emit(bid_c)
+
 	for ev in events:
 		var event: Dictionary = ev
 		var kind: String = str(event["type"])
@@ -901,7 +959,9 @@ func _handle_events(events: Array) -> void:
 		elif kind == "wave_spawned":
 			_spawn_wave_views(event["bubble_ids"])
 		elif kind == "modifier_updated":
-			_sync_entity(int(event["id"]))
+			var uid_m: int = int(event["id"])
+			if not chain_handled_ids.has(uid_m):
+				_sync_entity(uid_m)
 		elif kind == "failed":
 			level_failed.emit()
 		elif kind == "won":
@@ -977,7 +1037,7 @@ func _begin_category_sequence(event: Dictionary) -> void:
 
 	category_popped.emit(str(event["title"]), pop_pos)
 	tutorial_step_advanced.emit("popped")
-	_handle_events(pop_res["events"])
+	_handle_events(pop_res["events"], pop_pos)
 	board_changed.emit(board)
 
 
@@ -1523,3 +1583,58 @@ func _find_bubble_data(bid: int) -> Dictionary:
 		if int(item["id"]) == bid:
 			return item
 	return {}
+
+
+func export_board_snapshot() -> Dictionary:
+	if board.is_empty():
+		return {}
+	var snap: Dictionary = MergeRuleEngine.serialize_board(board)
+	snap["level_index"] = level_index
+	var pos_map := {}
+	for id in _entities.keys():
+		var e: BubbleEntity = _entities[id]
+		if is_instance_valid(e):
+			pos_map[str(id)] = {"x": e.position.x, "y": e.position.y}
+	snap["positions"] = pos_map
+	return snap
+
+
+func restore_board_snapshot(snap: Dictionary) -> bool:
+	if snap.is_empty() or not snap.has("bubbles"):
+		return false
+	cancel_active_drag(true)
+	_returning_slots.clear()
+	_tap_selected_id = -1
+	_pop_queue.clear()
+	_hint_ids.clear()
+	_low_moves_warned = false
+	_is_board_settled = false
+	_settle_timer = 0.0
+	_active_cat_anims = 0
+	_contact_gates.clear()
+	for id in _entities.keys():
+		var node: BubbleEntity = _entities[id]
+		if is_instance_valid(node):
+			node.cancel_active_tweens()
+			node.queue_free()
+	_entities.clear()
+
+	level_index = int(snap.get("level_index", maxi(int(snap.get("level_id", 1)) - 1, 0)))
+	_rng.seed = int(snap.get("seed", level_index * 97 + 13))
+	board = MergeRuleEngine.deserialize_board(snap)
+	_base_radius_from_width()
+	var pos_map: Dictionary = snap.get("positions", {})
+	var cx: float = play_bounds.get_center().x
+	var cy: float = play_bounds.end.y - _base_bubble_radius * 2.2
+	for raw_b in board.get("bubbles", []):
+		var bd: Dictionary = raw_b
+		var bid: int = int(bd["id"])
+		var p_saved: Variant = pos_map.get(str(bid), null)
+		var spawn_p := Vector2(float(p_saved["x"]), float(p_saved["y"])) if (p_saved is Dictionary) else Vector2(cx + _rng.randf_range(-80.0, 80.0), cy)
+		_spawn_entity(bd, spawn_p)
+		var ent_s: BubbleEntity = _entities.get(bid)
+		if ent_s != null:
+			ent_s.velocity = Vector2.ZERO
+			ent_s.has_entered_board = true
+	board_changed.emit(board)
+	return true

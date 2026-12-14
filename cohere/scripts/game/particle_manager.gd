@@ -150,6 +150,73 @@ func spawn_stone_shatter(origin: Vector2, stone_radius: float = 64.0) -> void:
 		)
 
 
+func _chain_kingdom_colors(kingdom: String = "") -> Dictionary:
+	var k := kingdom if kingdom != "" else active_kingdom
+	match k:
+		"fire":
+			return {"trail": Color("#FF8A2B"), "glow": Color("#FFD15C"), "shard": Color("#382A2B"), "kind": 1}
+		"ice":
+			return {"trail": Color("#7EE6FF"), "glow": Color("#FFFFFF"), "shard": Color("#BDEFFF"), "kind": 2}
+		"heaven":
+			return {"trail": Color("#FFD664"), "glow": Color("#FFF7D6"), "shard": Color("#F5CA5C"), "kind": 3}
+		_:
+			return {"trail": Color("#52EAE4"), "glow": Color("#E0FFFF"), "shard": Color("#9BB6D0"), "kind": 0}
+
+
+func spawn_chain_energy_trail(from_pos: Vector2, target_node: Node2D, kingdom: String = "", on_arrive: Callable = Callable()) -> void:
+	var pal := _chain_kingdom_colors(kingdom)
+	var comet := _ChainTrailNode.new()
+	comet.configure(from_pos, target_node, Color(pal["trail"]), Color(pal["glow"]), self, on_arrive)
+	add_child(comet)
+
+
+func spawn_chain_crack(origin: Vector2, kingdom: String = "") -> void:
+	var pal := _chain_kingdom_colors(kingdom)
+	var kind: int = int(pal["kind"])
+	for i in 8:
+		var ang: float = (TAU / 8.0) * float(i) + randf_range(-0.25, 0.25)
+		var spd: float = randf_range(80.0, 175.0)
+		var m: _MoteNode = _acquire_mote()
+		m.configure_sparkle(origin + Vector2(0, 12), Vector2(cos(ang), sin(ang)) * spd, randf_range(3.0, 5.2), randf_range(0.24, 0.42), Color(pal["glow"]))
+	for j in 3:
+		var ang_s: float = randf_range(0.0, TAU)
+		var shard := _ChainShardNode.new()
+		shard.configure(origin + Vector2(randf_range(-10.0, 10.0), 12.0), Vector2(cos(ang_s), sin(ang_s)) * randf_range(95.0, 165.0) + Vector2(0.0, -70.0), randf_range(4.2, 6.8), 0.45, Color(pal["shard"]), Color(pal["trail"]), kind == 1 or kind == 3)
+		add_child(shard)
+
+
+func spawn_chain_break(origin: Vector2, bubble_radius: float = 48.0, kingdom: String = "") -> void:
+	var pal := _chain_kingdom_colors(kingdom)
+	var kind: int = int(pal["kind"])
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color(pal["trail"]))
+	add_child(wave)
+
+	for i in 10:
+		var ang: float = (TAU / 10.0) * float(i) + randf_range(-0.18, 0.18)
+		var shard := _ChainShardNode.new()
+		shard.configure(
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, bubble_radius * 0.45),
+			Vector2(cos(ang), sin(ang)) * randf_range(120.0, 260.0) + Vector2(0.0, -90.0),
+			randf_range(5.0, 9.0),
+			randf_range(0.45, 0.78),
+			Color(pal["shard"]),
+			Color(pal["trail"]),
+			kind == 1 or kind == 3
+		)
+		add_child(shard)
+
+	for i in 18:
+		var m: _MoteNode = _acquire_mote()
+		var ang_m: float = randf_range(0.0, TAU)
+		var spd_m: float = randf_range(85.0, 240.0)
+		var col_m: Color = Color(pal["glow"]) if (i % 2 == 0) else Color(pal["trail"])
+		if kind == 3:
+			m.configure_sparkle(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m, randf_range(4.0, 7.5), randf_range(0.38, 0.70), col_m)
+		else:
+			m.configure_fountain(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m + Vector2(0.0, -40.0), randf_range(3.6, 7.2), randf_range(0.42, 0.80), col_m, kind)
+
+
 func spawn_coin_fly(from_pos: Vector2, to_pos: Vector2, count: int = 10, on_arrive: Callable = Callable()) -> void:
 	for i in count:
 		var sp := Sprite2D.new()
@@ -358,3 +425,97 @@ class _RockShardNode extends Node2D:
 			var ring := _pts.duplicate()
 			ring.append(_pts[0])
 			draw_polyline(ring, Color(1.0, 0.62, 0.18, a * 0.78), 1.4, true)
+
+
+class _ChainTrailNode extends Node2D:
+	var _start := Vector2.ZERO
+	var _target_node: Node2D
+	var _last_target := Vector2.ZERO
+	var _ctrl := Vector2.ZERO
+	var _col := Color("#52EAE4")
+	var _core := Color.WHITE
+	var _pm: ParticleManager
+	var _on_arrive: Callable
+	var _t := 0.0
+	var _dur := 0.24
+	var _emit_accum := 0.0
+
+	func configure(from_pos: Vector2, target_node: Node2D, col: Color, core: Color, pm: ParticleManager, on_arrive: Callable) -> void:
+		position = from_pos
+		_start = from_pos
+		_target_node = target_node
+		_last_target = target_node.position if (target_node != null and is_instance_valid(target_node)) else from_pos
+		var side: float = -1.0 if _last_target.x >= from_pos.x else 1.0
+		_ctrl = (from_pos + _last_target) * 0.5 + Vector2(side * 38.0, -56.0)
+		_col = col
+		_core = core
+		_pm = pm
+		_on_arrive = on_arrive
+		z_index = 20
+
+	func _process(delta: float) -> void:
+		_t += delta / _dur
+		if _target_node != null and is_instance_valid(_target_node):
+			_last_target = _target_node.position
+		var u: float = clampf(_t, 0.0, 1.0)
+		var inv: float = 1.0 - u
+		position = inv * inv * _start + 2.0 * inv * u * _ctrl + u * u * _last_target
+		_emit_accum += delta
+		if _pm != null and _emit_accum >= 0.025:
+			_emit_accum = 0.0
+			var m := _pm._acquire_mote()
+			m.configure_sparkle(position, Vector2(randf_range(-28.0, 28.0), randf_range(-28.0, 28.0)), randf_range(2.6, 4.4), 0.22, _col)
+		queue_redraw()
+		if _t >= 1.0:
+			if _on_arrive.is_valid():
+				_on_arrive.call()
+			queue_free()
+
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 12.0, Color(_col.r, _col.g, _col.b, 0.34))
+		draw_circle(Vector2.ZERO, 6.2, _core)
+
+
+class _ChainShardNode extends Node2D:
+	var _vel := Vector2.ZERO
+	var _spin := 0.0
+	var _life := 0.0
+	var _max_life := 0.55
+	var _fill := Color.SILVER
+	var _rim := Color.WHITE
+	var _is_glow := false
+	var _pts := PackedVector2Array()
+
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float, fill_col: Color, rim_col: Color, glow_edge: bool) -> void:
+		position = pos
+		_vel = vel
+		_spin = randf_range(-11.0, 11.0)
+		rotation = randf_range(0.0, TAU)
+		_max_life = dur
+		_fill = fill_col
+		_rim = rim_col
+		_is_glow = glow_edge
+		z_index = 6
+		for k in 4:
+			var a := (TAU / 4.0) * float(k) + randf_range(-0.22, 0.22)
+			var rx := rad * (1.25 if (k % 2 == 0) else 0.72)
+			_pts.append(Vector2(cos(a), sin(a)) * rx)
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		_vel.y += 460.0 * delta
+		_vel.x *= 0.98
+		position += _vel * delta
+		rotation += _spin * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var a: float = clampf(1.0 - pow(_life / _max_life, 1.5), 0.0, 1.0)
+		draw_colored_polygon(_pts, Color(_fill.r, _fill.g, _fill.b, a * 0.94))
+		if _pts.size() >= 3:
+			var ring := _pts.duplicate()
+			ring.append(_pts[0])
+			draw_polyline(ring, Color(_rim.r, _rim.g, _rim.b, a * (0.95 if _is_glow else 0.75)), 1.5, true)

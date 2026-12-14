@@ -308,6 +308,31 @@ func mark_tutorial_seen(tut_id: String) -> void:
 	flush_save()
 
 
+func save_in_progress_board(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	state["in_progress_board"] = snap.duplicate(true)
+	flush_save()
+
+
+func get_in_progress_board(expected_level_id: int = -1) -> Dictionary:
+	var raw: Variant = state.get("in_progress_board", {})
+	if not (raw is Dictionary):
+		return {}
+	var d: Dictionary = raw
+	if d.is_empty():
+		return {}
+	if expected_level_id > 0 and int(d.get("level_id", -1)) != expected_level_id:
+		return {}
+	return d.duplicate(true)
+
+
+func clear_in_progress_board() -> void:
+	if state.has("in_progress_board") and not (state["in_progress_board"] as Dictionary).is_empty():
+		state["in_progress_board"] = {}
+		flush_save()
+
+
 func get_selected_theme() -> String:
 	return ThemeCatalog.migrate_theme_id(str(state.get("selected_theme", ThemeCatalog.DEFAULT_THEME_ID)))
 

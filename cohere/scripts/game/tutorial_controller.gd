@@ -93,8 +93,12 @@ func start_for_level(board: Dictionary) -> void:
 	stop_and_reset()
 	var lvl_id: int = int(board.get("level_id", 1))
 	var tut_id: String = str(board.get("tutorial_id", ""))
+	var gm := get_node_or_null("/root/GameManager")
+	var chain_seen: bool = bool(gm.call("is_tutorial_seen", "chain_lock")) if gm != null else false
 	if tut_id == "first_merge" or (lvl_id == 1 and tut_id == ""):
 		_mode = "first_merge"
+	elif tut_id == "chain_lock" and not chain_seen:
+		_mode = "chain_lock"
 	elif tut_id == "contextual_idle" or (lvl_id == 2 and tut_id == ""):
 		_mode = "contextual_idle"
 	else:
@@ -108,7 +112,7 @@ func start_for_level(board: Dictionary) -> void:
 	_active = true
 	_stage = 0 if int(board.get("displayed_pops", 0)) == 0 else 1
 	_idle_elapsed = 0.0
-	_pending_delay = AnimationConfig.TUT_L1_FIRST_DELAY if _mode == "first_merge" else AnimationConfig.TUT_L2_IDLE_DELAY
+	_pending_delay = AnimationConfig.TUT_L1_FIRST_DELAY if (_mode == "first_merge" or _mode == "chain_lock") else AnimationConfig.TUT_L2_IDLE_DELAY
 	if _board_controller != null and _board_controller.is_board_settled():
 		_enter_ready_to_suggest()
 	else:
@@ -201,10 +205,7 @@ func _enter_ready_to_suggest() -> void:
 		return
 	state = State.SHOWING_INSTRUCTION
 	_apply_stage_presentation(_board_controller.board if _board_controller != null else {}, false)
-	if _mode == "first_merge":
-		_pending_delay = AnimationConfig.TUT_L1_FIRST_DELAY if _stage == 0 else AnimationConfig.TUT_L1_NEXT_DELAY
-	else:
-		_pending_delay = AnimationConfig.TUT_L2_IDLE_DELAY
+	_pending_delay = (AnimationConfig.TUT_L1_FIRST_DELAY if _stage == 0 else AnimationConfig.TUT_L1_NEXT_DELAY) if _mode == "first_merge" else (1.2 if _mode == "chain_lock" else AnimationConfig.TUT_L2_IDLE_DELAY)
 	_idle_elapsed = 0.0
 	state = State.WAITING_FOR_PLAYER
 
@@ -222,6 +223,21 @@ func _apply_stage_presentation(board: Dictionary, immediate: bool) -> void:
 			_stage = 1
 			_set_focus_dim(false, immediate)
 			_hud.set_tutorial_banner(true, "Keep merging", "to complete the category and get more bubbles!")
+		return
+
+	if _mode == "chain_lock":
+		_set_focus_dim(false, immediate)
+		var has_chained := false
+		if _board_controller != null:
+			for id in _board_controller._entities.keys():
+				var ce: BubbleEntity = _board_controller._entities[id]
+				if is_instance_valid(ce) and ce.is_chain_locked():
+					has_chained = true
+					ce.play_chain_tutorial_highlight(true)
+		if has_chained:
+			_hud.set_tutorial_banner(true, "Chain Lock", "Complete another category to break the chain!")
+		else:
+			_hud.set_tutorial_banner(true, "Chain Broken!", "Now merge the unlocked category!")
 		return
 
 	_set_focus_dim(false, immediate)

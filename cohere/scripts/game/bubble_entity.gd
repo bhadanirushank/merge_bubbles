@@ -23,6 +23,8 @@ var frozen_layers: int = 0
 var is_locked: bool = false
 var is_hidden: bool = false
 var is_scrambled: bool = false
+var chain_lock_count: int = 0
+var chain_lock_initial: int = 0
 
 var velocity := Vector2.ZERO
 var radius: float = 48.0
@@ -44,6 +46,8 @@ var _word_labels: Array[Label] = []
 var _word_keys: Array[String] = []
 var _category_title_label: Label
 var _lock_icon: Sprite2D
+var _chain_overlay: ChainLockOverlay
+var _tut_ring: Node2D
 
 var _state_tween: Tween
 var _punch_tween: Tween
@@ -160,8 +164,22 @@ func set_display_override(text_override: String) -> void:
 		_apply_word_layout_immediate()
 
 
+func _exit_tree() -> void:
+	cancel_active_tweens()
+	if _chain_overlay != null and is_instance_valid(_chain_overlay):
+		_chain_overlay.cleanup()
+
+
 func is_interactable() -> bool:
+	return not is_visual_proxy and not is_transforming and not is_returning and frozen_layers <= 0 and not is_locked and chain_lock_count <= 0
+
+
+func is_draggable() -> bool:
 	return not is_visual_proxy and not is_transforming and not is_returning and frozen_layers <= 0 and not is_locked
+
+
+func is_chain_locked() -> bool:
+	return chain_lock_count > 0
 
 
 func wake() -> void:
@@ -205,6 +223,8 @@ func cancel_active_tweens() -> void:
 	if _word_container != null:
 		_word_container.position = Vector2.ZERO
 		_word_container.modulate.a = 1.0
+	if _chain_overlay != null and is_instance_valid(_chain_overlay):
+		_chain_overlay.cleanup()
 	if _mat != null:
 		_mat.set_shader_parameter("error_flash", 0.0)
 		_mat.set_shader_parameter("select_glow", 0.0)
@@ -517,6 +537,7 @@ func _ensure_visuals() -> void:
 	if _word_container == null:
 		_word_container = Node2D.new()
 		_word_container.name = "WordContainer"
+		_word_container.z_index = 6
 		_visual_root.add_child(_word_container)
 
 	if _lock_icon == null:
@@ -526,6 +547,12 @@ func _ensure_visuals() -> void:
 		_lock_icon.scale = Vector2(0.32, 0.32)
 		_lock_icon.visible = false
 		_visual_root.add_child(_lock_icon)
+
+	if _chain_overlay == null:
+		_chain_overlay = ChainLockOverlay.new()
+		_chain_overlay.name = "ChainLockOverlay"
+		_chain_overlay.visible = false
+		_visual_root.add_child(_chain_overlay)
 
 
 func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> void:
@@ -539,6 +566,8 @@ func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> v
 	is_locked = bool(data.get("locked", false))
 	is_hidden = bool(data.get("hidden", false))
 	is_scrambled = bool(data.get("scrambled", false))
+	chain_lock_count = maxi(int(data.get("chain_lock_count", 0)), 0)
+	chain_lock_initial = maxi(int(data.get("chain_lock_initial", chain_lock_count)), chain_lock_count)
 
 	if form == "category_pop" or form == "subcat_transform":
 		is_transforming = true
@@ -562,8 +591,11 @@ func _apply_surface_geometry(prev_r: float, smooth_growth: bool) -> void:
 	_sphere_rect.position = -_sphere_rect.size * 0.5
 
 	if _lock_icon != null:
-		_lock_icon.visible = is_locked
+		_lock_icon.visible = is_locked and chain_lock_count <= 0
 		_lock_icon.position = Vector2(radius * 0.52, -radius * 0.52)
+
+	if _chain_overlay != null:
+		_chain_overlay.configure(radius, chain_lock_count, active_kingdom_id)
 
 	if smooth_growth and prev_r > 1.0 and absf(radius - prev_r) > 0.5 and _visual_root != null:
 		_kill_tween(_punch_tween)
@@ -605,7 +637,7 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 	var widths: Array[float] = []
 	var ys: Array[float] = []
 	for i in n:
-		var y_i: float = 0.0 if n == 1 else (float(i) - float(n - 1) * 0.5) * dy
+		var y_i: float = (-radius * 0.31 if (chain_lock_count > 0 and _display_override == "") else 0.0) if n == 1 else (float(i) - float(n - 1) * 0.5) * dy
 		ys.append(y_i)
 		var str_sz: Vector2 = font.get_string_size(str(entries[i]["text"]), HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
 		widths.append(str_sz.x)
@@ -870,6 +902,39 @@ func get_appearance_profile() -> String:
 func set_kingdom_id(kid: int) -> void:
 	if _mat != null:
 		_mat.set_shader_parameter("kingdom_id", kid)
+	if _chain_overlay != null and is_instance_valid(_chain_overlay):
+		_chain_overlay.set_kingdom(kid)
+
+
+func play_chain_countdown(from_count: int, to_count: int, on_unlocked: Callable = Callable()) -> void:
+	_ensure_visuals()
+	chain_lock_count = maxi(to_count, 0)
+	if to_count == 0:
+		# Smoothly glide word label back to geometric center when chains break
+		_animate_word_layout([])
+	else:
+		_apply_word_layout_immediate()
+	_refresh_shader_state()
+	if _chain_overlay != null and is_instance_valid(_chain_overlay):
+		_chain_overlay.play_countdown_transition(from_count, to_count, on_unlocked)
+	elif on_unlocked.is_valid() and to_count == 0:
+		on_unlocked.call()
+
+
+func play_chain_lock_rejected() -> void:
+	play_error_flash()
+	if _chain_overlay != null and is_instance_valid(_chain_overlay) and chain_lock_count > 0:
+		_chain_overlay.play_lock_shake()
+
+
+func play_chain_tutorial_highlight(active: bool) -> void:
+	if _chain_overlay != null and is_instance_valid(_chain_overlay) and active:
+		_chain_overlay.play_padlock_pulse()
+	set_hint_pulse(active)
+
+
+func get_chain_overlay() -> ChainLockOverlay:
+	return _chain_overlay
 
 
 func set_ember_boost(amt: float) -> void:
@@ -889,7 +954,9 @@ func _refresh_shader_state() -> void:
 	_mat.set_shader_parameter("stack_green", is_green)
 	_mat.set_shader_parameter("stack_pink", is_pink)
 	_mat.set_shader_parameter("frozen_amount", 1.0 if frozen_layers > 0 else 0.0)
-	_mat.set_shader_parameter("locked_amount", 1.0 if is_locked else 0.0)
+	_mat.set_shader_parameter("locked_amount", 1.0 if (is_locked and chain_lock_count <= 0) else 0.0)
+	if _chain_overlay != null and is_instance_valid(_chain_overlay):
+		_chain_overlay.set_kingdom(active_kingdom_id)
 
 
 func _scramble_word(word: String, seed_id: int) -> String:

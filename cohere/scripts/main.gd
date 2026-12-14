@@ -168,6 +168,8 @@ func _connect_signals() -> void:
 
 	_board_controller.board_changed.connect(_on_board_changed)
 	_board_controller.streak_reward_triggered.connect(_on_streak_reward)
+	_board_controller.chain_lock_rejected.connect(_on_chain_lock_rejected)
+	_board_controller.chain_lock_unlocked.connect(_on_chain_lock_unlocked)
 	_board_controller.level_failed.connect(_on_level_failed)
 	_board_controller.level_won.connect(_on_level_won)
 
@@ -177,6 +179,13 @@ func _connect_signals() -> void:
 		_gm.connect("theme_changed", Callable(self, "_apply_theme"))
 		_gm.connect("coins_changed", Callable(self, "_on_economy_changed"))
 		_gm.connect("boosters_changed", Callable(self, "_on_economy_changed"))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+			if str(_board_controller.board.get("status", "")) == "playing":
+				_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
 
 
 func _on_viewport_resized() -> void:
@@ -287,6 +296,9 @@ func show_splash(duration_sec: float = 1.35) -> void:
 
 
 func show_home() -> void:
+	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+		if str(_board_controller.board.get("status", "")) == "playing":
+			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
 	current_screen = "home"
 	_level_active = false
 	_win_flow_busy = false
@@ -317,11 +329,13 @@ func show_home() -> void:
 		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func start_level(index: int) -> void:
+func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	current_screen = "game"
 	_level_active = true
 	_win_flow_busy = false
 	_quit_busy = false
+	if clear_saved_attempt and _gm != null:
+		_gm.call("clear_in_progress_board")
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = false
@@ -457,6 +471,34 @@ func _on_booster_pressed(kind: String) -> void:
 	_game_hud.update_economy()
 
 
+func resume_saved_attempt(level_index: int) -> bool:
+	if _gm == null:
+		return false
+	var snap: Dictionary = _gm.call("get_in_progress_board", level_index + 1)
+	if snap.is_empty():
+		return false
+	start_level(level_index, false)
+	if _board_controller.restore_board_snapshot(snap):
+		if _tutorial_controller != null:
+			_tutorial_controller.start_for_level(_board_controller.board)
+		return true
+	return false
+
+
+func _on_chain_lock_rejected(remaining: int) -> void:
+	var rem: int = maxi(remaining, 1)
+	var suffix := "y" if rem == 1 else "ies"
+	_modals.show_toast("Complete %d more categor%s to unlock." % [rem, suffix])
+
+
+func _on_chain_lock_unlocked(_bubble_id: int) -> void:
+	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "chain_lock":
+		if _gm != null:
+			_gm.call("mark_tutorial_seen", "chain_lock")
+		if _tutorial_controller != null and _game_hud != null:
+			_game_hud.set_tutorial_banner(true, "Chain Broken!", "Now merge the unlocked category!")
+
+
 func _on_board_changed(b: Dictionary) -> void:
 	if _game_hud != null:
 		_game_hud.update_board(b)
@@ -504,6 +546,8 @@ func _on_level_won(coin_reward: int) -> void:
 	if not _level_active or _win_flow_busy:
 		return
 	_win_flow_busy = true
+	if _gm != null:
+		_gm.call("clear_in_progress_board")
 	_board_controller.lock_input(true)
 	if _tutorial_controller != null:
 		_tutorial_controller.stop_and_reset()

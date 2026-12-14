@@ -170,6 +170,8 @@ func _connect_signals() -> void:
 	_board_controller.streak_reward_triggered.connect(_on_streak_reward)
 	_board_controller.chain_lock_rejected.connect(_on_chain_lock_rejected)
 	_board_controller.chain_lock_unlocked.connect(_on_chain_lock_unlocked)
+	_board_controller.rescue_merge_rejected.connect(_on_rescue_merge_rejected)
+	_board_controller.animal_rescued.connect(_on_animal_rescued)
 	_board_controller.level_failed.connect(_on_level_failed)
 	_board_controller.level_won.connect(_on_level_won)
 
@@ -221,6 +223,7 @@ func _apply_theme(theme_id: String) -> void:
 				bent.set_kingdom_id(k_idx)
 				bent.set_ember_boost(BubbleEntity.active_ember_boost)
 				bent.apply_appearance_profile(BubbleEntity.active_profile_id)
+		_board_controller.refresh_rescue_theme()
 	if _ember_env != null:
 		if is_ember:
 			_ember_env.activate(current_screen)
@@ -240,6 +243,8 @@ func _apply_theme(theme_id: String) -> void:
 		_home_view.apply_kingdom_theme()
 	if _game_hud != null and _game_hud.has_method("apply_kingdom_theme"):
 		_game_hud.apply_kingdom_theme()
+		if _board_controller != null and not _board_controller.board.is_empty():
+			_game_hud.update_board(_board_controller.board)
 
 	if _star_mat == null:
 		return
@@ -351,8 +356,11 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 		_ice_env.set_scene_mode("game")
 
 	_game_hud.apply_safe_area(get_viewport())
+	var lvl_pre: Dictionary = LevelRepository.get_level(index)
+	_game_hud._update_rescue_objective({"rescue": lvl_pre.get("rescue", {})})
 	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
 	_board_controller.start_level(index)
+	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
 	_board_controller.lock_input(false)
 	_game_hud.update_economy()
 	if _tutorial_controller != null:
@@ -497,6 +505,21 @@ func _on_chain_lock_unlocked(_bubble_id: int) -> void:
 			_gm.call("mark_tutorial_seen", "chain_lock")
 		if _tutorial_controller != null and _game_hud != null:
 			_game_hud.set_tutorial_banner(true, "Chain Broken!", "Now merge the unlocked category!")
+
+
+func _on_rescue_merge_rejected(remaining: int) -> void:
+	var rem: int = maxi(remaining, 1)
+	var suffix := "y" if rem == 1 else "ies"
+	_modals.show_toast("Complete %d more categor%s to rescue me!" % [rem, suffix])
+
+
+func _on_animal_rescued(_target_id: String, _mascot_id: String, mascot_name: String) -> void:
+	_modals.show_toast("%s Rescued!" % mascot_name)
+	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "rescue_intro":
+		if _gm != null:
+			_gm.call("mark_tutorial_seen", "rescue_intro")
+		if _tutorial_controller != null and _game_hud != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
+			_game_hud.set_tutorial_banner(true, "Animal Rescued!", "Complete the remaining category to finish!")
 
 
 func _on_board_changed(b: Dictionary) -> void:

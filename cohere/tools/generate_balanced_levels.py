@@ -217,6 +217,8 @@ def _level_profile(lid):
     elif lid == 20:
         tut_id = "scrambled_bubbles"
         mech_intro = "scrambled"
+    elif lid == 31:
+        tut_id = "rescue_intro"
 
     if lid <= 5:
         n_cats = 2
@@ -252,16 +254,22 @@ def _level_profile(lid):
             m1 = cycle[(lid - 16) % len(cycle)]
             mods = [(m1, 1)]
     elif lid <= 50:
-        n_cats = 4 if (lid <= 38 or is_breather or lid % 2 == 1) else 5
-        med_frac = 0.0  # Keep L1-50 at 100% easy everyday words!
-        extra = 9 - (lid - 31) // 8  # 9 -> 7
-        if is_breather:
+        if lid == 31:
+            n_cats = 3
+            med_frac = 0.0
+            extra = 10
             mods = []
         else:
-            m_cycle = ["frozen", "locked", "hidden", "scrambled"]
-            mods = [(m_cycle[lid % 4], 1)]
-            if lid >= 42 and lid % 2 == 0:
-                mods.append((m_cycle[(lid + 1) % 4], 1))
+            n_cats = 4 if (lid <= 38 or is_breather or lid % 2 == 1) else 5
+            med_frac = 0.0  # Keep L1-50 at 100% easy everyday words!
+            extra = 9 - (lid - 31) // 8  # 9 -> 7
+            if is_breather:
+                mods = []
+            else:
+                m_cycle = ["frozen", "locked", "hidden", "scrambled"]
+                mods = [(m_cycle[lid % 4], 1)]
+                if lid >= 42 and lid % 2 == 0:
+                    mods.append((m_cycle[(lid + 1) % 4], 1))
     elif lid <= 250:
         # 5-6 cats, ~85% easy / ~15% medium (1 medium cat cleanly in most 5-6 cat boards)
         n_cats = 5 if (is_breather or (lid % 5 in (1, 3) and lid < 150)) else 6
@@ -439,7 +447,7 @@ def _chain_lock_profile(lid, is_breather, n_cats):
     Returns (num_locks, max_counter, extra_flex_moves) obeying Section 7 targets.
     Breathers & selected levels remain 0-lock for relaxing variety.
     """
-    if lid <= 20 or is_breather:
+    if lid <= 20 or lid == 31 or is_breather:
         return 0, 0, 0
     if lid <= 50:
         # Selected challenge levels (~40%): max 1 locked object, counter 1
@@ -547,6 +555,53 @@ def _assign_chain_locks(sets_list, waves, modifiers, lid, n_locks, max_counter, 
         placed += 1
 
     return modifiers
+
+
+def _rescue_profile(lid, is_breather, n_cats):
+    """
+    Returns normalized rescue config for selected Animal Rescue levels (L31..2350):
+    - L1..30: disabled
+    - L31: tutorial intro (3 Easy cats, required_categories = 2)
+    - L31..100: 1..2
+    - L101..250: 2..3
+    - L251..500: 2..4
+    - L501..1000: 3..5
+    - L1001..2350: 3..6
+    """
+    if lid <= 30:
+        return {"enabled": False, "targets": []}
+    if lid == 31:
+        return {
+            "enabled": True,
+            "targets": [{"id": "rescue_1", "required_categories": min(2, n_cats), "mascot_id": ""}],
+        }
+    if is_breather:
+        return {"enabled": False, "targets": []}
+
+    req = 0
+    if lid <= 100:
+        if lid % 5 == 1 or lid in (36, 46, 66, 86):
+            req = 1 if (lid % 2 == 0) else 2
+    elif lid <= 250:
+        if lid % 4 == 3:
+            req = 2 + (lid % 2)
+    elif lid <= 500:
+        if lid % 4 == 3:
+            req = 2 + (lid % 3)
+    elif lid <= 1000:
+        if lid % 4 == 3:
+            req = 3 + (lid % 3)
+    else:
+        if lid % 4 == 3 or lid == 2350:
+            req = 6 if lid == 2350 else (3 + (lid % 4))
+
+    if req <= 0:
+        return {"enabled": False, "targets": []}
+    req = min(max(1, req), n_cats)
+    return {
+        "enabled": True,
+        "targets": [{"id": "rescue_1", "required_categories": req, "mascot_id": ""}],
+    }
 
 
 def generate_all():
@@ -665,6 +720,7 @@ def generate_all():
         is_breather = (lid >= 18) and (lid % 7 == 0)
         n_locks, max_counter, lock_extra = _chain_lock_profile(lid, is_breather, n_cats)
         modifiers = _assign_chain_locks(chosen_sets, waves, modifiers, lid, n_locks, max_counter, rng)
+        rescue_cfg = _rescue_profile(lid, is_breather, n_cats)
         min_moves = n_cats * 3
         total_moves = min_moves + extra_moves + lock_extra
 
@@ -684,6 +740,7 @@ def generate_all():
             "sets": chosen_sets,
             "waves": waves,
             "modifiers": modifiers,
+            "rescue": rescue_cfg,
         })
 
     # Write final compact+readable levels.json

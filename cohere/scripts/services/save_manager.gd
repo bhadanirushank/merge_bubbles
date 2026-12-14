@@ -32,6 +32,11 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 		"seen_theme_unlocks": [ThemeCatalog.DEFAULT_THEME_ID],
 		"selected_theme": ThemeCatalog.DEFAULT_THEME_ID,
 		"discovered_categories": [],
+		"rescue_stats": {
+			"total_rescued": 0,
+			"by_species": {},
+			"rewarded_levels": {},
+		},
 		"in_progress_board": {},
 		"settings": {
 			"music": true,
@@ -141,6 +146,23 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 
 	if raw.get("discovered_categories") is Array:
 		out["discovered_categories"] = (raw["discovered_categories"] as Array).duplicate()
+
+	if raw.get("rescue_stats") is Dictionary:
+		var rs: Dictionary = raw["rescue_stats"]
+		var by_sp := {}
+		if rs.get("by_species") is Dictionary:
+			for k in (rs["by_species"] as Dictionary).keys():
+				by_sp[str(k)] = maxi(int((rs["by_species"] as Dictionary)[k]), 0)
+		var rew_lvls := {}
+		if rs.get("rewarded_levels") is Dictionary:
+			for lk in (rs["rewarded_levels"] as Dictionary).keys():
+				if bool((rs["rewarded_levels"] as Dictionary)[lk]):
+					rew_lvls[str(lk)] = true
+		out["rescue_stats"] = {
+			"total_rescued": maxi(int(rs.get("total_rescued", 0)), 0),
+			"by_species": by_sp,
+			"rewarded_levels": rew_lvls,
+		}
 
 	if raw.get("in_progress_board") is Dictionary:
 		out["in_progress_board"] = (raw["in_progress_board"] as Dictionary).duplicate(true)

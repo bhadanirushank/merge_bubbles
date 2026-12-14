@@ -217,6 +217,38 @@ func spawn_chain_break(origin: Vector2, bubble_radius: float = 48.0, kingdom: St
 			m.configure_fountain(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m + Vector2(0.0, -40.0), randf_range(3.6, 7.2), randf_range(0.42, 0.80), col_m, kind)
 
 
+func spawn_rescue_break(origin: Vector2, prison_radius: float = 56.0, kingdom: String = "") -> void:
+	var pal := _chain_kingdom_colors(kingdom)
+	var kind: int = int(pal["kind"])
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color(pal["trail"]))
+	add_child(wave)
+
+	for i in 12:
+		var ang: float = (TAU / 12.0) * float(i) + randf_range(-0.18, 0.18)
+		var shard := _ChainShardNode.new()
+		shard.configure(
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, prison_radius * 0.55),
+			Vector2(cos(ang), sin(ang)) * randf_range(130.0, 290.0) + Vector2(0.0, -100.0),
+			randf_range(5.5, 10.0),
+			randf_range(0.50, 0.85),
+			Color(pal["glow"]).lerp(Color(pal["shard"]), 0.4),
+			Color(pal["trail"]),
+			true
+		)
+		add_child(shard)
+
+	for i in 26:
+		var m: _MoteNode = _acquire_mote()
+		var ang_m: float = randf_range(0.0, TAU)
+		var spd_m: float = randf_range(90.0, 260.0)
+		var col_m: Color = Color(pal["glow"]) if (i % 2 == 0) else Color(pal["trail"])
+		if kind == 3:
+			m.configure_sparkle(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m, randf_range(4.2, 8.0), randf_range(0.45, 0.82), col_m)
+		else:
+			m.configure_fountain(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m + Vector2(0.0, -55.0), randf_range(4.2, 8.8), randf_range(0.48, 0.90), col_m, kind)
+
+
 func spawn_coin_fly(from_pos: Vector2, to_pos: Vector2, count: int = 10, on_arrive: Callable = Callable()) -> void:
 	for i in count:
 		var sp := Sprite2D.new()

@@ -32,6 +32,13 @@ var _streak_pill: PanelContainer
 var _tutorial_card: PanelContainer
 var _tut_heading_lbl: Label
 var _tutorial_lbl: Label
+var _rescue_bar_center: CenterContainer
+var _rescue_pill: PanelContainer
+var _rescue_icon: TextureRect
+var _rescue_lbl: Label
+var _rescue_count_lbl: Label
+var _has_rescue_objective: bool = false
+var _last_rescue_mascot_id: String = ""
 var _tut_dim_tween: Tween
 var _tut_banner_tween: Tween
 var _last_tut_key: String = ""
@@ -69,6 +76,12 @@ func apply_kingdom_theme() -> void:
 		UITheme.style_button(_coins_btn, "violet", 14, 13)
 	if _tutorial_card != null:
 		_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["modal_mid"], kp["modal_border"], 22, 2, 6))
+	if _rescue_pill != null:
+		_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], kp["pill_border"], 16, 2, 4))
+	if _rescue_lbl != null:
+		_rescue_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
+	if _rescue_count_lbl != null:
+		_rescue_count_lbl.add_theme_color_override("font_color", kp["heading_accent"])
 	if _tut_heading_lbl != null:
 		_tut_heading_lbl.add_theme_color_override("font_color", kp["heading_accent"])
 	if _tutorial_lbl != null:
@@ -126,7 +139,7 @@ func get_board_play_rect() -> Rect2:
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
 	var m := UITheme.get_safe_margins(get_viewport())
-	var top_y := float(m["top"]) + 96.0
+	var top_y := float(m["top"]) + (126.0 if _has_rescue_objective else 96.0)
 	var dock_h: float = clampf(vis.y * 0.092, 82.0, 108.0) + float(m["bottom"])
 	var bot_y := vis.y - dock_h - 4.0
 	if bot_y - top_y < 260.0:
@@ -189,6 +202,55 @@ func update_board(board: Dictionary) -> void:
 			kp_s["fill_border"] if active else kp_s["pill_border"],
 			4, 1
 		))
+
+	_update_rescue_objective(board)
+
+
+func _update_rescue_objective(board: Dictionary) -> void:
+	if _rescue_bar_center == null:
+		return
+	var summary := MergeRuleEngine.get_rescue_summary(board)
+	var enabled := bool(summary.get("enabled", false))
+	_has_rescue_objective = enabled
+	_rescue_bar_center.visible = enabled
+	var top_vbox_node := _top_margin.get_child(0) as VBoxContainer if _top_margin != null and _top_margin.get_child_count() > 0 else null
+	if top_vbox_node != null:
+		top_vbox_node.add_theme_constant_override("separation", 8 if enabled else 24)
+	if not enabled:
+		return
+	var total_t: int = int(summary.get("total", 0))
+	var rescued_n: int = int(summary.get("rescued_count", 0))
+	var min_rem: int = int(summary.get("min_remaining", 0))
+	var gm := get_node_or_null("/root/GameManager")
+	var tid: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	var theme_d := ThemeCatalog.get_theme(tid)
+	var mid := str(summary.get("primary_mascot_id", ""))
+	if mid == "" or not MascotCatalog.is_mascot_asset_ready(mid):
+		mid = MascotCatalog.get_rescue_mascot_id_for_theme(theme_d)
+	var m_info := MascotCatalog.get_mascot(mid)
+	var m_name := str(m_info.get("name", "Animal"))
+	if _rescue_icon != null and mid != _last_rescue_mascot_id:
+		_last_rescue_mascot_id = mid
+		var tex := MascotCatalog.load_portrait_texture(mid)
+		if tex != null:
+			_rescue_icon.texture = tex
+	var kp_r := UITheme.get_kingdom_colors()
+	if rescued_n >= total_t and total_t > 0:
+		if _rescue_lbl != null:
+			_rescue_lbl.text = tr("%s Rescued!") % m_name
+		if _rescue_count_lbl != null:
+			_rescue_count_lbl.text = "%d/%d" % [rescued_n, total_t]
+			_rescue_count_lbl.add_theme_color_override("font_color", Color("#7BFFB5"))
+		if _rescue_pill != null:
+			_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#12473E"), Color("#6BFFB2"), 16, 2, 4))
+	else:
+		if _rescue_lbl != null:
+			_rescue_lbl.text = tr("Rescue %s") % m_name
+		if _rescue_count_lbl != null:
+			_rescue_count_lbl.text = tr("%d Left") % min_rem if total_t == 1 else "%d/%d" % [rescued_n, total_t]
+			_rescue_count_lbl.add_theme_color_override("font_color", kp_r["heading_accent"])
+		if _rescue_pill != null:
+			_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp_r["pill_bg"], kp_r["pill_border"], 16, 2, 4))
 
 
 func update_economy() -> void:
@@ -432,6 +494,46 @@ func _build_ui() -> void:
 		st_row.add_child(pip)
 		_streak_pips.append(pip)
 	st_row.add_child(UITheme.make_label("+1", 11, UITheme.COL_PEARL_GOLD, 2))
+
+	# Compact Rescue Objective Pill (shown only on Animal Rescue levels)
+	_rescue_bar_center = CenterContainer.new()
+	_rescue_bar_center.name = "RescueObjectiveBar"
+	_rescue_bar_center.visible = false
+	_rescue_bar_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_vbox.add_child(_rescue_bar_center)
+
+	_rescue_pill = PanelContainer.new()
+	_rescue_pill.custom_minimum_size = Vector2(236, 34)
+	_rescue_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 16, 2, 4))
+	_rescue_bar_center.add_child(_rescue_pill)
+
+	var r_pad := MarginContainer.new()
+	r_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r_pad.add_theme_constant_override("margin_left", 10)
+	r_pad.add_theme_constant_override("margin_right", 12)
+	r_pad.add_theme_constant_override("margin_top", 3)
+	r_pad.add_theme_constant_override("margin_bottom", 3)
+	_rescue_pill.add_child(r_pad)
+
+	var r_row := HBoxContainer.new()
+	r_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	r_row.add_theme_constant_override("separation", 8)
+	r_pad.add_child(r_row)
+
+	_rescue_icon = TextureRect.new()
+	_rescue_icon.custom_minimum_size = Vector2(26, 26)
+	_rescue_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rescue_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_rescue_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r_row.add_child(_rescue_icon)
+
+	_rescue_lbl = UITheme.make_label("Rescue Baby Octopus", 13, UITheme.COL_PEARL_WHITE, 2)
+	r_row.add_child(_rescue_lbl)
+
+	_rescue_count_lbl = UITheme.make_label("2 Left", 13, UITheme.COL_PEARL_GOLD, 2)
+	r_row.add_child(_rescue_count_lbl)
 
 	# Tutorial Banner (Centered rounded purple pill, pink heading + white instruction text)
 	var tut_center := CenterContainer.new()

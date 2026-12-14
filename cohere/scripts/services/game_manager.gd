@@ -225,12 +225,51 @@ func record_discovered_category(title: String) -> void:
 		state["discovered_categories"] = arr
 
 
+func get_rescue_stats() -> Dictionary:
+	var raw: Variant = state.get("rescue_stats", {})
+	if raw is Dictionary:
+		return (raw as Dictionary).duplicate(true)
+	return {"total_rescued": 0, "by_species": {}, "rewarded_levels": {}}
+
+
+func get_total_animals_rescued() -> int:
+	var raw: Variant = state.get("rescue_stats", {})
+	if raw is Dictionary:
+		return int((raw as Dictionary).get("total_rescued", 0))
+	return 0
+
+
 func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 	var level_num: int = level_index + 1
 	var completed: Dictionary = state.get("completed_levels", {})
 	var first_time: bool = not completed.has(str(level_num))
 	completed[str(level_num)] = true
 	state["completed_levels"] = completed
+
+	var rescue_bonus_coins: int = 0
+	var lvl_spec: Dictionary = LevelRepository.get_level(level_index)
+	var lvl_rescue: Variant = lvl_spec.get("rescue", {})
+	if lvl_rescue is Dictionary and bool((lvl_rescue as Dictionary).get("enabled", false)):
+		var rs_targets: Array = (lvl_rescue as Dictionary).get("targets", [])
+		if not rs_targets.is_empty():
+			var rstats: Dictionary = state.get("rescue_stats", {"total_rescued": 0, "by_species": {}, "rewarded_levels": {}})
+			var rew_lvls: Dictionary = rstats.get("rewarded_levels", {})
+			if not rew_lvls.has(str(level_num)):
+				rew_lvls[str(level_num)] = true
+				rstats["rewarded_levels"] = rew_lvls
+				rstats["total_rescued"] = int(rstats.get("total_rescued", 0)) + rs_targets.size()
+				var by_sp: Dictionary = rstats.get("by_species", {})
+				var theme_dict := ThemeCatalog.get_theme(get_selected_theme())
+				var def_mid := MascotCatalog.get_rescue_mascot_id_for_theme(theme_dict)
+				for rt in rs_targets:
+					var mid_r: String = str((rt as Dictionary).get("mascot_id", ""))
+					if mid_r == "":
+						mid_r = def_mid
+					by_sp[mid_r] = int(by_sp.get(mid_r, 0)) + 1
+				rstats["by_species"] = by_sp
+				state["rescue_stats"] = rstats
+				rescue_bonus_coins = 25 * rs_targets.size()
+				coin_reward += rescue_bonus_coins
 
 	var total_levels: int = LevelRepository.count()
 	if level_index + 1 < total_levels:
@@ -271,6 +310,8 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 
 	return {
 		"coin_reward": coin_reward,
+		"rescue_bonus_coins": rescue_bonus_coins,
+		"rescue_total": get_total_animals_rescued(),
 		"unlocked_booster": unlocked_reward,
 		"unlocked_theme": newly_unlocked_theme,
 		"completed_count": done_count,

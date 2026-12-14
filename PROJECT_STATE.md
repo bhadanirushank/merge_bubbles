@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-14 (Category Chain Lock Complete; Ice Mascots 5/8 Quota-Blocked)
+**Last Updated:** 2026-12-14 (Elemental Animal Rescue Complete; Ice Mascots 5/8 Quota-Blocked)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -15,11 +15,11 @@
   - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` balanced levels in `data/levels/levels.json` generated from `611`-category / `3,099`-word `category_word_catalog.json`), `level_solver.gd`, `level_schema.gd`
   - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU)
   - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `glass_orb` on all 29 other themes)
-  - `mascot_catalog.gd` (**19 active mascots:** 6 Ocean + 8 Fire + 5 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
+  - `mascot_catalog.gd` (**19 active mascots:** 6 Ocean + 8 Fire + 5 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + safe same-kingdom/Octopus fallback)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
-- **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `chain_lock_overlay.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
+- **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `chain_lock_overlay.gd`, `rescue_bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
 - **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`, `ice_kingdom_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `rescue_prison.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -51,7 +51,8 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
-- **Category Chain Lock Feature Complete:** `chain_lock_count` (`1..3`) blocks merging while keeping dragging & physics active; full 4-word category pops send energy trails that decrement counters (`3->2->1->0`) across Ocean/Fire(Molten Stone)/Ice/Heaven styles; `LevelSolver._validate_chain_dependencies` rejects deadlocks/cycles; Level 21 introduces Chain Lock cleanly; `in_progress_board` persistence preserved across pause/resume.
+- **Elemental Animal Rescue Mechanic Complete:** Selected levels (`L31..2350`) spawn a transparent elemental prison (`RescueBubbleEntity` + `rescue_prison.gdshader`) containing the live theme-matched `MascotDisplay` (same-kingdom fallback if missing), bottom countdown badge, Voronoi fracture progression, Ocean/Fire(Molten Energy even on Molten Stone levels)/Ice/Heaven shatter + species escape arc, HUD `RescueObjectiveBar`, L31 `rescue_intro` tutorial, `rescue_stats` (`total_rescued`, `+25` coin first-clear bonus), `32/32` headless test suites + `2,350/2,350` solver + 30 FPS Movie Maker showcase.
+- `772138c`: **Category Chain Lock Feature Complete:** `chain_lock_count` (`1..3`) blocks merging while keeping dragging & physics active; full 4-word category pops send energy trails that decrement counters (`3->2->1->0`) across Ocean/Fire(Molten Stone)/Ice/Heaven styles; `LevelSolver._validate_chain_dependencies` rejects deadlocks/cycles; Level 21 introduces Chain Lock cleanly; `in_progress_board` persistence preserved across pause/resume.
 - `level_rebalance_2350`: **611-Category / 3,099-Word Database & 2,350-Level Difficulty Rebalance** (`category_word_catalog.json`, `624` used category IDs / `614` titles / `3,101` unique words in `levels.json`, tiered Easy/Medium pacing, <=16 active bubbles via wave staging, `20/20` headless test suites + `2,350/2,350` solver + `3,951/3,951` `test_level_balance.gd` + visual contact sheet).
 - `ice_mascots_5_of_8`: **5/8 Ice Kingdom 3D Mascots Complete** (`Baby Penguin`, `Arctic Fox`, `Seal Pup`, `Snowy Owl Chick`, `Baby Reindeer` via `MascotCatalog`/`MascotDisplay`/shader `14..18`; remaining 3 quota-blocked at HTTP 429; `14/14` suites passed + `25.33s` Movie Maker showcase).
 - `4cf81d8`: **8/8 Ice Kingdom Animated Environments Complete** (`Frost Valley` through `Eternal Winter` via `IceKingdomEnv` + `ice_kingdom_env.gdshader` modes `0..7`; `13/13` suites passed, `103/103` Ice expansion checks + `24.13s` Movie Maker showcase).

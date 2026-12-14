@@ -1520,6 +1520,7 @@ func show_mechanic_intro_modal(kind: String) -> void:
 		"frozen": "Frozen Bubbles",
 		"locked": "Locked Bubbles",
 		"chain_lock": "Chain Lock",
+		"rescue_intro": "Animal Rescue",
 		"hidden": "Hidden Bubbles",
 		"scrambled": "Scrambled Bubbles",
 	}
@@ -1527,6 +1528,7 @@ func show_mechanic_intro_modal(kind: String) -> void:
 		"frozen": "Ice-coated bubbles cannot move or merge yet.\nComplete valid merges on the board to crack the ice!",
 		"locked": "Padlocked bubbles unlock automatically as you complete categories on the board.",
 		"chain_lock": "Chained bubbles show how many other categories you must complete before they unlock!",
+		"rescue_intro": "Complete full 4-word categories on the board to break the prison and rescue the trapped animal!",
 		"hidden": "Mystery '?' bubbles keep their word secret until you advance merges or reveal them!",
 		"scrambled": "Scrambled letters hide the word until you start forming its category.",
 	}
@@ -1651,6 +1653,7 @@ func show_profile_modal() -> void:
 	var lvl: int = int(gm.call("get_current_level_number")) if gm != null else 1
 	var done: int = int(gm.call("get_completed_count")) if gm != null else 0
 	var cats: int = (gm.call("get_discovered_categories") as Array).size() if gm != null else 0
+	var rescued_cnt: int = int(gm.call("get_total_animals_rescued")) if gm != null and gm.has_method("get_total_animals_rescued") else 0
 	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
 	var spin_ready: bool = bool(gm.call("is_daily_spin_ready")) if gm != null else false
 
@@ -1670,7 +1673,7 @@ func show_profile_modal() -> void:
 
 	tray_col.add_child(UITheme.make_icon("res://assets/textures/icon_home_feature_card.png", Vector2(72, 72)))
 	tray_col.add_child(UITheme.make_label("Explorer: %s" % uid, 17, UITheme.COL_AQUA_GLASS.lightened(0.28), 2))
-	tray_col.add_child(UITheme.make_label("Current Level: %d\nLevels Cleared: %d\nCategories Collected: %d" % [lvl, done, cats], 15, UITheme.COL_OFFWHITE, 1))
+	tray_col.add_child(UITheme.make_label("Current Level: %d\nLevels Cleared: %d\nCategories Collected: %d\nAnimals Rescued: %d" % [lvl, done, cats, rescued_cnt], 15, UITheme.COL_OFFWHITE, 1))
 
 	var spin_btn := UITheme.make_button("Daily Spin  NEW!" if spin_ready else "Daily Spin", "gold", Vector2(226, 50), 17, 24)
 	spin_btn.name = "DailySpinButton"

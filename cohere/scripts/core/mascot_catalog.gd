@@ -574,6 +574,36 @@ static func get_mascot_id_for_theme(theme_dict: Dictionary) -> String:
 	return DEFAULT_MASCOT_ID
 
 
+static func is_mascot_asset_ready(mascot_id: String) -> bool:
+	if not has_mascot(mascot_id):
+		return false
+	var m := get_mascot(mascot_id)
+	var textures: Dictionary = m.get("textures", {})
+	var idle_p := str(textures.get("idle", ""))
+	return idle_p != "" and ResourceLoader.exists(idle_p)
+
+
+static func get_rescue_mascot_id_for_theme(theme_dict: Dictionary) -> String:
+	## Resolves the rescue animal for a theme:
+	## 1. Uses the theme's own mascot when implemented and texture-ready.
+	## 2. Otherwise falls back to a completed mascot from the same kingdom.
+	## 3. Otherwise falls back safely to the approved default mascot (never missing/invisible).
+	var preferred := get_mascot_id_for_theme(theme_dict)
+	var explicit_id := str(theme_dict.get("mascot_id", ""))
+	if explicit_id != "" and preferred == explicit_id and is_mascot_asset_ready(preferred):
+		return preferred
+	var tid := str(theme_dict.get("id", ""))
+	for m in all_mascots():
+		if str(m["theme_id"]) == tid and is_mascot_asset_ready(str(m["id"])):
+			return str(m["id"])
+	var kingdom := str(theme_dict.get("kingdom", "ocean"))
+	for m in all_mascots():
+		var mid := str(m["id"])
+		if str(m.get("kingdom", "")) == kingdom and is_mascot_asset_ready(mid):
+			return mid
+	return DEFAULT_MASCOT_ID
+
+
 static func load_pose_texture(mascot_id: String, pose: String = "idle") -> Texture2D:
 	var m := get_mascot(mascot_id)
 	var mid := str(m["id"])

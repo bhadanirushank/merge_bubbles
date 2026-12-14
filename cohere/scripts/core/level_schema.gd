@@ -70,6 +70,38 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 	if goal <= 0:
 		goal = sets_out.size()
 
+	# Normalize extensible Elemental Animal Rescue objective block
+	var rescue_raw: Variant = raw.get("rescue", {})
+	var rescue_targets: Array[Dictionary] = []
+	var rescue_enabled: bool = false
+	if rescue_raw is Dictionary:
+		var rdict: Dictionary = rescue_raw
+		rescue_enabled = bool(rdict.get("enabled", false))
+		var raw_targets: Variant = rdict.get("targets", [])
+		if raw_targets is Array:
+			for rt in raw_targets:
+				if rt is Dictionary:
+					var rtd: Dictionary = rt
+					var req_cats: int = int(rtd.get("required_categories", rtd.get("required", 1)))
+					rescue_targets.append({
+						"id": str(rtd.get("id", "rescue_%d" % (rescue_targets.size() + 1))),
+						"required_categories": req_cats,
+						"mascot_id": str(rtd.get("mascot_id", "")),
+					})
+		if rescue_enabled and rescue_targets.is_empty():
+			var fallback_req: int = int(rdict.get("required_categories", rdict.get("required", 1)))
+			rescue_targets.append({
+				"id": "rescue_1",
+				"required_categories": fallback_req,
+				"mascot_id": str(rdict.get("mascot_id", "")),
+			})
+		elif not rescue_targets.is_empty() and not rdict.has("enabled"):
+			rescue_enabled = true
+	var rescue_out := {
+		"enabled": rescue_enabled and not rescue_targets.is_empty(),
+		"targets": rescue_targets,
+	}
+
 	var raw_tut_id: String = str(raw.get("tutorial_id", ""))
 	if raw_tut_id == "" and level_id == 2:
 		raw_tut_id = "contextual_idle"
@@ -91,6 +123,7 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 		"sets": sets_out,
 		"waves": waves_out,
 		"modifiers": modifiers_out,
+		"rescue": rescue_out,
 	}
 
 

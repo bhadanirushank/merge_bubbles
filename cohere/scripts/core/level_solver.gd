@@ -89,6 +89,20 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 		if cl_raw < 0 or cl_raw > 3:
 			errors.append("Invalid chain_lock_count=%d on '%s' in level %d (must be 0..3)" % [cl_raw, str(mk), int(level["id"])])
 
+	# Validate Elemental Animal Rescue targets (count, positive range, <= achievable goal)
+	var rescue_cfg: Dictionary = level.get("rescue", {"enabled": false, "targets": []})
+	if bool(rescue_cfg.get("enabled", false)):
+		var rtargets: Array = rescue_cfg.get("targets", [])
+		if rtargets.is_empty():
+			errors.append("Level %d enables rescue with 0 targets" % int(level["id"]))
+		for rt_raw in rtargets:
+			var rt: Dictionary = rt_raw
+			var rreq: int = int(rt.get("required_categories", 0))
+			if rreq <= 0:
+				errors.append("Level %d rescue target '%s' requires positive category count (got %d)" % [int(level["id"]), str(rt.get("id", "")), rreq])
+			elif rreq > int(level["goal"]):
+				errors.append("Level %d rescue target '%s' requires %d categories > level goal %d" % [int(level["id"]), str(rt.get("id", "")), rreq, int(level["goal"])])
+
 	if not errors.is_empty():
 		return _result(false, errors, 0, 0)
 
@@ -126,6 +140,8 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 		errors.append("Level %d ended with status '%s' (%d/%d cleared, %d moves left)" % [
 			int(level["id"]), str(board["status"]), int(board["cleared"]), int(board["goal"]), int(board["moves"])
 		])
+	elif not MergeRuleEngine.is_all_rescued(board):
+		errors.append("Level %d ended won without completing rescue objectives" % int(level["id"]))
 
 	for w in board["waves"]:
 		var wd: Dictionary = w

@@ -40,6 +40,23 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 			"released": false,
 		})
 
+	var rescue_spec: Dictionary = level.get("rescue", {"enabled": false, "targets": []})
+	var rescue_targets: Array = []
+	var rescue_enabled: bool = bool(rescue_spec.get("enabled", false))
+	if rescue_enabled:
+		for t_raw in rescue_spec.get("targets", []):
+			var td: Dictionary = t_raw
+			var req_c: int = maxi(int(td.get("required_categories", 1)), 1)
+			rescue_targets.append({
+				"id": str(td.get("id", "rescue_%d" % (rescue_targets.size() + 1))),
+				"required": req_c,
+				"remaining": req_c,
+				"rescued": false,
+				"mascot_id": str(td.get("mascot_id", "")),
+			})
+		if rescue_targets.is_empty():
+			rescue_enabled = false
+
 	var board := {
 		"level_id": int(level["id"]),
 		"level_name": str(level["name"]),
@@ -61,6 +78,10 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 		"word_to_set": word_to_set,
 		"waves": waves,
 		"modifiers": level["modifiers"].duplicate(true),
+		"rescue": {
+			"enabled": rescue_enabled,
+			"targets": rescue_targets,
+		},
 		"hint_charges": int(level["hint_charges"]),
 		"tutorial_id": str(level.get("tutorial_id", "")),
 		"mechanic_intro": str(level.get("mechanic_intro", "")),
@@ -234,13 +255,17 @@ static func resolve_category_pop(board: Dictionary, bubble_id: int) -> Dictionar
 	# Tick modifiers (frozen thaw, locked unlock, hidden reveal, chain_lock countdown) on category pop
 	_tick_modifiers_on_pop(next, events, bubble_id)
 
+	# Tick Elemental Animal Rescue objectives once per popped category
+	_tick_rescue_on_pop(next, events, bubble_id)
+
 	# Release any newly unlocked waves
 	var wave_events: Array = _release_eligible_waves(next)
 	for wev in wave_events:
 		events.append(wev)
 
 	# Check win first (beats out-of-moves if final pop completed on 0 moves!)
-	if int(next["cleared"]) >= int(next["goal"]):
+	# Rescue levels require BOTH all categories cleared AND all rescue animals freed.
+	if int(next["cleared"]) >= int(next["goal"]) and is_all_rescued(next):
 		next["status"] = "won"
 		events.append({"type": "won"})
 	else:
@@ -451,6 +476,47 @@ static func is_chain_locked(bubble: Dictionary) -> bool:
 	return int(bubble.get("chain_lock_count", 0)) > 0
 
 
+static func is_rescue_enabled(board: Dictionary) -> bool:
+	var r: Dictionary = board.get("rescue", {})
+	return bool(r.get("enabled", false)) and not (r.get("targets", []) as Array).is_empty()
+
+
+static func is_all_rescued(board: Dictionary) -> bool:
+	if not is_rescue_enabled(board):
+		return true
+	var r: Dictionary = board.get("rescue", {})
+	for t_raw in r.get("targets", []):
+		var t: Dictionary = t_raw
+		if not bool(t.get("rescued", false)) or int(t.get("remaining", 0)) > 0:
+			return false
+	return true
+
+
+static func get_rescue_summary(board: Dictionary) -> Dictionary:
+	if not is_rescue_enabled(board):
+		return {"enabled": false, "total": 0, "rescued_count": 0, "min_remaining": 0, "all_rescued": true, "targets": []}
+	var r: Dictionary = board.get("rescue", {})
+	var tlist: Array = r.get("targets", [])
+	var done := 0
+	var min_rem := 999
+	for t_raw in tlist:
+		var t: Dictionary = t_raw
+		if bool(t.get("rescued", false)) and int(t.get("remaining", 0)) <= 0:
+			done += 1
+		else:
+			min_rem = mini(min_rem, int(t.get("remaining", 0)))
+	if min_rem == 999:
+		min_rem = 0
+	return {
+		"enabled": true,
+		"total": tlist.size(),
+		"rescued_count": done,
+		"min_remaining": min_rem,
+		"all_rescued": done >= tlist.size(),
+		"targets": tlist,
+	}
+
+
 static func is_interactable(bubble: Dictionary) -> bool:
 	var form: String = str(bubble.get("form", "word"))
 	if form == "category_pop" or form == "subcat_transform":
@@ -544,13 +610,52 @@ static func _tick_modifiers_on_pop(board: Dictionary, events: Array, source_bubb
 
 
 static func _evaluate_failure_if_needed(board: Dictionary, events: Array) -> void:
-	if int(board["cleared"]) >= int(board["goal"]):
+	if int(board["cleared"]) >= int(board["goal"]) and is_all_rescued(board):
 		return
 	if _has_pending_pop(board):
 		return
 	if int(board["moves"]) <= 0:
 		board["status"] = "failed"
 		events.append({"type": "failed", "cause": "out_of_moves"})
+
+
+static func _tick_rescue_on_pop(board: Dictionary, events: Array, source_bubble_id: int = -1) -> void:
+	if not is_rescue_enabled(board):
+		return
+	var r: Dictionary = board["rescue"]
+	var targets: Array = r["targets"]
+	for i in targets.size():
+		var t: Dictionary = targets[i]
+		var prev: int = int(t.get("remaining", 0))
+		if bool(t.get("rescued", false)) or prev <= 0:
+			continue
+		var nxt: int = maxi(prev - 1, 0)
+		t["remaining"] = nxt
+		if nxt == 0:
+			t["rescued"] = true
+			targets[i] = t
+			events.append({
+				"type": "animal_rescued",
+				"target_id": str(t["id"]),
+				"from_count": prev,
+				"to_count": 0,
+				"required": int(t.get("required", 1)),
+				"mascot_id": str(t.get("mascot_id", "")),
+				"source_bubble_id": source_bubble_id,
+			})
+		else:
+			targets[i] = t
+			events.append({
+				"type": "rescue_decremented",
+				"target_id": str(t["id"]),
+				"from_count": prev,
+				"to_count": nxt,
+				"required": int(t.get("required", 1)),
+				"mascot_id": str(t.get("mascot_id", "")),
+				"source_bubble_id": source_bubble_id,
+			})
+	r["targets"] = targets
+	board["rescue"] = r
 
 
 static func _has_pending_pop(board: Dictionary) -> bool:
@@ -658,6 +763,7 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 		"word_to_set": board["word_to_set"].duplicate(true),
 		"waves": waves_copy,
 		"modifiers": board["modifiers"].duplicate(true),
+		"rescue": (board.get("rescue", {"enabled": false, "targets": []}) as Dictionary).duplicate(true),
 		"hint_charges": int(board["hint_charges"]),
 		"tutorial_id": str(board.get("tutorial_id", "")),
 		"mechanic_intro": str(board.get("mechanic_intro", "")),

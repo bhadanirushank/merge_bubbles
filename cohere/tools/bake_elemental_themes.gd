@@ -516,8 +516,9 @@ func _run() -> void:
 
 	var shader_cache := {}
 	for j in jobs:
-		# Protect the redesigned Fire assets from the legacy fallback shader.
-		if str(j["id"]).begins_with("fire_"):
+		# Protect redesigned Fire & completed Ice Kingdom assets from the legacy fallback shader.
+		var tid_guard: String = str(j["id"])
+		if tid_guard.begins_with("fire_") or tid_guard in ["ice_frost_valley", "ice_crystal_woods", "ice_glacier_palace"]:
 			continue
 		var sh_src: String = str(j["shader"])
 		if not shader_cache.has(sh_src):

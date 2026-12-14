@@ -14,6 +14,7 @@ var _starfield: ColorRect
 var _star_mat: ShaderMaterial
 var _ember_env: EmberValleyEnv
 var _fire_env: FireKingdomEnv
+var _ice_env: IceKingdomEnv
 
 var _board_layer: CanvasLayer
 var _board_controller: BoardController
@@ -75,6 +76,10 @@ func _build_layers() -> void:
 	_fire_env = FireKingdomEnv.new()
 	_fire_env.name = "FireKingdomEnv"
 	_bg_layer.add_child(_fire_env)
+
+	_ice_env = IceKingdomEnv.new()
+	_ice_env.name = "IceKingdomEnv"
+	_bg_layer.add_child(_ice_env)
 
 	# 1b. Background Focus Dim Scrim (behind bubbles & HUD banner)
 	_bg_dim_layer = CanvasLayer.new()
@@ -192,6 +197,7 @@ func _apply_theme(theme_id: String) -> void:
 	var k_idx: int = int(t.get("kingdom_index", 0))
 	var is_ember: bool = tid == "fire_ember_valley"
 	var is_fire_exp: bool = FireKingdomEnv.supports_theme(tid)
+	var is_ice_exp: bool = IceKingdomEnv.supports_theme(tid)
 
 	UITheme.set_active_kingdom(kingdom)
 	BubbleEntity.active_kingdom_id = k_idx
@@ -216,6 +222,11 @@ func _apply_theme(theme_id: String) -> void:
 			_fire_env.activate(tid, current_screen)
 		else:
 			_fire_env.deactivate(true)
+	if _ice_env != null:
+		if is_ice_exp:
+			_ice_env.activate(tid, current_screen)
+		else:
+			_ice_env.deactivate(true)
 	if _home_view != null and _home_view.has_method("apply_kingdom_theme"):
 		_home_view.apply_kingdom_theme()
 	if _game_hud != null and _game_hud.has_method("apply_kingdom_theme"):
@@ -228,7 +239,7 @@ func _apply_theme(theme_id: String) -> void:
 	_star_mat.set_shader_parameter("mid_color", t["mid"])
 	_star_mat.set_shader_parameter("glow_color", t["glow"])
 	_star_mat.set_shader_parameter("star_tint", t["stars"])
-	var tx: Texture2D = null if (is_ember or is_fire_exp) else ThemeCatalog.load_background_texture(tid)
+	var tx: Texture2D = null if (is_ember or is_fire_exp or is_ice_exp) else ThemeCatalog.load_background_texture(tid)
 	if tx != null:
 		_star_mat.set_shader_parameter("scene_tex", tx)
 		_star_mat.set_shader_parameter("has_scene_tex", 1.0)
@@ -295,6 +306,8 @@ func show_home() -> void:
 		_ember_env.set_scene_mode("home")
 	if _fire_env != null and _fire_env.is_active():
 		_fire_env.set_scene_mode("home")
+	if _ice_env != null and _ice_env.is_active():
+		_ice_env.set_scene_mode("home")
 	screen_changed.emit(current_screen)
 	if _curtain != null:
 		if _curtain_tween != null and _curtain_tween.is_valid():
@@ -320,6 +333,8 @@ func start_level(index: int) -> void:
 		_ember_env.set_scene_mode("game")
 	if _fire_env != null and _fire_env.is_active():
 		_fire_env.set_scene_mode("game")
+	if _ice_env != null and _ice_env.is_active():
+		_ice_env.set_scene_mode("game")
 
 	_game_hud.apply_safe_area(get_viewport())
 	_board_controller.configure_bounds(_game_hud.get_board_play_rect())

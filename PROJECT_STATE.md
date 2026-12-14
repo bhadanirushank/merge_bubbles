@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-14 (Fire Kingdom 8/8 Mascots Complete)
+**Last Updated:** 2026-12-14 (Ice Kingdom 3/8 Complete; 5/8 Quota-Blocked)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -18,8 +18,8 @@
   - `mascot_catalog.gd` (**14 active mascots:** 6 Ocean + 8 Fire + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
-- **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `molten_stone.gdshader`
+- **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`, `ice_kingdom_env.gd`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -33,7 +33,7 @@
 ## 5. Known Issues & Pending Work
 - **Molten Stone Prototype (Ember Valley Only):** Realistic volcanic basalt stones (`WordObjectProfile`, `molten_stone.gdshader`, stone fusion/scorch/shatter VFX) active strictly for `fire_ember_valley`, pending user review before applying to the remaining 7 Fire themes.
 - **Fire Mascots Complete (`8/8`):** All 8 stylized 3D Fire mascots (`mascot_fire_dragon` through `mascot_fire_solar_bird`) are complete with 5 poses and species-specific animations; Ice (`8`) and Heaven (`8`) themes continue using the Octopus default mascot cleanly until requested.
-- **Fire Kingdom Environments Complete (`8/8` Animated Themes):** Approved `fire_ember_valley` (`EmberValleyEnv`) plus all 7 expansion themes (`fire_molten_caverns` .. `fire_eternal_sun` via `FireKingdomEnv`). Ice/Heaven themes remain at current catalog visuals until requested.
+- **Ice Kingdom Expansion Quota Block (`3/8` Complete, `5/8` Remaining):** `ice_frost_valley`, `ice_crystal_woods`, and `ice_glacier_palace` are complete with `1080x1920` artwork, `540x960` masks, `IceKingdomEnv`, and `ice_kingdom_env.gdshader`. `ice_frozen_falls`, `ice_aurora_lake`, `ice_winter_bloom`, `ice_frost_dragon`, and `ice_eternal_winter` hit `image-generator` **HTTP 429 `RESOURCE_EXHAUSTED`** (resets ~`4h37m` from `2026-12-14T05:25Z`); those 5 retain safe `starfield_bg.gdshader` + catalog fallback without crude placeholders.
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
 - **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
 - **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).
@@ -50,7 +50,8 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
-- `fire_mascots_8_complete`: **8/8 3D Fire Mascots Complete** (`Phoenix`, `Obsidian Wolf`, `Fire Fox`, `Flame Lion`, `Solar Bird` added alongside `Dragon`, `Magma Turtle`, `Salamander`; `12/12` suites passed + `25.33s` Movie Maker showcase).
+- `ice_kingdom_3_of_8`: **3/8 Ice Kingdom Animated Environments Complete** (`Frost Valley`, `Crystal Woods`, `Glacier Palace` via `IceKingdomEnv` + `ice_kingdom_env.gdshader`; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `15.13s` Movie Maker showcase).
+- `d0e4f8a`: **8/8 3D Fire Mascots Complete** (`Phoenix`, `Obsidian Wolf`, `Fire Fox`, `Flame Lion`, `Solar Bird` added alongside `Dragon`, `Magma Turtle`, `Salamander`; `12/12` suites passed + `25.33s` Movie Maker showcase).
 - `5e79225`: **Ember Valley Molten Stone Prototype Complete** (`WordObjectProfile` + `molten_stone.gdshader` + basalt textures + shatter/fusion/rejection VFX; `18/18` suites passed + `15.73s` Movie Maker capture).
 - `4e267a0`: **3/8 3D Fire Mascots Complete** (`Dragon`, `Magma Turtle`, `Salamander` integrated; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `33.33s` Movie Maker showcase).
 - `feea53e`: **All 8 Fire Kingdom Environments Complete** (`12/12` headless suites passed including `test_fire_kingdom_expansion.gd`; `21.13s` 7-theme showcase `.mp4` @ `30 FPS`).

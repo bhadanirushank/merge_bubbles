@@ -11,6 +11,7 @@ extends Control
 signal play_pressed
 signal settings_pressed
 signal gallery_pressed
+signal adventure_map_pressed
 signal lives_pressed
 signal shop_pressed
 signal daily_spin_pressed
@@ -33,6 +34,9 @@ var _gear_btn: Button
 var _play_btn: Button
 var _gal_btn: Button
 var _gal_pill_lbl: Label
+var _map_btn: Button
+var _map_pill: PanelContainer
+var _map_pill_lbl: Label
 var _lb_btn: Button
 var _lb_badge_lbl: Label
 var _lb_lock_ic: TextureRect
@@ -89,6 +93,8 @@ func refresh() -> void:
 		_prof_badge_lbl.text = tr("Hub") if unlocked_social else (tr("Lvl %d") % 21)
 	if _gal_pill_lbl != null:
 		_gal_pill_lbl.text = tr("Gallery")
+	if _map_pill_lbl != null:
+		_map_pill_lbl.text = tr("Map")
 	if _lb_badge_lbl != null:
 		_lb_badge_lbl.text = tr("Rank") if unlocked_social else (tr("Lvl %d") % 21)
 	if _lb_lock_ic != null:
@@ -100,10 +106,10 @@ func apply_kingdom_theme() -> void:
 	var k_idx: int = int(ThemeCatalog.get_kingdom_meta(UITheme.active_kingdom).get("index", 0))
 	if _card_box != null:
 		_card_box.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["tray_bg"], kp["frame_accent"], 16, 2, 4))
-	for pill in [_prof_pill, _h_pill, _c_pill, _gal_pill]:
+	for pill in [_prof_pill, _h_pill, _c_pill, _gal_pill, _map_pill]:
 		if pill != null:
 			pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["light_bg"], kp["pill_border"], 13, 2, 4))
-	for lbl in [_prof_badge_lbl, _hearts_timer_lbl, _coins_lbl, _gal_pill_lbl]:
+	for lbl in [_prof_badge_lbl, _hearts_timer_lbl, _coins_lbl, _gal_pill_lbl, _map_pill_lbl]:
 		if lbl != null:
 			lbl.add_theme_color_override("font_color", kp["light_text"])
 	if _lb_pill != null:
@@ -356,22 +362,42 @@ func _build_ui() -> void:
 	_bottom_margin.add_child(_action_row)
 
 	# Gallery Icon + Pill
-	_gal_btn = _make_transparent_hit_button("GalleryButton", Vector2(82, 84))
+	_gal_btn = _make_transparent_hit_button("GalleryButton", Vector2(72, 82))
 	_gal_btn.pressed.connect(func() -> void: gallery_pressed.emit())
 	_action_row.add_child(_gal_btn)
-	var gal_ic := UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(58, 58))
-	gal_ic.position = Vector2(12, 0)
-	gal_ic.size = Vector2(58, 58)
+	var gal_ic := UITheme.make_icon("res://assets/textures/icon_gallery.png", Vector2(52, 52))
+	gal_ic.position = Vector2(10, 2)
+	gal_ic.size = Vector2(52, 52)
 	_gal_btn.add_child(gal_ic)
 	var gal_pill := PanelContainer.new()
 	_gal_pill = gal_pill
-	gal_pill.position = Vector2(2, 56)
-	gal_pill.size = Vector2(78, 24)
+	gal_pill.position = Vector2(2, 54)
+	gal_pill.size = Vector2(68, 24)
 	gal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gal_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 12, 1, 4))
 	_gal_btn.add_child(gal_pill)
-	_gal_pill_lbl = UITheme.make_label(tr("Gallery"), 12, UITheme.COL_INDIGO_TEXT, 0)
+	_gal_pill_lbl = UITheme.make_label(tr("Gallery"), 11, UITheme.COL_INDIGO_TEXT, 0)
 	gal_pill.add_child(_gal_pill_lbl)
+
+	# Adventure Map Icon + Pill
+	_map_btn = _make_transparent_hit_button("AdventureMapButton", Vector2(72, 82))
+	_map_btn.tooltip_text = "Explore Elemental Kingdoms & 2,350-Level Adventure Map"
+	_map_btn.pressed.connect(func() -> void: adventure_map_pressed.emit())
+	_action_row.add_child(_map_btn)
+	var map_ic_path := "res://assets/textures/map/icon_adventure_map.png" if ResourceLoader.exists("res://assets/textures/map/icon_adventure_map.png") else "res://assets/textures/icon_compass.png"
+	var map_ic := UITheme.make_icon(map_ic_path, Vector2(52, 52))
+	map_ic.position = Vector2(10, 2)
+	map_ic.size = Vector2(52, 52)
+	_map_btn.add_child(map_ic)
+	var map_pill := PanelContainer.new()
+	_map_pill = map_pill
+	map_pill.position = Vector2(2, 54)
+	map_pill.size = Vector2(68, 24)
+	map_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PEARL_WHITE, UITheme.COL_AQUA_GLASS, 12, 1, 4))
+	_map_btn.add_child(map_pill)
+	_map_pill_lbl = UITheme.make_label(tr("Map"), 11, UITheme.COL_INDIGO_TEXT, 0)
+	map_pill.add_child(_map_pill_lbl)
 
 	# Center Primary Play Level Button (~48% screen width)
 	var play_holder := CenterContainer.new()
@@ -486,11 +512,13 @@ func _apply_responsive_layout() -> void:
 		_hero_stage.pivot_offset = _hero_stage.custom_minimum_size * 0.5
 		_hero_stage.scale = Vector2(sc, sc)
 	if _gal_btn != null:
-		_gal_btn.custom_minimum_size = Vector2(68, 80) if compact else Vector2(82, 84)
+		_gal_btn.custom_minimum_size = Vector2(62, 78) if compact else Vector2(72, 82)
+	if _map_btn != null:
+		_map_btn.custom_minimum_size = Vector2(62, 78) if compact else Vector2(72, 82)
 	if _lb_btn != null:
-		_lb_btn.custom_minimum_size = Vector2(68, 80) if compact else Vector2(82, 84)
+		_lb_btn.custom_minimum_size = Vector2(62, 78) if compact else Vector2(72, 82)
 	if _play_btn != null:
-		var w_play := clampf(vis.x * 0.45, 148.0, 290.0)
+		var w_play := clampf(vis.x * 0.40, 146.0, 260.0)
 		_play_btn.custom_minimum_size = Vector2(w_play, clampf(vis.y * 0.072, 56.0, 74.0))
 
 

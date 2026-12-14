@@ -22,6 +22,8 @@ var _board_controller: BoardController
 var _ui_layer: CanvasLayer
 var _splash_view: SplashView
 var _home_view: HomeView
+var _world_map_view: WorldMapView
+var _kingdom_trail_view: KingdomTrailView
 var _game_hud: GameHUD
 var _tutorial_controller: TutorialController
 var _modals: Modals
@@ -34,6 +36,8 @@ var _am: Node
 var _level_active := false
 var _win_flow_busy := false
 var _quit_busy := false
+var _launched_from_map := false
+var _last_completed_for_map := -1
 
 
 func _ready() -> void:
@@ -119,6 +123,16 @@ func _build_layers() -> void:
 	_home_view.visible = false
 	_ui_layer.add_child(_home_view)
 
+	_world_map_view = WorldMapView.new()
+	_world_map_view.name = "WorldMapView"
+	_world_map_view.visible = false
+	_ui_layer.add_child(_world_map_view)
+
+	_kingdom_trail_view = KingdomTrailView.new()
+	_kingdom_trail_view.name = "KingdomTrailView"
+	_kingdom_trail_view.visible = false
+	_ui_layer.add_child(_kingdom_trail_view)
+
 	_game_hud = GameHUD.new()
 	_game_hud.name = "GameHUD"
 	_game_hud.visible = false
@@ -156,11 +170,20 @@ func _connect_signals() -> void:
 	_home_view.play_pressed.connect(_on_home_play_pressed)
 	_home_view.settings_pressed.connect(func() -> void: _modals.show_menu_settings())
 	_home_view.gallery_pressed.connect(func() -> void: _modals.show_gallery_modal())
+	_home_view.adventure_map_pressed.connect(func() -> void: show_world_map())
 	_home_view.lives_pressed.connect(func() -> void: _modals.show_lives_modal())
 	_home_view.shop_pressed.connect(func() -> void: _modals.show_shop_modal())
 	_home_view.daily_spin_pressed.connect(func() -> void: _modals.show_daily_spin_modal())
 	_home_view.profile_pressed.connect(func() -> void: _modals.show_profile_modal())
 	_home_view.leaderboard_pressed.connect(_on_leaderboard_pressed)
+
+	_world_map_view.close_pressed.connect(func() -> void: show_home())
+	_world_map_view.open_trail_requested.connect(func(k_filter: String, focus_lvl: int) -> void:
+		show_kingdom_trail(k_filter, focus_lvl)
+	)
+	_kingdom_trail_view.back_to_world_pressed.connect(func() -> void: show_world_map())
+	_kingdom_trail_view.level_preview_requested.connect(_on_map_level_preview)
+	_kingdom_trail_view.treasure_claim_requested.connect(_on_map_treasure_claim)
 
 	_game_hud.settings_pressed.connect(_on_in_game_settings)
 	_game_hud.coins_pressed.connect(func() -> void: _modals.show_shop_modal())
@@ -188,6 +211,15 @@ func _notification(what: int) -> void:
 		if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 			if str(_board_controller.board.get("status", "")) == "playing":
 				_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _modals != null and _modals.get_open_count() > 0:
+			_modals.close_top()
+		elif current_screen == "kingdom_trail":
+			show_world_map()
+		elif current_screen == "world_map":
+			show_home()
+		elif current_screen == "game":
+			show_kingdom_trail() if _launched_from_map else show_home()
 
 
 func _on_viewport_resized() -> void:
@@ -196,6 +228,10 @@ func _on_viewport_resized() -> void:
 		_star_mat.set_shader_parameter("viewport_size", vis)
 	if _home_view != null:
 		_home_view.apply_safe_area(get_viewport())
+	if _world_map_view != null:
+		_world_map_view.apply_safe_area(get_viewport())
+	if _kingdom_trail_view != null:
+		_kingdom_trail_view.apply_safe_area(get_viewport())
 	if _game_hud != null:
 		_game_hud.apply_safe_area(get_viewport())
 		_board_controller.configure_bounds(_game_hud.get_board_play_rect())
@@ -272,12 +308,10 @@ func _on_modal_count_changed(count: int) -> void:
 	_board_controller.lock_input(bg_blocked or current_screen != "game")
 	if _tutorial_controller != null:
 		_tutorial_controller.set_modal_blocked(bg_blocked or current_screen != "game")
-	if _home_view != null:
-		_home_view.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
-		_home_view.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
-	if _game_hud != null:
-		_game_hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
-		_game_hud.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
+	for view_ctrl in [_home_view, _world_map_view, _kingdom_trail_view, _game_hud]:
+		if view_ctrl != null:
+			view_ctrl.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
+			view_ctrl.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
 
 
 func show_splash(duration_sec: float = 1.35) -> void:
@@ -308,12 +342,17 @@ func show_home() -> void:
 	_level_active = false
 	_win_flow_busy = false
 	_quit_busy = false
+	_launched_from_map = false
 	if _tutorial_controller != null:
 		_tutorial_controller.stop_and_reset()
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = true
 	_home_view.refresh()
+	if _world_map_view != null:
+		_world_map_view.visible = false
+	if _kingdom_trail_view != null:
+		_kingdom_trail_view.visible = false
 	_game_hud.visible = false
 	_board_layer.visible = false
 	_board_controller.lock_input(true)
@@ -334,6 +373,92 @@ func show_home() -> void:
 		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+func show_world_map() -> void:
+	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+		if str(_board_controller.board.get("status", "")) == "playing":
+			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+	current_screen = "world_map"
+	_level_active = false
+	_win_flow_busy = false
+	_quit_busy = false
+	if _tutorial_controller != null:
+		_tutorial_controller.stop_and_reset()
+	_modals.close_all()
+	_splash_view.visible = false
+	_home_view.visible = false
+	_kingdom_trail_view.visible = false
+	_game_hud.visible = false
+	_board_layer.visible = false
+	_board_controller.lock_input(true)
+	_world_map_view.visible = true
+	_world_map_view.apply_safe_area(get_viewport())
+	_world_map_view.refresh()
+	if _star_mat != null:
+		_star_mat.set_shader_parameter("scene_dim", 0.20)
+	screen_changed.emit(current_screen)
+
+
+func show_kingdom_trail(kingdom_filter: String = "all", focus_level: int = -1) -> void:
+	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+		if str(_board_controller.board.get("status", "")) == "playing":
+			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+	current_screen = "kingdom_trail"
+	_level_active = false
+	_win_flow_busy = false
+	_quit_busy = false
+	if _tutorial_controller != null:
+		_tutorial_controller.stop_and_reset()
+	_modals.close_all()
+	_splash_view.visible = false
+	_home_view.visible = false
+	_world_map_view.visible = false
+	_game_hud.visible = false
+	_board_layer.visible = false
+	_board_controller.lock_input(true)
+	_kingdom_trail_view.visible = true
+	_kingdom_trail_view.apply_safe_area(get_viewport())
+	var celeb := _last_completed_for_map
+	_last_completed_for_map = -1
+	_kingdom_trail_view.open_with_state(kingdom_filter, focus_level, celeb)
+	screen_changed.emit(current_screen)
+
+
+func _on_map_level_preview(level_index: int) -> void:
+	_modals.show_map_level_preview(level_index, func(chosen_idx: int) -> void:
+		if _gm != null and int(_gm.call("get_hearts")) <= 0:
+			_modals.show_lives_modal()
+			return
+		_launched_from_map = true
+		start_level(chosen_idx)
+	)
+
+
+func _on_map_treasure_claim(treasure_id: String, origin_pos: Vector2) -> void:
+	if _gm == null:
+		return
+	var tr_spec: Dictionary = MapCatalog.get_treasure_by_id(treasure_id)
+	if tr_spec.is_empty():
+		return
+	if bool(_gm.call("is_treasure_claimed", treasure_id)):
+		_modals.show_toast("%s already opened!" % str(tr_spec["title"]))
+		return
+	if not bool(_gm.call("can_claim_treasure", treasure_id)):
+		_modals.show_toast("Clear Level %d to unlock %s!" % [int(tr_spec["level_num"]), str(tr_spec["title"])])
+		return
+	var res: Dictionary = _gm.call("claim_map_treasure", treasure_id)
+	if bool(res.get("ok", false)):
+		if _am != null:
+			_am.call("play_sfx", "coin")
+		if _fx_overlay != null:
+			_fx_overlay.spawn_coin_fly(origin_pos, Vector2(get_viewport().get_visible_rect().size.x - 60.0, 44.0), 6)
+		var reward_desc := "+%d Coins" % int(tr_spec["coins"])
+		if str(tr_spec.get("booster", "")) != "" and int(tr_spec.get("booster_amount", 0)) > 0:
+			reward_desc += " & +%d %s" % [int(tr_spec["booster_amount"]), str(tr_spec["booster"]).capitalize()]
+		_modals.show_toast("%s: %s!" % [str(tr_spec["title"]), reward_desc])
+		if _kingdom_trail_view != null and _kingdom_trail_view.visible:
+			_kingdom_trail_view.refresh()
+
+
 func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	current_screen = "game"
 	_level_active = true
@@ -344,6 +469,10 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = false
+	if _world_map_view != null:
+		_world_map_view.visible = false
+	if _kingdom_trail_view != null:
+		_kingdom_trail_view.visible = false
 	_game_hud.visible = true
 	_board_layer.visible = true
 	if _star_mat != null:
@@ -579,6 +708,8 @@ func _on_level_won(coin_reward: int) -> void:
 
 	var lvl_idx: int = _board_controller.level_index
 	var lvl_num: int = lvl_idx + 1
+	_last_completed_for_map = lvl_num
+	var was_from_map := _launched_from_map
 	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num}
 
 	var show_win := func() -> void:
@@ -595,19 +726,25 @@ func _on_level_won(coin_reward: int) -> void:
 				return
 			var next_idx: int = int(_gm.call("get_current_level_index")) if _gm != null else mini(lvl_idx + 1, LevelRepository.count() - 1)
 			var unlocked_theme: Dictionary = win_res.get("unlocked_theme", {})
+			var continue_after_win := func() -> void:
+				if not is_instance_valid(self):
+					return
+				if was_from_map:
+					_launched_from_map = false
+					show_kingdom_trail("all", next_idx + 1)
+				else:
+					start_level(next_idx)
 			if not unlocked_theme.is_empty():
-				var tid: String = str(unlocked_theme.get("id", ""))
 				var tk: String = str(unlocked_theme.get("kingdom", "ocean"))
 				var prev_k: String = ParticleManager.active_kingdom
 				ParticleManager.set_active_kingdom(tk)
 				_fx_overlay.spawn_bubble_fountain(get_viewport().get_visible_rect().size * Vector2(0.5, 0.42), 28)
 				ParticleManager.set_active_kingdom(prev_k)
 				_modals.show_theme_unlock_modal(unlocked_theme, func() -> void:
-					if is_instance_valid(self):
-						start_level(next_idx)
+					continue_after_win.call()
 				)
 			else:
-				start_level(next_idx)
+				continue_after_win.call()
 		)
 
 	var unlocked_booster: Dictionary = win_res.get("unlocked_booster", {})

@@ -37,6 +37,12 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"by_species": {},
 			"rewarded_levels": {},
 		},
+		"map_state": {
+			"claimed_treasures": {},
+			"seen_territory_unlocks": {ThemeCatalog.DEFAULT_THEME_ID: true},
+			"last_scroll_level": 1,
+			"last_kingdom_filter": "all",
+		},
 		"in_progress_board": {},
 		"settings": {
 			"music": true,
@@ -164,6 +170,8 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 			"rewarded_levels": rew_lvls,
 		}
 
+	out["last_daily_spin_unix"] = maxi(int(raw.get("last_daily_spin_unix", 0)), 0)
+
 	if raw.get("in_progress_board") is Dictionary:
 		out["in_progress_board"] = (raw["in_progress_board"] as Dictionary).duplicate(true)
 
@@ -175,7 +183,36 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		out["settings"]["language"] = Localization.normalize_language_name(str(s.get("language", "English")))
 		out["settings"]["tap_assist"] = bool(s.get("tap_assist", false))
 
-	out["last_daily_spin_unix"] = maxi(int(raw.get("last_daily_spin_unix", 0)), 0)
+	var ms_seen := {ThemeCatalog.DEFAULT_THEME_ID: true}
+	for st_id in (out["seen_theme_unlocks"] as Array):
+		ms_seen[str(st_id)] = true
+	if raw.get("map_state") is Dictionary:
+		var ms: Dictionary = raw["map_state"]
+		var cl_tr := {}
+		if ms.get("claimed_treasures") is Dictionary:
+			for tk in (ms["claimed_treasures"] as Dictionary).keys():
+				if bool((ms["claimed_treasures"] as Dictionary)[tk]):
+					cl_tr[str(tk)] = true
+		if ms.get("seen_territory_unlocks") is Dictionary:
+			for uk in (ms["seen_territory_unlocks"] as Dictionary).keys():
+				if bool((ms["seen_territory_unlocks"] as Dictionary)[uk]):
+					ms_seen[ThemeCatalog.migrate_theme_id(str(uk))] = true
+		var kf := str(ms.get("last_kingdom_filter", "all"))
+		if not (kf in ["all", "ocean", "fire", "ice", "heaven"]):
+			kf = "all"
+		out["map_state"] = {
+			"claimed_treasures": cl_tr,
+			"seen_territory_unlocks": ms_seen,
+			"last_scroll_level": clampi(int(ms.get("last_scroll_level", int(out["current_level_index"]) + 1)), 1, MapCatalog.TOTAL_CAMPAIGN_LEVELS),
+			"last_kingdom_filter": kf,
+		}
+	else:
+		out["map_state"] = {
+			"claimed_treasures": {},
+			"seen_territory_unlocks": ms_seen,
+			"last_scroll_level": clampi(int(out["current_level_index"]) + 1, 1, MapCatalog.TOTAL_CAMPAIGN_LEVELS),
+			"last_kingdom_filter": "all",
+		}
 	var uid: String = str(raw.get("user_id", "COH-10042"))
 	out["user_id"] = uid if uid != "" else "COH-10042"
 	return out

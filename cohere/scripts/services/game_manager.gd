@@ -8,6 +8,7 @@ signal boosters_changed
 signal theme_changed(theme_id: String)
 signal settings_changed
 signal progression_changed
+signal map_state_changed
 
 const REVIVE_COIN_COST := 1500
 const BOOSTER_COIN_COST := 1200
@@ -239,6 +240,125 @@ func get_total_animals_rescued() -> int:
 	return 0
 
 
+func is_level_completed(level_num: int) -> bool:
+	var completed: Variant = state.get("completed_levels", {})
+	if completed is Dictionary:
+		return bool((completed as Dictionary).get(str(level_num), false))
+	return false
+
+
+func get_highest_unlocked_index() -> int:
+	return clampi(maxi(int(state.get("highest_unlocked_index", 0)), get_current_level_index()), 0, maxi(LevelRepository.count() - 1, 0))
+
+
+func is_level_unlocked(level_index: int) -> bool:
+	return level_index >= 0 and level_index <= get_highest_unlocked_index()
+
+
+func get_map_state() -> Dictionary:
+	var raw: Variant = state.get("map_state", {})
+	if raw is Dictionary:
+		return (raw as Dictionary).duplicate(true)
+	return {"claimed_treasures": {}, "seen_territory_unlocks": {ThemeCatalog.DEFAULT_THEME_ID: true}, "last_scroll_level": 1, "last_kingdom_filter": "all"}
+
+
+func is_treasure_claimed(treasure_id: String) -> bool:
+	var ms: Dictionary = state.get("map_state", {})
+	var claimed: Variant = ms.get("claimed_treasures", {})
+	if claimed is Dictionary:
+		return bool((claimed as Dictionary).get(treasure_id, false))
+	return false
+
+
+func can_claim_treasure(treasure_id: String) -> bool:
+	var tr_spec: Dictionary = MapCatalog.get_treasure_by_id(treasure_id)
+	if tr_spec.is_empty():
+		return false
+	if is_treasure_claimed(treasure_id):
+		return false
+	return is_level_completed(int(tr_spec["level_num"]))
+
+
+func claim_map_treasure(treasure_id: String) -> Dictionary:
+	if not can_claim_treasure(treasure_id):
+		return {"ok": false}
+	var tr_spec: Dictionary = MapCatalog.get_treasure_by_id(treasure_id)
+	var ms: Dictionary = state.get("map_state", {"claimed_treasures": {}, "seen_territory_unlocks": {}, "last_scroll_level": 1, "last_kingdom_filter": "all"})
+	var claimed: Dictionary = ms.get("claimed_treasures", {})
+	claimed[treasure_id] = true
+	ms["claimed_treasures"] = claimed
+	state["map_state"] = ms
+
+	var coin_amt: int = int(tr_spec.get("coins", 0))
+	if coin_amt > 0:
+		state["coins"] = get_coins() + coin_amt
+		coins_changed.emit(get_coins())
+	var bst_kind: String = str(tr_spec.get("booster", ""))
+	var bst_amt: int = int(tr_spec.get("booster_amount", 0))
+	if bst_kind != "" and bst_amt > 0:
+		state["unlocked_boosters"][bst_kind] = true
+		state["boosters"][bst_kind] = get_booster_charges(bst_kind) + bst_amt
+		boosters_changed.emit()
+
+	map_state_changed.emit()
+	flush_save()
+	return {"ok": true, "treasure": tr_spec}
+
+
+func has_seen_territory_unlock(theme_id: String) -> bool:
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	var ms: Dictionary = state.get("map_state", {})
+	var seen: Variant = ms.get("seen_territory_unlocks", {})
+	if seen is Dictionary:
+		return bool((seen as Dictionary).get(canonical, false))
+	return canonical == ThemeCatalog.DEFAULT_THEME_ID
+
+
+func mark_territory_unlock_seen(theme_id: String) -> void:
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	var ms: Dictionary = state.get("map_state", {"claimed_treasures": {}, "seen_territory_unlocks": {}, "last_scroll_level": 1, "last_kingdom_filter": "all"})
+	var seen: Dictionary = ms.get("seen_territory_unlocks", {})
+	if not bool(seen.get(canonical, false)):
+		seen[canonical] = true
+		ms["seen_territory_unlocks"] = seen
+		state["map_state"] = ms
+		map_state_changed.emit()
+		flush_save()
+
+
+func set_last_map_position(level_num: int, kingdom_filter: String = "all") -> void:
+	var ms: Dictionary = state.get("map_state", {"claimed_treasures": {}, "seen_territory_unlocks": {}, "last_scroll_level": 1, "last_kingdom_filter": "all"})
+	ms["last_scroll_level"] = clampi(level_num, 1, MapCatalog.TOTAL_CAMPAIGN_LEVELS)
+	if kingdom_filter in ["all", "ocean", "fire", "ice", "heaven"]:
+		ms["last_kingdom_filter"] = kingdom_filter
+	state["map_state"] = ms
+	flush_save()
+
+
+func get_kingdom_map_progress(kingdom: String) -> Dictionary:
+	var territories := MapCatalog.get_territories_for_kingdom(kingdom)
+	var unlocked_terr := 0
+	var total_levels := 0
+	var completed_levels := 0
+	var completed_dict: Dictionary = state.get("completed_levels", {})
+	for terr in territories:
+		if is_theme_unlocked(str(terr["id"])):
+			unlocked_terr += 1
+		var sl: int = int(terr["start_level"])
+		var el: int = int(terr["end_level"])
+		total_levels += (el - sl + 1)
+		for ln in range(sl, el + 1):
+			if completed_dict.has(str(ln)):
+				completed_levels += 1
+	return {
+		"kingdom": kingdom,
+		"territories_total": territories.size(),
+		"territories_unlocked": unlocked_terr,
+		"levels_total": total_levels,
+		"levels_completed": completed_levels,
+	}
+
+
 func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 	var level_num: int = level_index + 1
 	var completed: Dictionary = state.get("completed_levels", {})
@@ -272,11 +392,11 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 				coin_reward += rescue_bonus_coins
 
 	var total_levels: int = LevelRepository.count()
-	if level_index + 1 < total_levels:
-		state["current_level_index"] = level_index + 1
-	else:
-		state["current_level_index"] = total_levels - 1
-	state["highest_unlocked_index"] = maxi(int(state["highest_unlocked_index"]), int(state["current_level_index"]))
+	var next_frontier: int = mini(level_index + 1, total_levels - 1) if total_levels > 0 else 0
+	var prev_highest: int = int(state.get("highest_unlocked_index", 0))
+	var prev_cur: int = int(state.get("current_level_index", 0))
+	state["highest_unlocked_index"] = maxi(prev_highest, next_frontier)
+	state["current_level_index"] = maxi(maxi(prev_cur, next_frontier), int(state["highest_unlocked_index"]))
 
 	# Check booster unlock milestones
 	var unlocked_reward: Dictionary = {}

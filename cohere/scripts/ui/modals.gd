@@ -31,6 +31,16 @@ func has_open_modal() -> bool:
 	return not _stack.is_empty()
 
 
+func get_open_count() -> int:
+	return _stack.size()
+
+
+func get_top_card() -> Control:
+	if _stack.is_empty():
+		return null
+	return _stack.back().get("card") as Control
+
+
 func close_top() -> void:
 	if _stack.is_empty():
 		return
@@ -1689,6 +1699,137 @@ func show_profile_modal() -> void:
 	ok.pressed.connect(func() -> void: close_top())
 	body.add_child(ok)
 	spin_btn.grab_focus()
+
+
+func show_map_level_preview(level_index: int, on_play: Callable) -> void:
+	if _prevent_duplicate_open("map_level_preview"):
+		return
+	var level_num := level_index + 1
+	var gm := get_node_or_null("/root/GameManager")
+	var meta := LevelRepository.get_level_map_summary(level_index)
+	var terr := MapCatalog.get_territory_for_level(level_num)
+	var completed := gm != null and bool(gm.call("is_level_completed", level_num))
+	var unlocked := gm == null or bool(gm.call("is_level_unlocked", level_index))
+
+	var dlg := _push_card(tr("Level %d") % level_num, 366.0, true, Callable(), "map_level_preview")
+	var body: VBoxContainer = dlg["body"]
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UITheme.make_tray_style(20))
+	body.add_child(card)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 14)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_theme_constant_override("margin_bottom", 12)
+	card.add_child(pad)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pad.add_child(vb)
+
+	var top_hb := HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 10)
+	vb.add_child(top_hb)
+
+	var thumb := TextureRect.new()
+	thumb.custom_minimum_size = Vector2(64, 82)
+	thumb.texture = MapCatalog.load_territory_map_texture(str(terr["id"]), true)
+	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	top_hb.add_child(thumb)
+
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_col.add_theme_constant_override("separation", 3)
+	top_hb.add_child(info_col)
+
+	var terr_lbl := UITheme.make_label("%s (%s)" % [str(terr["name"]), str(terr["kingdom"]).capitalize()], 16, UITheme.COL_PEARL_GOLD, 1)
+	terr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info_col.add_child(terr_lbl)
+
+	var stats_lbl := UITheme.make_label("Categories: %d  •  Moves: %d" % [int(meta.get("goal", 1)), int(meta.get("moves", 20))], 13, UITheme.COL_OFFWHITE, 1)
+	stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info_col.add_child(stats_lbl)
+
+	if completed:
+		var rep_lbl := UITheme.make_label(tr("Cleared — Replayable (no duplicate milestone reward)"), 11, Color("#7BFFB5"), 0)
+		rep_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rep_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_col.add_child(rep_lbl)
+
+	# Objective badges matching actual level configuration & player's selected theme rescue mascot
+	var has_chain := bool(meta.get("has_chain_lock", false))
+	var has_rescue := bool(meta.get("has_rescue", false))
+	if has_chain or has_rescue:
+		var obj_box := VBoxContainer.new()
+		obj_box.add_theme_constant_override("separation", 5)
+		vb.add_child(obj_box)
+		if has_chain:
+			var cl_row := HBoxContainer.new()
+			cl_row.add_theme_constant_override("separation", 8)
+			obj_box.add_child(cl_row)
+			cl_row.add_child(UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(20, 20)))
+			var cl_txt := UITheme.make_label("Chain Lock Challenge (%d chained words)" % maxi(int(meta.get("chain_count", 1)), 1), 13, Color("#FFD280"), 1)
+			cl_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cl_row.add_child(cl_txt)
+		if has_rescue:
+			var sel_tid := str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+			var r_mid := MascotCatalog.get_rescue_mascot_id_for_theme(ThemeCatalog.get_theme(sel_tid))
+			var r_name := str(MascotCatalog.get_mascot(r_mid).get("name", "Animal"))
+			var rs_row := HBoxContainer.new()
+			rs_row.add_theme_constant_override("separation", 8)
+			obj_box.add_child(rs_row)
+			var m_ic := TextureRect.new()
+			m_ic.custom_minimum_size = Vector2(24, 24)
+			m_ic.texture = MascotCatalog.load_portrait_texture(r_mid)
+			m_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			m_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			rs_row.add_child(m_ic)
+			var req_r := maxi(int(meta.get("rescue_required", 1)), 1)
+			var rs_txt := UITheme.make_label("Rescue %s (Complete %d %s)" % [r_name, req_r, "category" if req_r == 1 else "categories"], 13, Color("#8DF7FF"), 1)
+			rs_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			rs_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rs_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rs_row.add_child(rs_txt)
+
+	# Available boosters strip
+	if gm != null:
+		var bst_row := HBoxContainer.new()
+		bst_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		bst_row.add_theme_constant_override("separation", 8)
+		vb.add_child(bst_row)
+		for bk in ["link", "lightbulb", "compass"]:
+			var unl := bool(gm.call("is_booster_unlocked", bk))
+			var chg := int(gm.call("get_booster_charges", bk))
+			var bpill := PanelContainer.new()
+			bpill.custom_minimum_size = Vector2(88, 30)
+			bpill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#123952") if unl else Color("#1D2430"), Color("#4CE4DC") if unl else Color("#53617A"), 12, 1))
+			bst_row.add_child(bpill)
+			var bl := UITheme.make_label("%s %s" % [bk.capitalize(), ("x%d" % chg) if unl else "Locked"], 10, Color.WHITE if unl else Color("#8D99AE"), 0)
+			bpill.add_child(bl)
+
+	if unlocked:
+		var play_btn := UITheme.make_button(tr("Play Level %d") % level_num, "framed_green", Vector2(236, 54), 19, 27)
+		play_btn.name = "PreviewPlayLevelButton"
+		play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		play_btn.pressed.connect(func() -> void:
+			close_top()
+			if on_play.is_valid():
+				on_play.call(level_index)
+		)
+		body.add_child(play_btn)
+		play_btn.grab_focus()
+	else:
+		var req_lvl := level_num - 1
+		var lock_lbl := UITheme.make_label(tr("Complete Level %d first to unlock this level!") % req_lvl, 14, UITheme.COL_CORAL_PINK, 1)
+		lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(lock_lbl)
+
+	var close_btn := UITheme.make_button(tr("Close"), "lavender", Vector2(180, 44), 16, 22)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.pressed.connect(func() -> void: close_top())
+	body.add_child(close_btn)
 
 
 class _CurvedArrow extends Control:

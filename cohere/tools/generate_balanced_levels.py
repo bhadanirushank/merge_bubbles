@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Generates the rebalanced 2,350-level Merge Bubbles catalog (cohere/data/levels/levels.json)
+from cohere/data/levels/category_word_catalog.json.
+
+Guarantees:
+- Smooth progressive difficulty from L1..2350 with periodic breathing levels
+- Tiered vocabulary accessibility:
+    L1..50: 100% easy everyday words
+    L51..250: ~85% easy / ~15% medium
+    L251..1000: ~75% easy / ~25% medium
+    L1001..2350: ~65% easy / ~35% medium
+- Zero intra-level semantic ambiguity (exclusive_group + conflict_groups + shared-word check)
+- Staged wave drops capping simultaneous active bubbles <= 16 for clear phone legibility
+- Guaranteed deadlock-free modifier placement & fair solver-backed move budgets:
+    moves = (3 * num_categories) + extra_moves
+- Exact compatibility with L1..L3 automated physics/tutorial/rules tests
+"""
+
+import json
+import os
+import random
+from collections import Counter, defaultdict
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "data", "levels"))
+CATALOG_PATH = os.path.join(DATA_DIR, "category_word_catalog.json")
+LEVELS_OUT = os.path.join(DATA_DIR, "levels.json")
+
+
+def _sublist_4(words, offset, used_words_lower):
+    """Deterministically pick 4 clean words from a category's pool avoiding used_words_lower."""
+    n = len(words)
+    avail = [words[(offset + i) % n] for i in range(n) if words[(offset + i) % n].lower() not in used_words_lower]
+    if len(avail) < 4:
+        return None
+    return avail[:4]
+
+
+def _pick_category_combo(
+    cat,
+    word_use_counts,
+    used_words_lower,
+    seen_combo_sigs,
+    level_id,
+    rng,
+):
+    """Pick the least-used valid 4-word combination from `cat`."""
+    words = cat["words"]
+    n = len(words)
+    if n == 4:
+        if any(w.lower() in used_words_lower for w in words):
+            return None
+        return list(words)
+
+    candidates = []
+    # Try deterministic offsets prioritizing least-used words and unseen 4-word signatures
+    for start in range(n):
+        avail = [w for w in (words[start:] + words[:start]) if w.lower() not in used_words_lower]
+        if len(avail) < 4:
+            continue
+        # Sort candidate words stably by (use_count, shifted_idx) so every word gets cycled
+        ranked = sorted(
+            [(word_use_counts[w.lower()], i, w) for i, w in enumerate(avail)],
+            key=lambda t: (t[0], t[1]),
+        )
+        pick = [t[2] for t in ranked[:4]]
+        sig = (cat["id"], tuple(sorted(w.lower() for w in pick)))
+        last_seen = seen_combo_sigs.get(sig, -9999)
+        reuse_penalty = 1000 if (level_id - last_seen) < 45 else 0
+        total_uses = sum(word_use_counts[w.lower()] for w in pick)
+        candidates.append((reuse_penalty, total_uses, rng.random(), pick, sig))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: (x[0], x[1], x[2]))
+    return candidates[0][3]
+
+
+def _handcrafted_early_levels():
+    """
+    Preserves exact compatibility for L1 tutorial, L2 Copper/Bronze/Lemon physics tests,
+    and L3 Pastry->Brioche->Breakfast subcategory lesson while enforcing gentle early pacing.
+    """
+    l1 = {
+        "id": 1,
+        "name": "Level 1",
+        "moves": 30,  # min 18 + 12 extra (very forgiving tutorial)
+        "goal": 6,
+        "streak_required": 5,
+        "streak_bonus": 1,
+        "spend_move_on_invalid": True,
+        "coin_reward": 50,
+        "tutorial_id": "first_merge",
+        "lesson": "",
+        "mechanic_intro": "",
+        "hint_charges": 2,
+        "sets": [
+            {"id": "seasons", "title": "Seasons", "words": ["Spring", "Summer", "Autumn", "Winter"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "ocean", "title": "Ocean Life", "words": ["Whale", "Dolphin", "Coral", "Kelp"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 1},
+            {"id": "bakery", "title": "Bakery", "words": ["Bread", "Muffin", "Bagel", "Scone"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 1},
+            {"id": "sky", "title": "Night Sky", "words": ["Cloud", "Star", "Comet", "Moon"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 1},
+            {"id": "tools", "title": "Workshop", "words": ["Hammer", "Wrench", "Pliers", "Saw"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 2},
+            {"id": "bugs", "title": "Insects", "words": ["Beetle", "Firefly", "Cricket", "Moth"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 2},
+        ],
+        "waves": [
+            {"index": 0, "trigger_pops": 0, "words": ["Spring", "Summer", "Autumn", "Winter"]},
+            {"index": 1, "trigger_pops": 1, "words": ["Whale", "Dolphin", "Coral", "Kelp", "Bread", "Muffin", "Bagel", "Scone", "Cloud", "Star", "Comet", "Moon"]},
+            {"index": 2, "trigger_pops": 2, "words": ["Hammer", "Wrench", "Pliers", "Saw", "Beetle", "Firefly", "Cricket", "Moth"]},
+        ],
+        "modifiers": {},
+    }
+
+    # L2: 4 gentle everyday categories (16 bubbles in Wave 0 — satisfies Copper/Bronze/Lemon & >=16 test checks)
+    l2 = {
+        "id": 2,
+        "name": "Level 2",
+        "moves": 24,  # min 12 + 12 extra
+        "goal": 4,
+        "streak_required": 5,
+        "streak_bonus": 1,
+        "spend_move_on_invalid": True,
+        "coin_reward": 50,
+        "seed": 1002,
+        "tutorial_id": "contextual_idle",
+        "lesson": "",
+        "mechanic_intro": "",
+        "hint_charges": 2,
+        "sets": [
+            {"id": "metals", "title": "Metals", "words": ["Copper", "Bronze", "Silver", "Gold"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "citrus", "title": "Citrus", "words": ["Lemon", "Lime", "Grapefruit", "Tangerine"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "camping", "title": "Camping", "words": ["Tent", "Lantern", "Compass", "Trail"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "gems", "title": "Gemstones", "words": ["Ruby", "Sapphire", "Emerald", "Pearl"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+        ],
+        "waves": [
+            {"index": 0, "trigger_pops": 0, "words": ["Copper", "Bronze", "Silver", "Gold", "Lemon", "Lime", "Grapefruit", "Tangerine", "Tent", "Lantern", "Compass", "Trail", "Ruby", "Sapphire", "Emerald", "Pearl"]},
+        ],
+        "modifiers": {},
+    }
+
+    # L3: Gentle Subcategory tutorial (3 categories = 12 words total, down from 40)
+    l3 = {
+        "id": 3,
+        "name": "Level 3",
+        "moves": 19,  # min 9 + 10 extra
+        "goal": 3,
+        "streak_required": 5,
+        "streak_bonus": 1,
+        "spend_move_on_invalid": True,
+        "coin_reward": 50,
+        "seed": 1003,
+        "tutorial_id": "subcategories",
+        "lesson": "",
+        "mechanic_intro": "subcategories",
+        "hint_charges": 2,
+        "sets": [
+            {"id": "baking_sub", "title": "Pastry", "words": ["Flour", "Sugar", "Butter", "Yeast"], "required_size": 4, "is_subcategory": True, "spawn_word": "Brioche", "spawn_set": "breakfast", "wave": 0},
+            {"id": "breakfast", "title": "Breakfast", "words": ["Brioche", "Oatmeal", "Pancake", "Waffle"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+            {"id": "colors", "title": "Colors", "words": ["Red", "Blue", "Green", "Yellow"], "required_size": 4, "is_subcategory": False, "spawn_word": "", "spawn_set": "", "wave": 0},
+        ],
+        "waves": [
+            {"index": 0, "trigger_pops": 0, "words": ["Flour", "Sugar", "Butter", "Yeast", "Oatmeal", "Pancake", "Waffle", "Red", "Blue", "Green", "Yellow"]},
+        ],
+        "modifiers": {},
+    }
+    return {1: l1, 2: l2, 3: l3}
+
+
+def _level_profile(lid):
+    """
+    Returns (num_categories, medium_fraction, extra_moves, mod_plan_list, tutorial_id, mechanic_intro)
+    following the smooth progression curve with periodic breathing/recovery stages.
+    """
+    # Breathing level every 6..7 stages after L15
+    is_breather = (lid >= 18) and (lid % 7 == 0)
+
+    tut_id = ""
+    mech_intro = ""
+    if lid == 5:
+        tut_id = "lightbulb_booster"
+    elif lid == 8:
+        tut_id = "compass_booster"
+    elif lid == 11:
+        tut_id = "frozen_bubbles"
+        mech_intro = "frozen"
+    elif lid == 14:
+        tut_id = "locked_bubbles"
+        mech_intro = "locked"
+    elif lid == 17:
+        tut_id = "hidden_bubbles"
+        mech_intro = "hidden"
+    elif lid == 20:
+        tut_id = "scrambled_bubbles"
+        mech_intro = "scrambled"
+
+    if lid <= 5:
+        n_cats = 2
+        med_frac = 0.0
+        extra = 12 - (lid - 4) * 1  # L4:12, L5:11
+        mods = []
+    elif lid <= 15:
+        n_cats = 3
+        med_frac = 0.0
+        extra = 10 - (lid - 6) // 4  # 10 -> 8
+        mods = []
+        if lid == 11:
+            mods = [("frozen", 1)]
+        elif lid == 14:
+            mods = [("locked", 1)]
+        elif lid in (12, 13):
+            mods = [("frozen", 1)]
+        elif lid == 15:
+            mods = [("locked", 1)]
+    elif lid <= 30:
+        # Smooth ramp from 3 to 4 cats
+        n_cats = 3 if (lid < 20 or is_breather) else 4
+        med_frac = 0.0
+        extra = 9 - (lid - 16) // 6  # 9 -> 7
+        if lid == 17:
+            mods = [("hidden", 1)]
+        elif lid == 20:
+            mods = [("scrambled", 1)]
+        elif is_breather:
+            mods = []
+        else:
+            cycle = ["frozen", "locked", "hidden", "scrambled"]
+            m1 = cycle[(lid - 16) % len(cycle)]
+            mods = [(m1, 1)]
+    elif lid <= 50:
+        n_cats = 4 if (lid <= 38 or is_breather or lid % 2 == 1) else 5
+        med_frac = 0.0  # Keep L1-50 at 100% easy everyday words!
+        extra = 9 - (lid - 31) // 8  # 9 -> 7
+        if is_breather:
+            mods = []
+        else:
+            m_cycle = ["frozen", "locked", "hidden", "scrambled"]
+            mods = [(m_cycle[lid % 4], 1)]
+            if lid >= 42 and lid % 2 == 0:
+                mods.append((m_cycle[(lid + 1) % 4], 1))
+    elif lid <= 250:
+        # 5-6 cats, ~85% easy / ~15% medium (1 medium cat cleanly in most 5-6 cat boards)
+        n_cats = 5 if (is_breather or (lid % 5 in (1, 3) and lid < 150)) else 6
+        if lid > 150 and not is_breather and lid % 3 != 0:
+            n_cats = 6
+        med_frac = 0.15
+        extra = 8 - min(2, (lid - 51) // 80)  # 8 -> 6 (breathers +1)
+        if is_breather:
+            extra += 1
+            mods = [("frozen", 1)] if lid > 100 else []
+        else:
+            m_cycle = ["frozen", "locked", "hidden", "scrambled"]
+            mods = [(m_cycle[lid % 4], 1), (m_cycle[(lid + 2) % 4], 1)]
+            if lid >= 160 and lid % 4 == 0:
+                mods.append(("frozen", 1))
+    elif lid <= 1000:
+        # 7-8 cats, ~75% easy / ~25% medium
+        if is_breather:
+            n_cats = 7
+        else:
+            n_cats = 7 if (lid < 500 and lid % 2 == 1) or (lid >= 500 and lid % 4 == 1) else 8
+        med_frac = 0.25
+        if lid <= 500:
+            extra = 8 if is_breather else (7 - (lid - 251) // 125)  # 7..6..5
+        else:
+            extra = 7 if is_breather else (6 - (lid - 501) // 300)  # 6..5
+        if is_breather:
+            mods = [("hidden", 1)]
+        else:
+            m_cycle = ["frozen", "locked", "hidden", "scrambled"]
+            layers = 2 if (lid >= 400 and lid % 5 == 0) else 1
+            mods = [(m_cycle[lid % 4], layers), (m_cycle[(lid + 1) % 4], 1)]
+            if lid % 3 != 0:
+                mods.append((m_cycle[(lid + 2) % 4], 1))
+    elif lid <= 1500:
+        # 8-10 cats, ~65% easy / ~35% medium
+        if is_breather:
+            n_cats = 8
+        elif lid < 1200:
+            n_cats = 8 if lid % 3 == 1 else 9
+        else:
+            n_cats = 9 if lid % 3 != 0 else 10
+        med_frac = 0.35
+        extra = 7 if is_breather else (6 - (lid - 1001) // 250)  # 6..5..4
+        if is_breather:
+            mods = [("scrambled", 1)]
+        else:
+            m_cycle = ["frozen", "locked", "hidden", "scrambled"]
+            mods = [
+                ("frozen", 2 if lid % 4 == 0 else 1),
+                ("locked", 1),
+                (m_cycle[(lid + 2) % 4], 1),
+            ]
+            if n_cats >= 9 and lid % 2 == 0:
+                mods.append((m_cycle[(lid + 3) % 4], 1))
+    else:
+        # 1501..2350: 9-12 cats, ~65% easy / ~35% medium
+        if is_breather:
+            n_cats = 9
+        elif lid < 1850:
+            n_cats = 9 + (lid % 2)  # 9-10
+        elif lid < 2150:
+            n_cats = 10 + (lid % 2)  # 10-11
+        else:
+            n_cats = 11 if lid % 3 != 0 else 12  # 11-12
+        if lid == 2350:
+            n_cats = 12  # Epic finale
+        med_frac = 0.35
+        extra = 6 if is_breather else (5 if lid < 2000 else 4)
+        if lid % 100 == 0 or lid == 2350:
+            extra = max(extra, 5)
+        if is_breather:
+            mods = [("hidden", 1), ("scrambled", 1)]
+        else:
+            mods = [
+                ("frozen", 2 if lid % 3 == 0 else 1),
+                ("locked", 1),
+                ("hidden", 1),
+                ("scrambled", 1),
+            ]
+
+    return n_cats, med_frac, max(4, extra), mods, tut_id, mech_intro
+
+
+def _assign_waves(sets_list):
+    """
+    Stages sets into waves so active bubble count on the 540x960 phone board never exceeds 16.
+    """
+    n = len(sets_list)
+    if n <= 4:
+        for s in sets_list:
+            s["wave"] = 0
+        w0_words = [w for s in sets_list for w in s["words"]]
+        return [{"index": 0, "trigger_pops": 0, "words": w0_words}]
+
+    # Wave 0 holds 3 sets for 5-cat boards, or 4 sets (16 bubbles) for 6..12-cat boards
+    w0_count = 3 if n == 5 else 4
+    waves_sets = [sets_list[:w0_count]]
+    rem = sets_list[w0_count:]
+
+    # Remaining waves release 2 sets (or 3 only on final remainder of 3 if <=16 cap holds)
+    idx = 0
+    while idx < len(rem):
+        chunk = rem[idx:idx + 2]
+        waves_sets.append(chunk)
+        idx += 2
+
+    # Build wave dicts with triggers spaced cleanly: w0 at 0, w1 at 2, w2 at 4, w3 at 6...
+    waves = []
+    for wi, grp in enumerate(waves_sets):
+        trig = 0 if wi == 0 else wi * 2
+        # Ensure trigger is always strictly < total sets so it releases cleanly before win!
+        trig = min(trig, n - len(grp))
+        w_words = []
+        for s in grp:
+            s["wave"] = wi
+            w_words.extend(s["words"])
+        waves.append({"index": wi, "trigger_pops": trig, "words": w_words})
+    return waves
+
+
+def _assign_modifiers(sets_list, mod_plan, rng):
+    """
+    Applies modifiers strictly safely:
+    - Never put frozen or locked on the first 2 sets of Wave 0 (guarantees immediate moves & thaw)
+    - Never put frozen or locked on the final wave (prevents un-thawable leftover word)
+    - At most 1 modified word per set
+    """
+    if not mod_plan:
+        return {}
+
+    max_wave = max(s["wave"] for s in sets_list)
+    modifiers = {}
+    used_sets = set()
+
+    for m_kind, layers in mod_plan:
+        eligible = []
+        for idx, s in enumerate(sets_list):
+            if s["id"] in used_sets:
+                continue
+            # Keep first 2 Wave-0 sets completely clean for instant readability & thawing
+            if idx < 2:
+                continue
+            # Frozen/locked only safe when at least 1 set pops AFTER wave unlocks or on intermediate sets before final wave finishes
+            if m_kind in ("frozen", "locked") and max_wave > 0 and s["wave"] == max_wave and len([x for x in sets_list if x["wave"] == max_wave]) < 2:
+                continue
+            eligible.append(s)
+
+        if not eligible:
+            # Fallback for hidden/scrambled on single-wave 3-set boards (idx >= 2)
+            eligible = [s for idx, s in enumerate(sets_list) if idx >= 2 and s["id"] not in used_sets]
+        if not eligible:
+            continue
+
+        chosen_set = eligible[rng.randrange(len(eligible))]
+        used_sets.add(chosen_set["id"])
+        target_word = chosen_set["words"][rng.randrange(len(chosen_set["words"]))]
+
+        entry = {"kind": m_kind}
+        if m_kind == "frozen":
+            entry["frozen_layers"] = layers
+        elif m_kind == "locked":
+            entry["locked"] = True
+        elif m_kind == "hidden":
+            entry["hidden"] = True
+        elif m_kind == "scrambled":
+            entry["scrambled"] = True
+        modifiers[target_word] = entry
+
+    return modifiers
+
+
+def generate_all():
+    with open(CATALOG_PATH, "r", encoding="utf-8") as f:
+        catalog = json.load(f)
+
+    categories = catalog["categories"]
+    rng = random.Random(20261214)
+
+    cat_last_level = defaultdict(lambda: -9999)
+    cat_use_counts = Counter()
+    word_use_counts = Counter()
+    seen_combo_sigs = {}
+
+    handcrafted = _handcrafted_early_levels()
+    # Record early handcrafted usage so stats track honestly
+    for lid in (1, 2, 3):
+        for s in handcrafted[lid]["sets"]:
+            for w in s["words"]:
+                word_use_counts[w.lower()] += 1
+
+    levels = []
+    easy_cats = [c for c in categories if c["tier"] == "easy"]
+    med_cats = [c for c in categories if c["tier"] == "medium"]
+
+    for lid in range(1, 2351):
+        if lid in handcrafted:
+            levels.append(handcrafted[lid])
+            continue
+
+        n_cats, med_frac, extra_moves, mod_plan, tut_id, mech_intro = _level_profile(lid)
+        n_med = int(round(n_cats * med_frac))
+        if med_frac > 0.0 and n_med == 0 and n_cats >= 5:
+            n_med = 1
+        n_easy = n_cats - n_med
+
+        chosen_sets = []
+        used_cids = set()
+        used_excl_groups = set()
+        used_cgs = set()
+        used_words_lower = set()
+
+        def pick_from_pool(pool, count):
+            picked = 0
+            # Sort candidates by (cooldown_penalty, least_used_cat, unseen_words_bonus, rand)
+            scored = []
+            for cat in pool:
+                cid = cat["id"]
+                if cid in used_cids:
+                    continue
+                if cat["exclusive_group"] in used_excl_groups:
+                    continue
+                if any(cg in used_cgs for cg in cat["conflict_groups"]):
+                    continue
+                gap = lid - cat_last_level[cid]
+                cooldown = 18 if lid <= 50 else 30
+                cool_pen = max(0, cooldown - gap) * 100
+                min_w_use = min(word_use_counts[w.lower()] for w in cat["words"])
+                zero_words = -sum(1 for w in cat["words"] if word_use_counts[w.lower()] == 0) * 5
+                scored.append((cool_pen, min_w_use, cat_use_counts[cid], zero_words, rng.random(), cat))
+
+            scored.sort(key=lambda t: (t[0], t[1], t[2], t[3], t[4]))
+
+            for _, _, _, _, _, cat in scored:
+                if picked >= count:
+                    break
+                cid = cat["id"]
+                if cat["exclusive_group"] in used_excl_groups:
+                    continue
+                if any(cg in used_cgs for cg in cat["conflict_groups"]):
+                    continue
+
+                combo = _pick_category_combo(cat, word_use_counts, used_words_lower, seen_combo_sigs, lid, rng)
+                if combo is None:
+                    continue
+
+                # Commit category + words into this level
+                used_cids.add(cid)
+                used_excl_groups.add(cat["exclusive_group"])
+                used_cgs.update(cat["conflict_groups"])
+                for w in combo:
+                    used_words_lower.add(w.lower())
+                    word_use_counts[w.lower()] += 1
+                cat_last_level[cid] = lid
+                cat_use_counts[cid] += 1
+                seen_combo_sigs[(cid, tuple(sorted(w.lower() for w in combo)))] = lid
+
+                chosen_sets.append({
+                    "id": cid,
+                    "title": cat["title"],
+                    "words": combo,
+                    "required_size": 4,
+                    "is_subcategory": False,
+                    "spawn_word": "",
+                    "spawn_set": "",
+                    "wave": 0,
+                    "tier": cat["tier"],
+                })
+                picked += 1
+            return picked
+
+        p_med = pick_from_pool(med_cats, n_med)
+        p_easy = pick_from_pool(easy_cats, n_easy + (n_med - p_med))
+        if len(chosen_sets) < n_cats:
+            pick_from_pool(categories, n_cats - len(chosen_sets))
+
+        assert len(chosen_sets) == n_cats, f"Level {lid} short on sets: {len(chosen_sets)}/{n_cats}"
+
+        # Put easy sets near Wave 0 so onboarding wave reads crisp & approachable immediately
+        chosen_sets.sort(key=lambda s: (0 if s["tier"] == "easy" else 1, rng.random()))
+        for s in chosen_sets:
+            s.pop("tier", None)
+
+        waves = _assign_waves(chosen_sets)
+        modifiers = _assign_modifiers(chosen_sets, mod_plan, rng)
+        min_moves = n_cats * 3
+        total_moves = min_moves + extra_moves
+
+        levels.append({
+            "id": lid,
+            "name": f"Level {lid}",
+            "moves": total_moves,
+            "goal": n_cats,
+            "streak_required": 5,
+            "streak_bonus": 1,
+            "spend_move_on_invalid": True,
+            "coin_reward": 50 + (min(lid // 100, 10) * 5),
+            "tutorial_id": tut_id,
+            "lesson": "",
+            "mechanic_intro": mech_intro,
+            "hint_charges": 2,
+            "sets": chosen_sets,
+            "waves": waves,
+            "modifiers": modifiers,
+        })
+
+    # Write final compact+readable levels.json
+    payload = {"version": 2, "levels": levels}
+    with open(LEVELS_OUT, "w", encoding="utf-8") as f:
+        json.dump(payload, f, separators=(",", ":"), ensure_ascii=True)
+
+    # Emit exact generation metrics
+    all_used_cats = {s["id"] for lvl in levels for s in lvl["sets"]}
+    all_used_titles = {s["title"] for lvl in levels for s in lvl["sets"]}
+    all_used_words = {w.lower() for lvl in levels for s in lvl["sets"] for w in s["words"]}
+    print(f"GENERATED {len(levels)} levels -> {LEVELS_OUT}")
+    print(f"Catalog coverage: used_categories={len(all_used_cats)} unique_titles={len(all_used_titles)} unique_words={len(all_used_words)}")
+    for check_id in (1, 2, 3, 5, 10, 15, 25, 40, 50, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2250, 2350):
+        lvl = levels[check_id - 1]
+        max_wave_words = max(sum(len(w["words"]) for w in lvl["waves"][:1]), max(len(w["words"]) for w in lvl["waves"]))
+        print(f"  L{check_id:04d}: cats={len(lvl['sets']):2d} words={sum(len(s['words']) for s in lvl['sets']):2d} min={len(lvl['sets'])*3:2d} moves={lvl['moves']:2d} waves={len(lvl['waves'])} mods={len(lvl['modifiers'])} tut={lvl['tutorial_id']}")
+
+
+if __name__ == "__main__":
+    generate_all()

@@ -58,6 +58,7 @@ func _run() -> void:
 		return
 
 	# Perform first tutorial drag-and-drop merge using matching pair
+	var moves_before := int(bc.board.get("moves", 0))
 	var pts: Array[Vector2] = bc.get_first_matching_pair_positions()
 	if pts.size() < 2:
 		push_error("Could not find matching pair positions on Level 1")
@@ -78,8 +79,8 @@ func _run() -> void:
 	for _i in 10:
 		await process_frame
 
-	if int(bc.board.get("moves", 0)) != 49:
-		push_error("Expected moves=49 after first valid merge, got %s" % str(bc.board.get("moves")))
+	if int(bc.board.get("moves", 0)) != moves_before - 1:
+		push_error("Expected moves=%d after first valid merge, got %s" % [moves_before - 1, str(bc.board.get("moves"))])
 		quit(1)
 		return
 

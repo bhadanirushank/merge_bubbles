@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-14 (Ice Kingdom Mascots 5/8 Complete; 3/8 Quota-Blocked)
+**Last Updated:** 2026-12-14 (2,350-Level Word Database & Difficulty Rebalance Complete; Ice Mascots 5/8 Quota-Blocked)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -12,7 +12,7 @@
 - **Boot & Screen Coordinator:** `cohere/scripts/main.gd` (`SplashView` -> `HomeView` -> `BoardController` + `GameHUD` + `Modals`)
 - **Services (Autoloads):** `save_manager.gd`, `audio_manager.gd`, `haptic_manager.gd`, `game_manager.gd`
 - **Core Rules & Data (`scripts/core/`):**
-  - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` levels in `data/levels/levels.json`), `level_solver.gd`, `level_schema.gd`
+  - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` balanced levels in `data/levels/levels.json` generated from `611`-category / `3,099`-word `category_word_catalog.json`), `level_solver.gd`, `level_schema.gd`
   - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU)
   - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `glass_orb` on all 29 other themes)
   - `mascot_catalog.gd` (**19 active mascots:** 6 Ocean + 8 Fire + 5 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + Octopus fallback)
@@ -51,6 +51,7 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
+- `level_rebalance_2350`: **611-Category / 3,099-Word Database & 2,350-Level Difficulty Rebalance** (`category_word_catalog.json`, `624` used category IDs / `614` titles / `3,101` unique words in `levels.json`, tiered Easy/Medium pacing, <=16 active bubbles via wave staging, `20/20` headless test suites + `2,350/2,350` solver + `3,951/3,951` `test_level_balance.gd` + visual contact sheet).
 - `ice_mascots_5_of_8`: **5/8 Ice Kingdom 3D Mascots Complete** (`Baby Penguin`, `Arctic Fox`, `Seal Pup`, `Snowy Owl Chick`, `Baby Reindeer` via `MascotCatalog`/`MascotDisplay`/shader `14..18`; remaining 3 quota-blocked at HTTP 429; `14/14` suites passed + `25.33s` Movie Maker showcase).
 - `4cf81d8`: **8/8 Ice Kingdom Animated Environments Complete** (`Frost Valley` through `Eternal Winter` via `IceKingdomEnv` + `ice_kingdom_env.gdshader` modes `0..7`; `13/13` suites passed, `103/103` Ice expansion checks + `24.13s` Movie Maker showcase).
 - `e69d427`: **3/8 Ice Kingdom Animated Environments Complete** (`Frost Valley`, `Crystal Woods`, `Glacier Palace` via `IceKingdomEnv` + `ice_kingdom_env.gdshader`; remaining 5 quota-blocked at HTTP 429; `13/13` suites passed + `15.13s` Movie Maker showcase).

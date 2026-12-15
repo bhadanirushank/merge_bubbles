@@ -9,14 +9,16 @@ signal back_to_world_pressed
 signal level_preview_requested(level_index: int)
 signal treasure_claim_requested(treasure_id: String, world_pos: Vector2)
 
-const ROW_H := 102.0
-const HEADER_H := 156.0
+const ROW_H := 108.0
+const HEADER_H := 124.0
 const SECTION_PAD_TOP := 22.0
-const SECTION_PAD_BOT := 48.0
+const SECTION_PAD_BOT := 66.0
 const NODE_POOL_SIZE := 24
 const TREASURE_POOL_SIZE := 6
 const TERR_POOL_SIZE := 4
 const MAP_ENV_SHADER := preload("res://shaders/map_env.gdshader")
+const TRAIL_PATH_SHADER := preload("res://shaders/map_trail_path.gdshader")
+const SECTION_BG_SHADER := preload("res://shaders/map_section_bg.gdshader")
 
 var _gm: Node
 var _kingdom_filter: String = "all" # "all" | "ocean" | "fire" | "ice" | "heaven"
@@ -44,8 +46,10 @@ var _unlock_sub_lbl: Label
 var _fx: ParticleManager
 
 var _terr_pool: Array[_TerritorySection] = []
+var _terr_header_pool: Array[_TerritoryHeaderCard] = []
 var _node_pool: Array[MapLevelNode] = []
 var _treasure_pool: Array[MapTreasureNode] = []
+var _companion_shadow: Panel
 var _companion: MascotDisplay
 var _travel_active: bool = false
 var _travel_from_lvl: int = -1
@@ -218,16 +222,26 @@ func _build_ui() -> void:
 		_viewport_area.add_child(ts)
 		_terr_pool.append(ts)
 
-	# 2. Visible Winding Path Canvas
+	# 2. Continuous Physical Winding Path Canvas (underneath Territory Headers & 3D Pedestals!)
 	_path_canvas = _TrailPathCanvas.new()
 	_path_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_path_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_path_canvas.z_index = 2
 	_viewport_area.add_child(_path_canvas)
+
+	# 2B. Pooled Territory Banner Cards (sits cleanly ABOVE the path ribbon so road never crosses text!)
+	for i in TERR_POOL_SIZE:
+		var hc := _TerritoryHeaderCard.new()
+		hc.visible = false
+		hc.z_index = 3
+		_viewport_area.add_child(hc)
+		_terr_header_pool.append(hc)
 
 	# 3. Pooled Treasure Chest Nodes
 	for i in TREASURE_POOL_SIZE:
 		var tr := MapTreasureNode.new()
 		tr.visible = false
+		tr.z_index = 4
 		tr.treasure_selected.connect(func(tid: String) -> void:
 			if _drag_total_dist > 10.0:
 				return
@@ -236,10 +250,11 @@ func _build_ui() -> void:
 		_viewport_area.add_child(tr)
 		_treasure_pool.append(tr)
 
-	# 4. Pooled Playable Level Nodes
+	# 4. Pooled 3D Playable Pedestals (above path strip!)
 	for i in NODE_POOL_SIZE:
 		var ln := MapLevelNode.new()
 		ln.visible = false
+		ln.z_index = 5
 		ln.level_selected.connect(func(l_idx: int) -> void:
 			if _drag_total_dist > 10.0:
 				return
@@ -250,12 +265,29 @@ func _build_ui() -> void:
 		_viewport_area.add_child(ln)
 		_node_pool.append(ln)
 
-	# 5. Live Animated Traveling Mascot Companion
+	# 5. Live Animated Traveling Mascot Companion + Ground Contact Shadow
+	_companion_shadow = Panel.new()
+	_companion_shadow.name = "TrailCompanionShadow"
+	_companion_shadow.visible = false
+	_companion_shadow.z_index = 7
+	_companion_shadow.size = Vector2(54, 18)
+	_companion_shadow.pivot_offset = Vector2(27, 9)
+	_companion_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var csh := StyleBoxFlat.new()
+	csh.bg_color = Color(0.01, 0.04, 0.08, 0.42)
+	csh.set_corner_radius_all(12)
+	_companion_shadow.add_theme_stylebox_override("panel", csh)
+	_viewport_area.add_child(_companion_shadow)
+
 	_companion = MascotDisplay.new()
 	_companion.name = "TrailCompanionMascot"
 	_companion.visible = false
 	_companion.z_index = 8
-	_companion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companion.mouse_filter = Control.MOUSE_FILTER_PASS
+	_companion.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			_companion.play_state(&"Happy")
+	)
 	_viewport_area.add_child(_companion)
 	_sync_companion_identity()
 
@@ -264,39 +296,40 @@ func _build_ui() -> void:
 	_fx.z_index = 20
 	add_child(_fx)
 
-	# Floating Top Navigation & Filter Header
+	# Compact Floating Translucent Top Navigation & Kingdom Filter Bar
 	var hud_vbox := VBoxContainer.new()
 	hud_vbox.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hud_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_vbox.z_index = 15
 	add_child(hud_vbox)
 
 	_top_margin = MarginContainer.new()
 	_top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top_margin.add_theme_constant_override("margin_left", 8)
 	_top_margin.add_theme_constant_override("margin_right", 8)
-	_top_margin.add_theme_constant_override("margin_top", 8)
+	_top_margin.add_theme_constant_override("margin_top", 6)
 	hud_vbox.add_child(_top_margin)
 
 	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.03, 0.13, 0.22, 0.90), Color("#46DDD4"), 20, 2, 6))
+	header_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.03, 0.12, 0.21, 0.78), Color("#5CE8DF", 0.90), 18, 2, 5))
 	_top_margin.add_child(header_panel)
 
 	var hdr_pad := MarginContainer.new()
-	hdr_pad.add_theme_constant_override("margin_left", 8)
-	hdr_pad.add_theme_constant_override("margin_right", 8)
-	hdr_pad.add_theme_constant_override("margin_top", 8)
-	hdr_pad.add_theme_constant_override("margin_bottom", 8)
+	hdr_pad.add_theme_constant_override("margin_left", 7)
+	hdr_pad.add_theme_constant_override("margin_right", 7)
+	hdr_pad.add_theme_constant_override("margin_top", 5)
+	hdr_pad.add_theme_constant_override("margin_bottom", 6)
 	header_panel.add_child(hdr_pad)
 
 	var hdr_col := VBoxContainer.new()
-	hdr_col.add_theme_constant_override("separation", 6)
+	hdr_col.add_theme_constant_override("separation", 4)
 	hdr_pad.add_child(hdr_col)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
+	row1.add_theme_constant_override("separation", 5)
 	hdr_col.add_child(row1)
 
-	var back_btn := UITheme.make_button("< World", "violet", Vector2(82, 36), 13, 16)
+	var back_btn := UITheme.make_button("< World", "violet", Vector2(78, 32), 12, 14)
 	back_btn.name = "TrailBackWorldButton"
 	back_btn.pressed.connect(func() -> void:
 		if _gm != null:
@@ -305,7 +338,7 @@ func _build_ui() -> void:
 	)
 	row1.add_child(back_btn)
 
-	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(96, 36), 13, 18)
+	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(92, 32), 12, 16)
 	_current_btn.name = "TrailJumpCurrentButton"
 	_current_btn.pressed.connect(func() -> void:
 		if _kingdom_filter != "all":
@@ -315,28 +348,28 @@ func _build_ui() -> void:
 	)
 	row1.add_child(_current_btn)
 
-	var jump_btn := UITheme.make_button("Territories", "aqua", Vector2(104, 36), 12, 16)
+	var jump_btn := UITheme.make_button("Territories", "aqua", Vector2(98, 32), 12, 14)
 	jump_btn.name = "TrailJumpTerritoryButton"
 	jump_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jump_btn.pressed.connect(_open_jump_picker)
 	row1.add_child(jump_btn)
 
 	var coin_pill := PanelContainer.new()
-	coin_pill.custom_minimum_size = Vector2(78, 36)
-	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#082942"), Color("#FFD96A"), 16, 1, 2))
+	coin_pill.custom_minimum_size = Vector2(74, 32)
+	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFD96A"), 14, 1, 2))
 	row1.add_child(coin_pill)
 	var cr := HBoxContainer.new()
 	cr.alignment = BoxContainer.ALIGNMENT_CENTER
 	cr.add_theme_constant_override("separation", 4)
 	coin_pill.add_child(cr)
-	cr.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(16, 16)))
+	cr.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(15, 15)))
 	_coins_lbl = UITheme.make_label("1500", 12, UITheme.COL_PEARL_GOLD, 1)
 	cr.add_child(_coins_lbl)
 
-	# Filter chips row
+	# Compact segmented elemental filter bar
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_theme_constant_override("separation", 5)
+	row2.add_theme_constant_override("separation", 4)
 	hdr_col.add_child(row2)
 	for fspec in [
 		{"id": "all", "label": "All (30)"},
@@ -346,7 +379,7 @@ func _build_ui() -> void:
 		{"id": "heaven", "label": "Heaven"},
 	]:
 		var fid := str(fspec["id"])
-		var fb := UITheme.make_button(str(fspec["label"]), "violet", Vector2(68, 28), 11, 12)
+		var fb := UITheme.make_button(str(fspec["label"]), "violet", Vector2(64, 24), 11, 10)
 		fb.name = "FilterBtn_%s" % fid
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fb.pressed.connect(func() -> void: set_kingdom_filter(fid))
@@ -496,6 +529,13 @@ func _max_scroll() -> float:
 	return maxf(_total_height - _get_vp_size().y, 0.0)
 
 
+func _get_level_x(level_num: int, vp_w: float) -> float:
+	var amp := clampf(vp_w * 0.23, 72.0, 146.0)
+	var s1 := sin(float(level_num) * 0.68) * 0.78
+	var s2 := sin(float(level_num) * 0.31 + 1.15) * 0.28
+	return clampf(vp_w * 0.5 + (s1 + s2) * amp, 78.0, vp_w - 78.0)
+
+
 func _get_level_world_pos(level_num: int) -> Vector2:
 	var vp_w := _get_vp_size().x
 	var seg := _find_segment_for_level(level_num)
@@ -505,9 +545,7 @@ func _get_level_world_pos(level_num: int) -> Vector2:
 	var yb: float = float(seg["y_bottom"])
 	var local_idx := level_num - sl
 	var y := yb - SECTION_PAD_BOT - ROW_H * 0.5 - float(local_idx) * ROW_H
-	var amp := clampf(vp_w * 0.25, 76.0, 146.0)
-	var x := vp_w * 0.5 + sin(float(level_num) * 0.85) * amp
-	return Vector2(x, y)
+	return Vector2(_get_level_x(level_num, vp_w), y)
 
 
 func _find_segment_for_level(level_num: int) -> Dictionary:
@@ -612,20 +650,30 @@ func _sync_visible() -> void:
 			break
 		vis_segs.append(seg)
 
-	# Bind pooled Territory Backdrops
+	# Bind pooled Territory Backdrops + Header Cards (headers layered above trail path cleanly)
 	for ti in range(_terr_pool.size()):
 		var ts := _terr_pool[ti]
+		var hc := _terr_header_pool[ti]
 		if ti < vis_segs.size():
 			var s := vis_segs[ti]
 			var terr: Dictionary = s["terr"]
 			var tid := str(terr["id"])
 			var unlocked := _gm == null or bool(_gm.call("is_theme_unlocked", tid))
+			var sec_h := float(s["height"])
+			var sec_y := float(s["y_top"]) - _scroll_y
 			ts.visible = true
-			ts.position = Vector2(0.0, float(s["y_top"]) - _scroll_y)
-			ts.size = Vector2(vis.x, float(s["height"]))
-			ts.bind_territory(terr, unlocked)
+			ts.position = Vector2(0.0, sec_y)
+			ts.size = Vector2(vis.x, sec_h)
+			var parallax := clampf(-sec_y / maxf(sec_h, 400.0), -0.35, 1.35) * 0.055
+			ts.bind_territory(terr, unlocked, vis.x, sec_h, parallax)
+
+			hc.visible = true
+			hc.position = Vector2(0.0, sec_y + 16.0)
+			hc.size = Vector2(vis.x, 76.0)
+			hc.bind_header(terr, unlocked)
 		else:
 			ts.visible = false
+			hc.visible = false
 
 	# Collect visible playable levels and treasure milestones across visible segments only
 	var cur_lvl := _get_current_level_num()
@@ -634,7 +682,6 @@ func _sync_visible() -> void:
 
 	var vis_nodes_data: Array[Dictionary] = []
 	var vis_treasures_data: Array[Dictionary] = []
-	var amp := clampf(vis.x * 0.25, 76.0, 146.0)
 
 	for s in vis_segs:
 		var sl: int = int(s["start_level"])
@@ -646,7 +693,7 @@ func _sync_visible() -> void:
 		for l_off in range(idx_min, idx_max + 1):
 			var lnum := sl + l_off
 			var wy := row_base - float(l_off) * ROW_H
-			var wx := vis.x * 0.5 + sin(float(lnum) * 0.85) * amp
+			var wx := _get_level_x(lnum, vis.x)
 			var screen_p := Vector2(wx, wy - _scroll_y)
 			var meta := LevelRepository.get_level_map_summary(lnum - 1)
 			var unlocked := _gm == null or bool(_gm.call("is_level_unlocked", lnum - 1))
@@ -662,7 +709,7 @@ func _sync_visible() -> void:
 			})
 			var tr_spec := MapCatalog.get_treasure_for_level(lnum)
 			if not tr_spec.is_empty():
-				var tr_x := clampf(vis.x * 0.5 - sin(float(lnum) * 0.85) * amp * 0.92, 46.0, vis.x - 46.0)
+				var tr_x := clampf(vis.x * 0.5 - (wx - vis.x * 0.5) * 0.94, 52.0, vis.x - 52.0)
 				vis_treasures_data.append({
 					"spec": tr_spec,
 					"pos": Vector2(tr_x, screen_p.y),
@@ -670,19 +717,19 @@ func _sync_visible() -> void:
 					"claimable": _gm != null and bool(_gm.call("can_claim_treasure", str(tr_spec["id"]))),
 				})
 
-	# Sort ascending by level_num so path lines draw continuously between consecutive nodes
+	# Sort ascending by level_num so path splines render continuously between consecutive nodes
 	vis_nodes_data.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a["level_num"]) < int(b["level_num"])
 	)
 
-	# Bind pooled Level Nodes
+	# Bind pooled 3D Pedestal Level Nodes
 	for ni in range(_node_pool.size()):
 		var ln := _node_pool[ni]
 		if ni < vis_nodes_data.size():
 			var d := vis_nodes_data[ni]
 			var sp: Vector2 = d["pos"]
 			ln.visible = true
-			ln.position = sp - Vector2(46.0, 46.0)
+			ln.position = sp - MapLevelNode.NODE_SIZE * 0.5
 			ln.bind_level(d["meta"], d["terr"], bool(d["unlocked"]), bool(d["completed"]), bool(d["current"]), rescue_mid)
 		else:
 			ln.visible = false
@@ -699,24 +746,35 @@ func _sync_visible() -> void:
 		else:
 			tn.visible = false
 
-	# Path polyline points + unlock status
+	# Continuous Physical Trail Strip
 	if _path_canvas != null:
 		_path_canvas.set_path_nodes(vis_nodes_data)
 
-	# Companion mascot anchored cleanly next to current level (or interpolating along travel arc)
+	# Companion mascot anchored on trail beside current pedestal with ground-contact shadow
 	if _companion != null:
 		var comp_world := _get_level_world_pos(cur_lvl)
+		var lift_h := 0.0
 		if _travel_active:
 			var p0 := _get_level_world_pos(_travel_from_lvl)
 			var p1 := _get_level_world_pos(_travel_to_lvl)
 			comp_world = _eval_species_travel_pos(p0, p1, _travel_t)
+			lift_h = clampf((p0.lerp(p1, _travel_t).y - comp_world.y), 0.0, 32.0)
 		var comp_screen_y := comp_world.y - _scroll_y
 		if comp_screen_y >= -90.0 and comp_screen_y <= vis.y + 90.0:
 			_companion.visible = true
-			var side_dx := -110.0 if comp_world.x >= vis.x * 0.50 else 44.0
-			_companion.position = Vector2(clampf(comp_world.x + side_dx, 8.0, vis.x - 78.0), comp_screen_y - 42.0)
+			var side_dx := -94.0 if comp_world.x >= vis.x * 0.50 else 28.0
+			var cpos := Vector2(clampf(comp_world.x + side_dx, 8.0, vis.x - 78.0), comp_screen_y - 46.0)
+			_companion.position = cpos
+			if _companion_shadow != null:
+				_companion_shadow.visible = true
+				var sh_scale := clampf(1.0 - lift_h / 45.0, 0.55, 1.0)
+				_companion_shadow.scale = Vector2(sh_scale, sh_scale)
+				_companion_shadow.modulate.a = 0.85 * sh_scale
+				_companion_shadow.position = Vector2(cpos.x + 8.0, comp_screen_y + 16.0)
 		else:
 			_companion.visible = false
+			if _companion_shadow != null:
+				_companion_shadow.visible = false
 
 
 func _eval_species_travel_pos(p0: Vector2, p1: Vector2, t: float) -> Vector2:
@@ -794,13 +852,9 @@ func _on_trail_gui_input(event: InputEvent) -> void:
 
 class _TerritorySection extends Control:
 	var _bg_tex: TextureRect
+	var _bg_mat: ShaderMaterial
 	var _env_overlay: ColorRect
 	var _env_mat: ShaderMaterial
-	var _header_pill: PanelContainer
-	var _title_lbl: Label
-	var _sub_lbl: Label
-	var _mascot_badge: TextureRect
-	var _lock_ic: TextureRect
 	var _last_tid: String = ""
 
 	func _init() -> void:
@@ -809,8 +863,11 @@ class _TerritorySection extends Control:
 		_bg_tex = TextureRect.new()
 		_bg_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_bg_tex.stretch_mode = TextureRect.STRETCH_SCALE
 		_bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bg_mat = ShaderMaterial.new()
+		_bg_mat.shader = SECTION_BG_SHADER
+		_bg_tex.material = _bg_mat
 		add_child(_bg_tex)
 
 		_env_overlay = ColorRect.new()
@@ -822,30 +879,42 @@ class _TerritorySection extends Control:
 		_env_overlay.material = _env_mat
 		add_child(_env_overlay)
 
-		var top_fade := ColorRect.new()
-		top_fade.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		top_fade.custom_minimum_size.y = 26.0
-		top_fade.color = Color(0.02, 0.06, 0.10, 0.55)
-		top_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(top_fade)
+	func bind_territory(terr: Dictionary, unlocked: bool, vp_w: float = 540.0, sec_h: float = 960.0, parallax_v: float = 0.0) -> void:
+		var tid := str(terr["id"])
+		var k_idx := int(terr.get("kingdom_index", 0))
+		var mid_col: Color = terr.get("mid", Color("#074E6B"))
+		if tid != _last_tid:
+			_last_tid = tid
+			_bg_tex.texture = MapCatalog.load_territory_map_texture(tid, false)
+		var page_h := maxf(vp_w * 1.7778, 600.0)
+		_bg_mat.set_shader_parameter("section_pages", sec_h / page_h)
+		_bg_mat.set_shader_parameter("parallax_v", parallax_v)
+		_bg_mat.set_shader_parameter("locked_dim", 0.0 if unlocked else 0.58)
+		_bg_mat.set_shader_parameter("seam_fog_color", mid_col.darkened(0.42))
+		_env_mat.set_shader_parameter("kingdom_id", k_idx)
+		_env_mat.set_shader_parameter("locked_dim", 0.0 if unlocked else 0.58)
 
-		var center_hdr := CenterContainer.new()
-		center_hdr.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		center_hdr.offset_top = 18.0
-		center_hdr.offset_bottom = 148.0
-		center_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(center_hdr)
 
+class _TerritoryHeaderCard extends CenterContainer:
+	var _header_pill: PanelContainer
+	var _title_lbl: Label
+	var _sub_lbl: Label
+	var _mascot_badge: TextureRect
+	var _lock_ic: TextureRect
+	var _last_tid: String = ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_header_pill = PanelContainer.new()
-		_header_pill.custom_minimum_size = Vector2(332, 74)
+		_header_pill.custom_minimum_size = Vector2(336, 68)
 		_header_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		center_hdr.add_child(_header_pill)
+		add_child(_header_pill)
 
 		var pad := MarginContainer.new()
 		pad.add_theme_constant_override("margin_left", 14)
 		pad.add_theme_constant_override("margin_right", 14)
-		pad.add_theme_constant_override("margin_top", 8)
-		pad.add_theme_constant_override("margin_bottom", 8)
+		pad.add_theme_constant_override("margin_top", 7)
+		pad.add_theme_constant_override("margin_bottom", 7)
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_header_pill.add_child(pad)
 
@@ -855,7 +924,7 @@ class _TerritorySection extends Control:
 		pad.add_child(row)
 
 		_mascot_badge = TextureRect.new()
-		_mascot_badge.custom_minimum_size = Vector2(46, 46)
+		_mascot_badge.custom_minimum_size = Vector2(44, 44)
 		_mascot_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_mascot_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_mascot_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -879,18 +948,13 @@ class _TerritorySection extends Control:
 		_lock_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(_lock_ic)
 
-	func bind_territory(terr: Dictionary, unlocked: bool) -> void:
+	func bind_header(terr: Dictionary, unlocked: bool) -> void:
 		var tid := str(terr["id"])
-		var k_idx := int(terr.get("kingdom_index", 0))
 		var accent: Color = terr.get("glow", Color("#42D9D0"))
 		var mid_col: Color = terr.get("mid", Color("#074E6B"))
 		if tid != _last_tid:
 			_last_tid = tid
-			_bg_tex.texture = MapCatalog.load_territory_map_texture(tid, false)
 			_mascot_badge.texture = MascotCatalog.load_portrait_texture(str(terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID)))
-		_env_mat.set_shader_parameter("kingdom_id", k_idx)
-		_env_mat.set_shader_parameter("locked_dim", 0.0 if unlocked else 0.62)
-		_bg_tex.modulate = Color(1, 1, 1, 0.90) if unlocked else Color(0.56, 0.62, 0.72, 0.85)
 		_title_lbl.text = str(terr["name"])
 		var kd_name := str(terr["kingdom"]).capitalize()
 		var sl := int(terr["start_level"])
@@ -899,14 +963,21 @@ class _TerritorySection extends Control:
 		_sub_lbl.text = ("%s • Levels %d–%d" % [kd_name, sl, el]) if unlocked else ("%s • Unlock at %d Cleared" % [kd_name, req])
 		_lock_ic.visible = not unlocked
 		_header_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(
-			Color(mid_col.r * 0.45, mid_col.g * 0.45, mid_col.b * 0.55, 0.92) if unlocked else Color(0.11, 0.14, 0.20, 0.92),
+			Color(mid_col.r * 0.45, mid_col.g * 0.45, mid_col.b * 0.55, 0.90) if unlocked else Color(0.11, 0.14, 0.20, 0.92),
 			accent if unlocked else Color("#667794"),
-			20, 2, 6
+			18, 2, 6
 		))
 
 
 class _TrailPathCanvas extends Control:
 	var _nodes: Array[Dictionary] = []
+	var _mat: ShaderMaterial
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mat = ShaderMaterial.new()
+		_mat.shader = TRAIL_PATH_SHADER
+		material = _mat
 
 	func set_path_nodes(nodes: Array[Dictionary]) -> void:
 		_nodes = nodes
@@ -915,6 +986,8 @@ class _TrailPathCanvas extends Control:
 	func _draw() -> void:
 		if _nodes.size() < 2:
 			return
+		var half_w := 24.0
+		var v_accum := 0.0
 		for i in range(_nodes.size() - 1):
 			var a_d := _nodes[i]
 			var b_d := _nodes[i + 1]
@@ -922,13 +995,40 @@ class _TrailPathCanvas extends Control:
 				continue
 			var p0: Vector2 = a_d["pos"]
 			var p1: Vector2 = b_d["pos"]
-			var unlocked := bool(a_d["unlocked"]) and bool(b_d["unlocked"])
-			var mid := (p0 + p1) * 0.5 + Vector2((p1.y - p0.y) * 0.08, 0.0)
-			var dots := 5
-			for s in range(dots):
-				var t := float(s + 1) / float(dots + 1)
+			var terr_a: Dictionary = a_d["terr"]
+			var k_idx := float(terr_a.get("kingdom_index", 0))
+			var unl_f := 1.0 if (bool(a_d["unlocked"]) and bool(b_d["unlocked"])) else 0.0
+			var comp_f := 1.0 if (bool(a_d["completed"]) and bool(b_d["completed"])) else 0.0
+			var vcol := Color(k_idx / 3.0, unl_f, comp_f, 1.0)
+
+			var c1 := p0 + Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
+			var c2 := p1 - Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
+
+			var steps := 10
+			var prev_l := Vector2.ZERO
+			var prev_r := Vector2.ZERO
+			var prev_v := v_accum
+			for s in range(steps + 1):
+				var t := float(s) / float(steps)
 				var u := 1.0 - t
-				var pt := u * u * p0 + 2.0 * u * t * mid + t * t * p1
-				draw_circle(pt, 5.5 if unlocked else 4.5, Color("#FFE285", 0.88) if unlocked else Color(0.45, 0.52, 0.64, 0.45))
-				if unlocked:
-					draw_circle(pt, 2.5, Color(1.0, 0.98, 0.90, 0.92))
+				var pt := u*u*u*p0 + 3.0*u*u*t*c1 + 3.0*u*t*t*c2 + t*t*t*p1
+				var tan_v := 3.0*u*u*(c1 - p0) + 6.0*u*t*(c2 - c1) + 3.0*t*t*(p1 - c2)
+				var tang := tan_v.normalized() if tan_v.length_squared() > 0.001 else Vector2.UP
+				var perp := Vector2(-tang.y, tang.x) * half_w
+				var cur_l := pt - perp
+				var cur_r := pt + perp
+				var cur_v := v_accum + t * p0.distance_to(p1) * 0.028
+				if s > 0:
+					var poly := PackedVector2Array([prev_l, prev_r, cur_r, cur_l])
+					var cols := PackedColorArray([vcol, vcol, vcol, vcol])
+					var uvs := PackedVector2Array([
+						Vector2(0.0, prev_v),
+						Vector2(1.0, prev_v),
+						Vector2(1.0, cur_v),
+						Vector2(0.0, cur_v),
+					])
+					draw_polygon(poly, cols, uvs)
+				prev_l = cur_l
+				prev_r = cur_r
+				prev_v = cur_v
+			v_accum = prev_v

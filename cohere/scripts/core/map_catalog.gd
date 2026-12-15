@@ -10,6 +10,7 @@ extends RefCounted
 const TOTAL_CAMPAIGN_LEVELS := 2350
 const WORLD_MAP_OVERRIDE_PATH := "res://assets/textures/map/world_map_overview.png"
 const TERRITORY_MAP_DIR := "res://assets/textures/map/territories/"
+const PLATFORM_TEX_DIR := "res://assets/textures/map/platforms/"
 const MAX_MAP_TEX_CACHE := 4
 
 const TERRITORY_DESCRIPTIONS := {
@@ -97,14 +98,37 @@ static var _treasures_cache: Array[Dictionary] = []
 static var _treasure_by_level: Dictionary = {}
 static var _tex_lru: Array[String] = []
 static var _tex_cache: Dictionary = {}
+static var _platform_tex_cache: Dictionary = {}
 
 
 static func clear_runtime_caches() -> void:
 	_tex_lru.clear()
 	_tex_cache.clear()
+	_platform_tex_cache.clear()
 	_chronological_cache.clear()
 	_treasures_cache.clear()
 	_treasure_by_level.clear()
+
+
+static func has_platform_art(kingdom: String) -> bool:
+	return ResourceLoader.exists(PLATFORM_TEX_DIR + "%s_completed.png" % kingdom)
+
+
+static func load_platform_texture(kingdom: String, state_key: String) -> Texture2D:
+	var cache_key := "%s:%s" % [kingdom, state_key]
+	if _platform_tex_cache.has(cache_key):
+		return _platform_tex_cache[cache_key] as Texture2D
+	var candidates := PackedStringArray([
+		PLATFORM_TEX_DIR + "%s_%s.png" % [kingdom, state_key],
+		PLATFORM_TEX_DIR + "%s_completed.png" % kingdom,
+	])
+	for p in candidates:
+		if ResourceLoader.exists(p):
+			var tex := ResourceLoader.load(p, "Texture2D", ResourceLoader.CACHE_MODE_REUSE) as Texture2D
+			if tex != null:
+				_platform_tex_cache[cache_key] = tex
+				return tex
+	return null
 
 
 static func has_dedicated_world_map_art() -> bool:

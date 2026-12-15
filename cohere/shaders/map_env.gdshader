@@ -26,7 +26,7 @@ void fragment() {
 	float fx_alpha = 0.0;
 
 	if (kingdom_id == 0) {
-		// Ocean: sunlit caustics + subtle rising micro-bubbles
+		// Ocean: sunlit caustics, rising micro-bubbles & small darting fish silhouettes
 		float ray = pow(max(0.0, sin((uv.x * 7.5 + uv.y * 1.4) + t * 0.45) * 0.5 + 0.5), 4.0);
 		float current = sin(uv.y * 14.0 - t * 1.2 + sin(uv.x * 6.0) * 1.2) * 0.5 + 0.5;
 		fx += vec3(0.28, 0.90, 0.88) * (ray * (1.0 - uv.y * 0.6) * 0.28 + current * 0.08);
@@ -35,10 +35,19 @@ void fragment() {
 			vec2 cell = vec2(fract(0.17 * fi + 0.12), fract(0.29 * fi - t * (0.09 + 0.02 * mod(fi, 3.0))));
 			cell.x += sin(t * 1.4 + fi) * 0.025;
 			float d = length((uv - cell) * vec2(1.0, 1.8));
-			float bub = smoothstep(0.032, 0.014, d) * smoothstep(0.002, 0.016, d);
-			fx += vec3(0.75, 1.0, 0.98) * bub * 0.55;
+			float bub = smoothstep(0.030, 0.014, d) * smoothstep(0.002, 0.016, d);
+			fx += vec3(0.75, 1.0, 0.98) * bub * 0.58;
 		}
-		fx_alpha = 0.34;
+		for (int j = 0; j < 3; j++) {
+			float fj = float(j);
+			float dir = mod(fj, 2.0) < 0.5 ? 1.0 : -1.0;
+			vec2 fp = vec2(fract(0.27 * fj + t * (0.055 + 0.015 * fj) * dir), 0.20 + 0.28 * fj + sin(t * 1.8 + fj) * 0.015);
+			vec2 df = (uv - fp) * vec2(1.0, 2.4);
+			float body = 1.0 - smoothstep(0.010, 0.022, length(vec2(df.x * 0.65, df.y)));
+			float tail = 1.0 - smoothstep(0.006, 0.016, length(df - vec2(-0.022 * dir, 0.0)));
+			fx += vec3(0.95, 0.84, 0.42) * max(body, tail * 0.8) * 0.38;
+		}
+		fx_alpha = 0.36;
 	} else if (kingdom_id == 1) {
 		// Fire: warm volcanic heat shimmer + rising glowing embers
 		float shimmer = sin(uv.x * 16.0 + uv.y * 8.0 - t * 2.2) * 0.5 + 0.5;

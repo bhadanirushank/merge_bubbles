@@ -1,11 +1,14 @@
 class_name MapLevelNode
 extends Control
 
-## Pooled interactive Adventure Trail level node representing one global level (1..2350).
-## Zero allocations on bind(); dynamically reflects completion, current pulse, lock,
-## Chain Lock indicator, Animal Rescue theme-matched mascot preview, and Final Milestone crest.
+## Pooled interactive Adventure Trail 3D stepping-stone level platform (Levels 1..2350).
+## Displays dedicated 3D isometric pedestal art where available (Ocean Kingdom prototype)
+## and multi-layered beveled elemental stone pedestals elsewhere, keeping crisp dynamic
+## typography, zero-allocation pooling, Chain Lock, Animal Rescue bubble, and landmark states.
 
 signal level_selected(level_index: int)
+
+const NODE_SIZE := Vector2(108, 96)
 
 var level_index: int = -1
 var level_num: int = 1
@@ -13,11 +16,15 @@ var is_unlocked: bool = false
 var is_completed: bool = false
 var is_current: bool = false
 var is_finale: bool = false
+var is_landmark: bool = false
 
 var _btn: Button
-var _ring_panel: PanelContainer
-var _num_lbl: Label
+var _floor_shadow: Panel
 var _pulse_ring: Panel
+var _pedestal_tex: TextureRect
+var _ring_panel: PanelContainer
+var _current_arrow: PanelContainer
+var _num_lbl: Label
 var _status_badge: PanelContainer
 var _status_icon: TextureRect
 var _chain_badge: PanelContainer
@@ -30,45 +37,83 @@ var _last_rescue_mid: String = ""
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(92, 92)
-	size = Vector2(92, 92)
+	custom_minimum_size = NODE_SIZE
+	size = NODE_SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
 
 
 func _build_ui() -> void:
+	# Soft grounded contact shadow beneath every 3D pedestal
+	_floor_shadow = Panel.new()
+	_floor_shadow.name = "PedestalShadow"
+	_floor_shadow.position = Vector2(12, 26)
+	_floor_shadow.size = Vector2(84, 58)
+	_floor_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh_sb := StyleBoxFlat.new()
+	sh_sb.bg_color = Color(0.01, 0.04, 0.08, 0.44)
+	sh_sb.set_corner_radius_all(36)
+	sh_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.25)
+	sh_sb.shadow_size = 6
+	sh_sb.shadow_offset = Vector2(0, 4)
+	_floor_shadow.add_theme_stylebox_override("panel", sh_sb)
+	add_child(_floor_shadow)
+
+	# Isometric glowing aurora ellipse hugging current / landmark platforms
 	_pulse_ring = Panel.new()
 	_pulse_ring.name = "CurrentPulseRing"
 	_pulse_ring.visible = false
-	_pulse_ring.position = Vector2(4, 4)
-	_pulse_ring.size = Vector2(84, 84)
-	_pulse_ring.pivot_offset = Vector2(42, 42)
+	_pulse_ring.position = Vector2(2, 14)
+	_pulse_ring.size = Vector2(104, 72)
+	_pulse_ring.pivot_offset = Vector2(52, 36)
 	_pulse_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var p_sb := StyleBoxFlat.new()
 	p_sb.draw_center = false
-	p_sb.border_color = Color("#FFE066")
+	p_sb.border_color = Color("#FFE47A", 0.92)
 	p_sb.set_border_width_all(4)
-	p_sb.set_corner_radius_all(42)
+	p_sb.set_corner_radius_all(46)
+	p_sb.shadow_color = Color("#FFE066", 0.45)
+	p_sb.shadow_size = 8
 	_pulse_ring.add_theme_stylebox_override("panel", p_sb)
 	add_child(_pulse_ring)
 
+	# Dedicated 3D isometric pedestal sprite (Ocean completed / current / locked / landmark)
+	_pedestal_tex = TextureRect.new()
+	_pedestal_tex.name = "PedestalArt"
+	_pedestal_tex.position = Vector2(2, 2)
+	_pedestal_tex.size = Vector2(104, 90)
+	_pedestal_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pedestal_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_pedestal_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pedestal_tex.visible = false
+	add_child(_pedestal_tex)
+
+	# Fallback beveled 3D-extruded stone medallion for kingdoms awaiting dedicated pedestal PNGs
 	_ring_panel = PanelContainer.new()
 	_ring_panel.name = "NodeCircle"
-	_ring_panel.position = Vector2(12, 12)
-	_ring_panel.size = Vector2(68, 68)
+	_ring_panel.position = Vector2(13, 16)
+	_ring_panel.size = Vector2(82, 64)
 	_ring_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ring_panel)
 
-	_num_lbl = UITheme.make_label("1", 20, Color.WHITE, 2)
+	# Dynamic crisp level numeral floating centered on pedestal surface
+	_num_lbl = UITheme.make_label("1", 19, Color.WHITE, 2)
 	_num_lbl.name = "LevelNumberLabel"
-	_ring_panel.add_child(_num_lbl)
+	_num_lbl.position = Vector2(18, 22)
+	_num_lbl.size = Vector2(72, 42)
+	_num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_num_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_num_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.14, 0.22, 0.96))
+	_num_lbl.add_theme_constant_override("outline_size", 5)
+	_num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_num_lbl)
 
-	# Hit button covers the main circular medallion cleanly (passes drags up when trail scrolls)
+	# Interactive hit target spanning full platform footprint
 	_btn = Button.new()
 	_btn.name = "HitButton"
 	_btn.flat = true
-	_btn.position = Vector2(10, 10)
-	_btn.size = Vector2(72, 72)
+	_btn.position = Vector2(8, 8)
+	_btn.size = Vector2(92, 80)
 	_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var empty := StyleBoxEmpty.new()
@@ -80,43 +125,61 @@ func _build_ui() -> void:
 	)
 	add_child(_btn)
 
-	# Bottom-center completion/lock indicator badge
+	# Floating golden "NOW" beacon chevron above Current node
+	_current_arrow = PanelContainer.new()
+	_current_arrow.name = "CurrentBeacon"
+	_current_arrow.visible = false
+	_current_arrow.position = Vector2(38, -14)
+	_current_arrow.size = Vector2(32, 20)
+	_current_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_current_arrow.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#19B86B"), Color("#FFE066"), 10, 2, 3))
+	var arr_lbl := UITheme.make_label("▼", 11, Color("#FFF8D4"), 1)
+	_current_arrow.add_child(arr_lbl)
+	add_child(_current_arrow)
+
+	# Bottom-front integrated status gem (check or lock) nestled on stone front rim
 	_status_badge = PanelContainer.new()
 	_status_badge.name = "StatusBadge"
-	_status_badge.position = Vector2(33, 66)
-	_status_badge.size = Vector2(26, 24)
+	_status_badge.position = Vector2(41, 66)
+	_status_badge.size = Vector2(26, 22)
 	_status_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_status_badge)
 	var s_cc := CenterContainer.new()
 	s_cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_badge.add_child(s_cc)
-	_status_icon = UITheme.make_icon("res://assets/textures/icon_check.png", Vector2(15, 15))
+	_status_icon = UITheme.make_icon("res://assets/textures/icon_check.png", Vector2(14, 14))
 	s_cc.add_child(_status_icon)
 
-	# Upper-left Chain Lock challenge indicator
+	# Upper-left Chain Lock challenge emblem (crisp padlock icon + chain count, zero tofu glyphs)
 	_chain_badge = PanelContainer.new()
 	_chain_badge.name = "ChainBadge"
 	_chain_badge.visible = false
-	_chain_badge.position = Vector2(2, 4)
-	_chain_badge.size = Vector2(30, 24)
+	_chain_badge.position = Vector2(2, 6)
+	_chain_badge.size = Vector2(36, 22)
 	_chain_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chain_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2D213B"), Color("#F5B85B"), 10, 2, 2))
 	add_child(_chain_badge)
-	_chain_lbl = UITheme.make_label("⛓", 11, Color("#FFE299"), 1)
-	_chain_badge.add_child(_chain_lbl)
+	var ch_hb := HBoxContainer.new()
+	ch_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	ch_hb.add_theme_constant_override("separation", 2)
+	ch_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chain_badge.add_child(ch_hb)
+	var ch_ic := UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(11, 11))
+	ch_ic.modulate = Color("#FFD470")
+	ch_hb.add_child(ch_ic)
+	_chain_lbl = UITheme.make_label("2", 11, Color("#FFE299"), 1)
+	ch_hb.add_child(_chain_lbl)
 
-	# Upper-right Animal Rescue indicator showing theme-matched mascot portrait
+	# Upper-right Animal Rescue transparent glass bubble miniature
 	_rescue_badge = PanelContainer.new()
 	_rescue_badge.name = "RescueBadge"
 	_rescue_badge.visible = false
-	_rescue_badge.position = Vector2(58, 0)
-	_rescue_badge.size = Vector2(32, 32)
+	_rescue_badge.position = Vector2(72, 2)
+	_rescue_badge.size = Vector2(34, 34)
 	_rescue_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rescue_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#0D3B54"), Color("#6BE8FF"), 16, 2, 3))
 	add_child(_rescue_badge)
 	var r_wrap := Control.new()
 	r_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r_wrap.custom_minimum_size = Vector2(24, 24)
+	r_wrap.custom_minimum_size = Vector2(26, 26)
 	_rescue_badge.add_child(r_wrap)
 	_rescue_portrait = TextureRect.new()
 	_rescue_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -137,44 +200,98 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 	is_completed = completed
 	is_current = current
 	is_finale = (level_num == MapCatalog.TOTAL_CAMPAIGN_LEVELS)
+	is_landmark = is_finale or (level_num == int(terr.get("end_level", -1)))
 
-	_num_lbl.text = str(level_num)
-	_num_lbl.add_theme_font_size_override("font_size", 15 if level_num >= 1000 else (17 if level_num >= 100 else 20))
-
+	var kd := str(terr.get("kingdom", "ocean"))
 	var glow_col: Color = terr.get("glow", Color("#42D9D0"))
 	var mid_col: Color = terr.get("mid", Color("#074E6B"))
-	var bg_col: Color
-	var border_col: Color
-	var bwidth := 3
 
-	if current:
-		bg_col = Color("#1B8D68")
-		border_col = Color("#FFE066")
-		bwidth = 4
-		_num_lbl.add_theme_color_override("font_color", Color.WHITE)
-	elif completed:
-		bg_col = mid_col.lightened(0.14)
-		border_col = glow_col.lightened(0.22)
-		bwidth = 3
-		_num_lbl.add_theme_color_override("font_color", Color("#F3FFF9"))
-	elif unlocked:
-		bg_col = mid_col
-		border_col = glow_col
-		_num_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_num_lbl.text = str(level_num)
+	_num_lbl.add_theme_font_size_override("font_size", 15 if level_num >= 1000 else (17 if level_num >= 100 else 19))
+
+	var has_3d_tex := MapCatalog.has_platform_art(kd)
+	if has_3d_tex:
+		var state_key := "locked"
+		if is_landmark and unlocked:
+			state_key = "landmark"
+		elif current:
+			state_key = "current"
+		elif completed or unlocked:
+			state_key = "completed"
+		var ptex := MapCatalog.load_platform_texture(kd, state_key)
+		_pedestal_tex.texture = ptex
+		_pedestal_tex.visible = (ptex != null)
+		_ring_panel.visible = (ptex == null)
+		if is_landmark and unlocked:
+			_pedestal_tex.modulate = Color.WHITE
+			_num_lbl.position = Vector2(10, 34)
+			_num_lbl.size = Vector2(72, 34)
+			_num_lbl.add_theme_color_override("font_color", Color("#FFF8DF"))
+		elif current:
+			_pedestal_tex.modulate = Color.WHITE
+			_num_lbl.position = Vector2(18, 22)
+			_num_lbl.size = Vector2(72, 38)
+			_num_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+		elif completed:
+			_pedestal_tex.modulate = Color.WHITE
+			_num_lbl.position = Vector2(18, 22)
+			_num_lbl.size = Vector2(72, 38)
+			_num_lbl.add_theme_color_override("font_color", Color("#F5FFF9"))
+		elif unlocked:
+			_pedestal_tex.modulate = Color(0.95, 0.98, 1.0, 1.0)
+			_num_lbl.position = Vector2(18, 22)
+			_num_lbl.size = Vector2(72, 38)
+			_num_lbl.add_theme_color_override("font_color", Color.WHITE)
+		else:
+			_pedestal_tex.modulate = Color(0.90, 0.94, 1.0, 0.96)
+			_num_lbl.position = Vector2(18, 22)
+			_num_lbl.size = Vector2(72, 38)
+			_num_lbl.add_theme_color_override("font_color", Color("#B9C5D8"))
 	else:
-		bg_col = Color(0.14, 0.17, 0.24, 0.88)
-		border_col = Color(0.36, 0.42, 0.54, 0.85)
-		bwidth = 2
-		_num_lbl.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 0.90))
+		_pedestal_tex.visible = false
+		_ring_panel.visible = true
+		_num_lbl.position = Vector2(18, 24)
+		_num_lbl.size = Vector2(72, 38)
+		var bg_col: Color
+		var border_col: Color
+		if current:
+			bg_col = Color("#1B8D68")
+			border_col = Color("#FFE066")
+			_num_lbl.add_theme_color_override("font_color", Color.WHITE)
+		elif completed:
+			bg_col = mid_col.lightened(0.16)
+			border_col = glow_col.lightened(0.24)
+			_num_lbl.add_theme_color_override("font_color", Color("#F3FFF9"))
+		elif unlocked:
+			bg_col = mid_col
+			border_col = glow_col
+			_num_lbl.add_theme_color_override("font_color", Color.WHITE)
+		else:
+			bg_col = Color("#261518") if kd == "fire" else (Color("#16283B") if kd == "ice" else (Color("#26223C") if kd == "heaven" else Color(0.13, 0.16, 0.22, 0.94)))
+			border_col = Color("#7A4B3E") if kd == "fire" else (Color("#4D789C") if kd == "ice" else (Color("#7C6FA6") if kd == "heaven" else Color(0.36, 0.42, 0.54, 0.90)))
+			_num_lbl.add_theme_color_override("font_color", Color(0.76, 0.80, 0.88, 0.94))
 
-	if is_finale:
-		border_col = Color("#FFD75A") if unlocked else Color("#9C8244")
-		bwidth = 4
+		if is_landmark or is_finale:
+			border_col = Color("#FFD75A") if unlocked else Color("#8F7846")
 
-	_ring_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(bg_col, border_col, 34, bwidth, 5))
+		# Layered 3D beveled stone pedestal StyleBox (thick bottom slab lip + shadow)
+		var slab := StyleBoxFlat.new()
+		slab.bg_color = bg_col
+		slab.border_color = border_col
+		slab.border_width_left = 3
+		slab.border_width_right = 3
+		slab.border_width_top = 3
+		slab.border_width_bottom = 9
+		slab.set_corner_radius_all(30)
+		slab.shadow_color = Color(0.0, 0.0, 0.0, 0.36)
+		slab.shadow_size = 5
+		slab.shadow_offset = Vector2(0, 3)
+		_ring_panel.add_theme_stylebox_override("panel", slab)
+
 	_pulse_ring.visible = current or is_finale
+	_current_arrow.visible = current
 
-	# Status badge
+	# Integrated completion/lock jewel on front rim
 	if completed:
 		_status_badge.visible = true
 		_status_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#19B86B"), Color("#A6FFD2"), 12, 2, 2))
@@ -188,17 +305,16 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 	else:
 		_status_badge.visible = false
 
-	# Chain Lock challenge badge
+	# Chain Lock indicator
 	var has_chain := bool(meta.get("has_chain_lock", false))
 	_chain_badge.visible = has_chain
 	if has_chain:
-		var kd := str(terr.get("kingdom", "ocean"))
 		var ch_bg := Color("#3D1E14") if kd == "fire" else (Color("#163956") if kd == "ice" else (Color("#3C2F5E") if kd == "heaven" else Color("#0A394E")))
 		_chain_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(ch_bg, glow_col, 10, 2, 2))
 		var cc: int = maxi(int(meta.get("chain_count", 1)), 1)
-		_chain_lbl.text = "C%d" % cc if cc > 1 else "C"
+		_chain_lbl.text = "%d" % cc
 
-	# Animal Rescue challenge badge matching active theme mascot
+	# Animal Rescue transparent crystal orb preview matching active theme mascot
 	var has_rescue := bool(meta.get("has_rescue", false))
 	_rescue_badge.visible = has_rescue
 	if has_rescue:
@@ -209,16 +325,19 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 				_rescue_portrait.texture = ptex
 		_rescue_check.visible = completed
 		_rescue_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(
-			Color("#124D3A") if completed else Color("#0E3650"),
-			Color("#7BFFB5") if completed else glow_col,
-			16, 2, 3
+			Color(0.08, 0.36, 0.44, 0.65) if completed else Color(0.06, 0.24, 0.42, 0.72),
+			Color("#7BFFB5") if completed else Color("#8CF2FF"),
+			17, 2, 4
 		))
 
 
 func _process(delta: float) -> void:
-	if not visible or not _pulse_ring.visible:
+	if not visible or (not _pulse_ring.visible and not _current_arrow.visible):
 		return
 	_pulse_time += delta
-	var s := 1.0 + sin(_pulse_time * 3.4) * 0.085
-	_pulse_ring.scale = Vector2(s, s)
-	_pulse_ring.modulate.a = 0.65 + sin(_pulse_time * 3.4) * 0.30
+	if _pulse_ring.visible:
+		var s := 1.0 + sin(_pulse_time * 3.4) * 0.08
+		_pulse_ring.scale = Vector2(s, s)
+		_pulse_ring.modulate.a = 0.62 + sin(_pulse_time * 3.4) * 0.32
+	if _current_arrow.visible:
+		_current_arrow.position.y = -15.0 + sin(_pulse_time * 4.5) * 3.5

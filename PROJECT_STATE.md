@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-15 (Master Visual Resume Complete: 8/8 Ice Mascots, 8/8 Heaven Environments, World Map Diorama + Custom Icons, Coral Lagoon Ocean Pearls Prototype)
+**Last Updated:** 2026-12-15 (Adventure Map Visual Redesign Prototype Complete: Continuous Shader Paths, Upright Terrain Sampler, Compact Glass HUD, Ocean 3D Pedestals & 2/6 Isometric Ocean Maps; Remaining Map Terrains Quota-Blocked)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -19,7 +19,7 @@
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `chain_lock_overlay.gd`, `rescue_bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
 - **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `world_map_view.gd`, `kingdom_trail_view.gd`, `map_level_node.gd`, `map_treasure_node.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`, `ice_kingdom_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `rescue_prison.gdshader`, `map_env.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`, `ocean_pearl.gdshader`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `rescue_prison.gdshader`, `map_env.gdshader`, `map_section_bg.gdshader`, `map_trail_path.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`, `ocean_pearl.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -35,8 +35,10 @@
   - `molten_stone` active strictly on `fire_ember_valley`, awaiting user review before remaining 7 Fire themes.
   - `ocean_pearl` active strictly on `ocean_coral_lagoon` (`ocean_pearl.gdshader`, Mother-of-Pearl & Royal Rose-Champagne Pearl textures, pearl bead/droplet shatter FX), awaiting user review before remaining 5 Ocean themes.
 - **Ocean/Fire/Ice Mascots Complete (`22/22`):** All 6 Ocean mascots, all 8 Fire mascots, and all 8 Ice mascots (`mascot_ice_penguin` through `mascot_ice_mammoth`) are complete with 5 poses + species animations (zero Ice Octopus fallbacks remain). Heaven Kingdom (`8` themes) retains clean `mascot_ocean_octopus` fallback (unless separate Heaven mascots are requested).
-- **All 30 Kingdom Environments Complete (`30/30` Painted/Animated Realms):** Ocean `6/6`, Fire `8/8`, Ice `8/8`, and Heaven `8/8` all now have custom 1080x1920 studio-grade 3D painterly environments, `200x310` previews, and `1080x1920` `map/territories/` assets + `world_map_overview.png` + `icon_adventure_map.png` + `icon_treasure_chest.png` (optional dedicated standalone map-perspective renders for the 22 Ocean/Fire/Ice territories reuse their approved hero paintings cleanly).
-- **Pre-Existing `test_audio_and_drag.gd` Attempt 43 Settle Variance:** `test_audio_and_drag.gd` passes `581/582` assertions (`max_land_err=0.0000px`), with 1 pre-existing Attempt 43 post-return neighbor settle variance (`42.943px`, unrelated to current visual/mascot/pearl changes).
+- **Adventure Map Visual Redesign Status (`HTTP 429` Quota Split):**
+  - Completed in-engine architecture (`MapLevelNode` 3D pedestal system + landmark terrace numbering + Chain/Rescue badges, `map_trail_path.gdshader` continuous sandy/magma/ice/gold physical ribbons, `map_section_bg.gdshader` upright crossfade chunk tiling + parallax, `map_env.gdshader` Ocean swimming fish/caustics, compact translucent top nav HUD, `TrailCompanionShadow` ground contact) PLUS Ocean Prototype artwork (`ocean_completed/current/locked/landmark.png` + `ocean_coral_lagoon` & `ocean_lost_atlantis` 3/4 isometric map paintings).
+  - Deferred on `image-generator` **HTTP 429 `RESOURCE_EXHAUSTED`** (resets ~`4h42m35s` from `2026-12-15T04:39Z`) without crude SVGs/recolors: remaining 4 Ocean 3/4 maps, 24 Fire/Ice/Heaven 3/4 maps, and Fire/Ice/Heaven 3D platform PNGs (`MapLevelNode` renders 3D-extruded stone slabs cleanly meanwhile).
+- **Pre-Existing `test_audio_and_drag.gd` Attempt 43 Settle Variance:** `test_audio_and_drag.gd` passes `581/582` assertions (`max_land_err=0.0000px`), with 1 pre-existing Attempt 43 post-return neighbor settle variance (`42.943px`, unrelated to visual/map edits).
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
 - **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
 - **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).

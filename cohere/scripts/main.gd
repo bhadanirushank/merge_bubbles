@@ -492,6 +492,14 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	if _ice_env != null and _ice_env.is_active():
 		_ice_env.set_scene_mode("game")
 
+	if _gm != null:
+		var expected_tid: String = str(_gm.call("get_selected_theme"))
+		var expected_pid: String = WordObjectProfile.profile_id_for_theme(expected_tid)
+		var am_chk := get_node_or_null("/root/AudioManager")
+		var audio_mismatch := am_chk != null and str(am_chk.call("get_sound_profile")) != expected_pid
+		if WordObjectProfile.get_active_theme_id() != expected_tid or WordObjectProfile.get_active_profile_id() != expected_pid or BubbleEntity.active_profile_id != expected_pid or audio_mismatch:
+			_apply_theme(expected_tid)
+
 	_game_hud.apply_safe_area(get_viewport())
 	var lvl_pre: Dictionary = LevelRepository.get_level(index)
 	_game_hud._update_rescue_objective({"rescue": lvl_pre.get("rescue", {})})

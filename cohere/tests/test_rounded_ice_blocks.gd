@@ -102,6 +102,7 @@ func _run() -> void:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb" % tid)
 	for oid in other_ice:
 		_check(WordObjectProfile.profile_id_for_theme(oid) == WordObjectProfile.PROFILE_GLASS_ORB, "Other Ice theme '%s' remains glass_orb until approved" % oid)
+	_check(WordObjectProfile.profile_id_for_theme("neon_haze") == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Legacy neon_haze alias resolves cleanly to rounded_ice_block")
 
 	# 2. Baked artwork & audio assets inventory
 	for rt_path in [
@@ -343,7 +344,39 @@ func _run() -> void:
 			var wlbls := bent.get_word_labels()
 			_check(wlbls.size() >= 1 and wlbls[0].visible, "Tablet layout preserves crisp word visibility on block %d" % bent.bubble_id)
 
-	# 10. Switching away from Frost Valley frees ice textures/audio & reverts cleanly
+	# 10. Drift recovery, save/restart persistence & switching away from Frost Valley
+	WordObjectProfile.clear_runtime_caches()
+	BubbleEntity.active_profile_id = WordObjectProfile.PROFILE_GLASS_ORB
+	am.call("set_sound_profile", WordObjectProfile.PROFILE_GLASS_ORB)
+	main.call("start_level", 1)
+	await _wait_seconds(0.8)
+	_check(WordObjectProfile.is_rounded_ice_block_active(), "start_level self-heals drifted rounded_ice_block profile for Frost Valley")
+	_check(bool(am.call("is_ice_sound_profile_active")), "start_level self-heals AudioManager ice sound profile")
+	for ch_h in bc.get_children():
+		if ch_h is BubbleEntity:
+			_check((ch_h as BubbleEntity).get_appearance_profile() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Self-healed block %d uses rounded_ice_block" % (ch_h as BubbleEntity).bubble_id)
+			break
+
+	# Save/reload persistence preserves ice_frost_valley and restores rounded_ice_block on clean main boot
+	sm.call("save_atomic", gm.get("state"))
+	var reloaded_st: Dictionary = sm.call("load_save")
+	_check(str(reloaded_st.get("selected_theme", "")) == "ice_frost_valley", "Save reload preserves ice_frost_valley selection")
+	main.queue_free()
+	await _wait_seconds(0.1)
+	var main2 := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main2)
+	await _wait_seconds(0.20)
+	_check(WordObjectProfile.is_rounded_ice_block_active(), "Clean main boot with saved ice_frost_valley activates rounded_ice_block")
+	_check(bool(am.call("is_ice_sound_profile_active")), "Clean main boot activates AudioManager ice profile")
+	main2.call("start_level", 1)
+	await _wait_seconds(0.8)
+	var bc2: BoardController = main2.get_node("BoardLayer/BoardController") as BoardController
+	for ch2 in bc2.get_children():
+		if ch2 is BubbleEntity:
+			_check((ch2 as BubbleEntity).get_appearance_profile() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Reloaded game spawns Frost Valley Rounded Ice Blocks")
+			break
+
+	# Switching away from Frost Valley frees ice textures/audio & reverts cleanly
 	root.size = Vector2i(540, 960)
 	gm.call("select_theme", "ice_crystal_woods")
 	await _wait_seconds(0.25)
@@ -352,8 +385,9 @@ func _run() -> void:
 	_check(not bool(am.call("is_ice_sound_profile_active")), "AudioManager reverted to standard sound profile")
 	_check(not bool(am.call("has_ice_stream", "ice_shatter")), "Ice audio streams released on switching away from Frost Valley")
 
-	main.queue_free()
+	main2.queue_free()
 	await _wait_seconds(0.1)
+
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 

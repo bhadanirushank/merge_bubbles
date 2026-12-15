@@ -45,21 +45,23 @@ static var _glass_shader: Shader = null
 static func profile_id_for_theme(theme_id: String) -> String:
 	# Molten Stone strictly for Ember Valley; Ocean Pearls strictly for Coral Lagoon;
 	# Rounded Ice Blocks strictly for Frost Valley prototype.
-	if theme_id == "fire_ember_valley":
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	if canonical == "fire_ember_valley":
 		return PROFILE_MOLTEN_STONE
-	if theme_id == "ocean_coral_lagoon":
+	if canonical == "ocean_coral_lagoon":
 		return PROFILE_OCEAN_PEARL
-	if theme_id == "ice_frost_valley":
+	if canonical == "ice_frost_valley":
 		return PROFILE_ROUNDED_ICE_BLOCK
 	return PROFILE_GLASS_ORB
 
 
 static func for_theme(theme_id: String) -> Dictionary:
-	var pid := profile_id_for_theme(theme_id)
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	var pid := profile_id_for_theme(canonical)
 	if pid == PROFILE_MOLTEN_STONE:
 		return {
 			"profile_id": PROFILE_MOLTEN_STONE,
-			"theme_id": theme_id,
+			"theme_id": canonical,
 			"shader_path": MOLTEN_STONE_SHADER_PATH,
 			"albedo_tex": BASALT_ALBEDO_PATH,
 			"relief_tex": BASALT_RELIEF_PATH,
@@ -71,7 +73,7 @@ static func for_theme(theme_id: String) -> Dictionary:
 	if pid == PROFILE_OCEAN_PEARL:
 		return {
 			"profile_id": PROFILE_OCEAN_PEARL,
-			"theme_id": theme_id,
+			"theme_id": canonical,
 			"shader_path": OCEAN_PEARL_SHADER_PATH,
 			"albedo_tex": PEARL_ALBEDO_PATH,
 			"royal_albedo_tex": ROYAL_PEARL_ALBEDO_PATH,
@@ -84,7 +86,7 @@ static func for_theme(theme_id: String) -> Dictionary:
 	if pid == PROFILE_ROUNDED_ICE_BLOCK:
 		return {
 			"profile_id": PROFILE_ROUNDED_ICE_BLOCK,
-			"theme_id": theme_id,
+			"theme_id": canonical,
 			"shader_path": ROUNDED_ICE_SHADER_PATH,
 			"albedo_tex": ICE_ALBEDO_PATH,
 			"royal_albedo_tex": ROYAL_ICE_ALBEDO_PATH,
@@ -96,7 +98,7 @@ static func for_theme(theme_id: String) -> Dictionary:
 		}
 	return {
 		"profile_id": PROFILE_GLASS_ORB,
-		"theme_id": theme_id,
+		"theme_id": canonical,
 		"shader_path": GLASS_SHADER_PATH,
 		"albedo_tex": "",
 		"relief_tex": "",
@@ -107,8 +109,9 @@ static func for_theme(theme_id: String) -> Dictionary:
 
 
 static func activate_for_theme(theme_id: String) -> String:
-	_active_theme_id = theme_id
-	_active_profile_id = profile_id_for_theme(theme_id)
+	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
+	_active_theme_id = canonical
+	_active_profile_id = profile_id_for_theme(canonical)
 	if _active_profile_id == PROFILE_MOLTEN_STONE:
 		_release_pearl_resources()
 		_release_ice_resources()
@@ -124,6 +127,10 @@ static func activate_for_theme(theme_id: String) -> String:
 	else:
 		release_unused_resources()
 	return _active_profile_id
+
+
+static func get_active_theme_id() -> String:
+	return _active_theme_id
 
 
 static func get_active_profile_id() -> String:

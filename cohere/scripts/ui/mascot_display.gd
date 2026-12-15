@@ -481,6 +481,34 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.4) * 0.032
 					br_x = 1.0 + sin(_time * 2.0) * 0.020
 					br_y = 1.0 - sin(_time * 2.0) * 0.016
+				"angel_bunny":
+					# Cloud-soft joyful bunny hop, floppy ear bounce & flutter lift
+					bob_y = -absf(sin(_time * 2.8)) * 5.2 + sin(_time * 1.4) * 1.6
+					bob_x = sin(_time * 1.4) * 2.2
+					rot = sin(_time * 2.2) * 0.038
+					br_x = 1.0 + sin(_time * 2.8) * 0.018
+					br_y = 1.0 - sin(_time * 2.8) * 0.015
+				"baby_pegasus":
+					# Cheerful hoof bounce paired with airy feathered wingbeat hover
+					bob_y = -absf(sin(_time * 2.5)) * 4.4 + sin(_time * 3.8) * 2.2
+					bob_x = cos(_time * 1.3) * 2.6
+					rot = sin(_time * 1.6) * 0.034
+					br_x = 1.0 + sin(_time * 2.5) * 0.016
+					br_y = 1.0 - sin(_time * 2.5) * 0.014
+				"celestial_unicorn":
+					# Magical prancing jump rhythm with soft rainbow mane sway
+					bob_y = -absf(sin(_time * 2.35)) * 5.4 + sin(_time * 1.25) * 1.8
+					bob_x = sin(_time * 1.35) * 2.5
+					rot = cos(_time * 1.5) * 0.036
+					br_x = 1.0 + sin(_time * 2.4) * 0.017
+					br_y = 1.0 - sin(_time * 2.4) * 0.015
+				"divine_swan":
+					# Graceful pearlescent float, head tilt, and serene feather wing breath
+					bob_y = sin(_time * 1.75) * 4.8
+					bob_x = cos(_time * 0.95) * 2.4
+					rot = sin(_time * 1.45) * 0.048
+					br_x = 1.0 + sin(_time * 2.1) * 0.016
+					br_y = 1.0 - sin(_time * 2.1) * 0.013
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5
@@ -559,6 +587,13 @@ class _MascotFxOverlay extends Control:
 		for m in _motes:
 			var p := clampf(float(m["life"]) / float(m["max_life"]), 0.0, 1.0)
 			var a := (1.0 - p) * 0.85
+			var pos := m["pos"] as Vector2
+			var rad := float(m["rad"]) * (1.0 - p * 0.4)
 			var col := Color(_color.r, _color.g, _color.b, a)
-			draw_circle(m["pos"] as Vector2, float(m["rad"]) * (1.0 - p * 0.4), col)
-			draw_circle(m["pos"] as Vector2, float(m["rad"]) * 0.45, Color(1, 1, 1, a * 0.9))
+			draw_circle(pos, rad, col)
+			draw_circle(pos, float(m["rad"]) * 0.45, Color(1, 1, 1, a * 0.9))
+			if _species_index >= 22:
+				var glint := rad * 2.1
+				var gcol := Color(1.0, 0.94, 0.72, a * 0.78)
+				draw_line(pos - Vector2(glint, 0), pos + Vector2(glint, 0), gcol, 1.2)
+				draw_line(pos - Vector2(0, glint), pos + Vector2(0, glint), gcol, 1.2)

@@ -934,10 +934,10 @@ func _eval_species_travel_pos(p0: Vector2, p1: Vector2, t: float) -> Vector2:
 	if sp in ["octopus", "turtle", "jellyfish", "clownfish", "seahorse", "anglerfish", "ice_seal"]:
 		# Aquatic swim wave (smooth lateral S-glide + gentle buoyancy)
 		return base + Vector2(sin(u * PI * 3.0) * 18.0 * env, cos(u * PI * 2.0) * 6.0 * env)
-	elif sp in ["fire_dragon", "fire_phoenix", "fire_solar_bird", "ice_snowy_owl"]:
+	elif sp in ["fire_dragon", "fire_phoenix", "fire_solar_bird", "ice_snowy_owl", "baby_pegasus", "divine_swan"]:
 		# Winged aerial arc & swoop
 		return base + Vector2(sin(u * PI * 2.0) * 20.0 * env, -absf(sin(u * PI * 2.0)) * 28.0)
-	elif sp == "ice_arctic_hare":
+	elif sp in ["ice_arctic_hare", "angel_bunny"]:
 		# Tall bounding rabbit hops
 		return base + Vector2(0.0, -absf(sin(u * PI * 3.0)) * 30.0)
 	elif sp == "ice_penguin":

@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14..21 Ice (19=arctic_hare, 20=polar_bear, 21=mammoth)
+uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14..21 Ice; 22..25 Heaven
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -198,6 +198,38 @@ void fragment() {
 			uv.x += sin(t * 2.4 * act + uv.y * 5.0) * 0.014 * m_ear;
 			float fur_rim = smoothstep(0.62, 0.84, uv.y) * edge_safe;
 			uv.y += sin(t * 3.0 * act + uv.x * 10.0) * 0.005 * fur_rim;
+		} else if (species_id == 22) {
+			// Angel Bunny: soft ear bounce + gentle halo hover + tiny angel wing flutter
+			float halo_m = (1.0 - smoothstep(0.10, 0.16, uv.y)) * edge_safe;
+			uv.y += sin(t * 2.2 * act) * 0.009 * halo_m;
+			float ear_m = smoothstep(0.14, 0.24, uv.y) * (1.0 - smoothstep(0.32, 0.40, uv.y)) * edge_safe;
+			uv.x += sin(t * 2.9 * act + uv.y * 6.0) * 0.013 * ear_m;
+			uv.y += cos(t * 2.6 * act) * 0.007 * ear_m;
+			float bwing_band = smoothstep(0.46, 0.56, uv.y) * (1.0 - smoothstep(0.70, 0.78, uv.y));
+			float bwing = (1.0 - smoothstep(0.18, 0.34, uv.x) + smoothstep(0.60, 0.82, uv.x)) * bwing_band * edge_safe;
+			uv.y += sin(t * 4.8 * act + abs(uv.x - 0.48) * 5.0) * 0.015 * clamp(bwing, 0.0, 1.0);
+		} else if (species_id == 23) {
+			// Baby Pegasus: feathered wing flap + flowing golden mane/tail lock sway
+			float pwing_band = smoothstep(0.24, 0.36, uv.y) * (1.0 - smoothstep(0.60, 0.72, uv.y));
+			float pwing = clamp((1.0 - smoothstep(0.12, 0.30, uv.x)) + smoothstep(0.56, 0.88, uv.x), 0.0, 1.0) * pwing_band * edge_safe;
+			uv.y += sin(t * 3.8 * act + abs(uv.x - 0.44) * 4.5) * 0.020 * pwing;
+			uv.x += cos(t * 3.8 * act) * 0.006 * pwing * sign(uv.x - 0.44);
+			float gtail_m = smoothstep(0.56, 0.82, uv.y) * smoothstep(0.68, 0.88, uv.x) * edge_safe;
+			uv.x += sin(t * 2.6 * act + uv.y * 8.0) * 0.016 * gtail_m;
+		} else if (species_id == 24) {
+			// Celestial Unicorn: pastel rainbow mane flow + happy curly tail sway
+			float rmane_m = smoothstep(0.20, 0.58, uv.y) * smoothstep(0.52, 0.76, uv.x) * edge_safe;
+			uv.x += sin(t * 2.4 * act + uv.y * 10.0) * 0.014 * rmane_m;
+			uv.y += cos(t * 2.1 * act + uv.x * 7.0) * 0.008 * rmane_m;
+			float utail_m = smoothstep(0.60, 0.86, uv.y) * smoothstep(0.66, 0.88, uv.x) * edge_safe;
+			uv.x += sin(t * 3.0 * act + uv.y * 8.0) * 0.018 * utail_m;
+		} else if (species_id == 25) {
+			// Divine Swan: graceful lifted feather-wing flutter + soft lotus tiara/crest glide
+			float swing_band = smoothstep(0.36, 0.48, uv.y) * (1.0 - smoothstep(0.72, 0.82, uv.y));
+			float swing = clamp((1.0 - smoothstep(0.10, 0.34, uv.x)) + smoothstep(0.60, 0.88, uv.x), 0.0, 1.0) * swing_band * edge_safe;
+			uv.y += sin(t * 3.0 * act + abs(uv.x - 0.48) * 4.2) * 0.019 * swing;
+			float head_crest = (1.0 - smoothstep(0.18, 0.32, uv.y)) * edge_safe;
+			uv.x += sin(t * 1.6 * act) * 0.008 * head_crest;
 		}
 	}
 
@@ -283,6 +315,30 @@ void fragment() {
 				// Baby Reindeer shiny berry-red nose warm sparkle
 				float nd = length(uv - vec2(0.48, 0.46));
 				rgb += vec3(1.0, 0.36, 0.36) * exp(-nd * 22.0) * (0.08 + 0.10 * sin(t * 2.5) + reaction_amt * 0.24);
+			}
+		} else if (species_id >= 22 && species_id <= 25) {
+			// Heaven Kingdom animals: soft celestial pearl-gold sheen & species glow pulses
+			float h_pulse = 0.5 + 0.5 * sin(t * 2.0 + uv.y * 4.0);
+			rgb += glow_color.rgb * smoothstep(0.76, 0.98, rgb.r) * (0.03 + 0.05 * h_pulse + reaction_amt * 0.12);
+			if (species_id == 22) {
+				// Angel Bunny warm golden halo radiance
+				float halo_d = length((uv - vec2(0.49, 0.11)) * vec2(1.0, 2.2));
+				rgb += vec3(1.0, 0.88, 0.42) * exp(-halo_d * 10.0) * (0.14 + 0.14 * sin(t * 2.4) + reaction_amt * 0.25);
+			} else if (species_id == 23) {
+				// Baby Pegasus golden mane & wingtip heavenly glow
+				float wing_gold = smoothstep(0.62, 0.90, rgb.r) * smoothstep(0.10, 0.32, rgb.r - rgb.b);
+				rgb += vec3(1.0, 0.86, 0.44) * wing_gold * (0.08 + 0.12 * sin(t * 2.5) + reaction_amt * 0.22);
+			} else if (species_id == 24) {
+				// Celestial Unicorn glowing golden spiral horn pulse
+				float horn_d = length(uv - vec2(0.39, 0.19));
+				rgb += vec3(1.0, 0.86, 0.36) * exp(-horn_d * 14.0) * (0.18 + 0.18 * sin(t * 3.1) + reaction_amt * 0.34);
+			} else if (species_id == 25) {
+				// Divine Swan rose-gold lotus tiara & luminous pink lotus collar pulse
+				float lotus_band = smoothstep(0.48, 0.58, uv.y) * (1.0 - smoothstep(0.68, 0.76, uv.y)) * smoothstep(0.28, 0.64, uv.x);
+				float tiara_d = length(uv - vec2(0.51, 0.16));
+				float tiara_glow = exp(-tiara_d * 15.0) * (0.12 + 0.10 * sin(t * 2.2));
+				rgb += vec3(1.0, 0.76, 0.86) * (lotus_band * (0.08 + 0.10 * sin(t * 2.6)) + reaction_amt * 0.16);
+				rgb += vec3(1.0, 0.85, 0.65) * tiara_glow;
 			}
 		}
 	}

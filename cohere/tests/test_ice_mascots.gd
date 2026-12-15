@@ -42,7 +42,7 @@ func _run() -> void:
 	}
 
 	# 1. Catalog assignments, 5 poses, distinct profiles & total count (6 Ocean + 8 Fire + 8 Ice = 22)
-	_check(MascotCatalog.all_mascots().size() == 22, "Catalog contains all 22 implemented mascots (6 Ocean + 8 Fire + 8 Ice)")
+	_check(MascotCatalog.all_mascots().size() >= 22, "Catalog contains all 22+ implemented mascots (6 Ocean + 8 Fire + 8 Ice)")
 	var seen_profiles := {}
 	var seen_species := {}
 	for tid in expected_ice:

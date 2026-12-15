@@ -139,27 +139,70 @@ static func has_dedicated_territory_art(theme_id: String) -> bool:
 	return ResourceLoader.exists(TERRITORY_MAP_DIR + "%s.png" % theme_id)
 
 
+const TERRITORY_CHAPTER_LENGTHS := [
+	10, 15, 20, 25,
+	30, 35, 40, 45,
+	55, 60, 65, 70,
+	75, 80, 85, 90,
+	95, 95, 100, 100,
+	105, 105, 110, 110,
+	115, 120, 120,
+	120, 125, 130,
+]
+
+
 static func get_chronological_territories() -> Array[Dictionary]:
 	if not _chronological_cache.is_empty():
 		return _chronological_cache
 
-	var raw: Array[Dictionary] = []
+	# Bucket all 30 existing territories by kingdom while preserving each kingdom's
+	# internal unlock progression order (`Ocean 0..5`, `Fire 0..7`, `Ice 0..7`, `Heaven 0..7`).
+	var by_kingdom := {
+		"ocean": [],
+		"fire": [],
+		"ice": [],
+		"heaven": [],
+	}
 	for t in ThemeCatalog.all_themes():
-		raw.append(t.duplicate())
-	raw.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a.get("unlock_levels", 0)) < int(b.get("unlock_levels", 0))
-	)
+		var kd := str(t.get("kingdom", "ocean"))
+		if by_kingdom.has(kd):
+			(by_kingdom[kd] as Array).append(t.duplicate())
+	for kd_key in by_kingdom.keys():
+		var arr: Array = by_kingdom[kd_key]
+		arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.get("unlock_levels", 0)) < int(b.get("unlock_levels", 0))
+		)
+		by_kingdom[kd_key] = arr
+
+	# Interleave kingdoms round-robin (`Ocean -> Fire -> Ice -> Heaven -> Ocean ...`)
+	# then continue `Fire -> Ice -> Heaven` once Ocean completes, guaranteeing all 30
+	# territories appear exactly once with zero consecutive same-kingdom neighbors.
+	var mixed_raw: Array[Dictionary] = []
+	var k_order := ["ocean", "fire", "ice", "heaven"]
+	var cursors := {"ocean": 0, "fire": 0, "ice": 0, "heaven": 0}
+	while mixed_raw.size() < 30:
+		var progressed := false
+		for kd in k_order:
+			var arr: Array = by_kingdom[kd]
+			var idx: int = int(cursors[kd])
+			if idx < arr.size():
+				mixed_raw.append(arr[idx] as Dictionary)
+				cursors[kd] = idx + 1
+				progressed = true
+		if not progressed:
+			break
 
 	var out: Array[Dictionary] = []
-	var count := raw.size()
+	var count := mixed_raw.size()
+	var next_lvl := 1
 	for i in range(count):
-		var t: Dictionary = raw[i]
+		var t: Dictionary = mixed_raw[i]
 		var tid: String = str(t["id"])
 		var unlock_lvl: int = int(t["unlock_levels"])
-		var start_lvl: int = 1 if i == 0 else (unlock_lvl + 1)
-		var end_lvl: int = TOTAL_CAMPAIGN_LEVELS if i == count - 1 else int(raw[i + 1]["unlock_levels"])
-		if end_lvl < start_lvl:
-			end_lvl = start_lvl
+		var span: int = int(TERRITORY_CHAPTER_LENGTHS[i]) if i < TERRITORY_CHAPTER_LENGTHS.size() else 80
+		var start_lvl: int = next_lvl
+		var end_lvl: int = TOTAL_CAMPAIGN_LEVELS if i == count - 1 else mini(start_lvl + span - 1, TOTAL_CAMPAIGN_LEVELS)
+		next_lvl = end_lvl + 1
 		var mascot_id := MascotCatalog.get_rescue_mascot_id_for_theme(t)
 		var entry := {
 			"order": i,

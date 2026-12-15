@@ -54,24 +54,28 @@ func _run() -> void:
 	_check(MapCatalog.get_territories_for_kingdom("heaven").size() == 8, "Heaven has 8 territories")
 
 	var seen_levels := {}
-	var prev_unlock := -1
+	var last_unlock_by_kingdom := {"ocean": -1, "fire": -1, "ice": -1, "heaven": -1}
+	var prev_kingdom := ""
 	for t in terrs:
 		var tid := str(t["id"])
+		var kd := str(t["kingdom"])
 		var tc_dict := ThemeCatalog.get_theme(tid)
 		_check(str(tc_dict["id"]) == tid and int(t["unlock_levels"]) == int(tc_dict["unlock_levels"]), "Territory %s matches ThemeCatalog unlock_levels" % tid)
-		_check(int(t["unlock_levels"]) >= prev_unlock, "Chronological territory order maintained at %s" % tid)
-		prev_unlock = int(t["unlock_levels"])
+		_check(kd != prev_kingdom, "No consecutive same-kingdom territory at %s (%s)" % [tid, kd])
+		_check(int(t["unlock_levels"]) >= int(last_unlock_by_kingdom[kd]), "Internal %s order preserved at %s" % [kd, tid])
+		last_unlock_by_kingdom[kd] = int(t["unlock_levels"])
+		prev_kingdom = kd
 		for ln in range(int(t["start_level"]), int(t["end_level"]) + 1):
 			_check(not seen_levels.has(ln), "Level %d mapped only once" % ln)
 			seen_levels[ln] = true
 
 	_check(seen_levels.size() == 2350, "Every level 1..2350 covered exactly once (got %d)" % seen_levels.size())
-	_check(str(MapCatalog.get_territory_for_level(1)["id"]) == "ocean_coral_lagoon", "Level 1 maps to Coral Lagoon")
-	_check(str(MapCatalog.get_territory_for_level(11)["id"]) == "ocean_lost_atlantis", "Level 11 maps to Lost Atlantis")
-	_check(str(MapCatalog.get_territory_for_level(121)["id"]) == "fire_ember_valley", "Level 121 maps to Ember Valley")
-	_check(str(MapCatalog.get_territory_for_level(151)["id"]) == "ice_frost_valley", "Level 151 maps to Frost Valley")
-	_check(str(MapCatalog.get_territory_for_level(181)["id"]) == "heaven_cloud_garden", "Level 181 maps to Cloud Garden")
-	_check(str(MapCatalog.get_territory_for_level(2350)["id"]) == "heaven_eternal_paradise", "Level 2350 maps to Eternal Paradise")
+	_check(str(MapCatalog.get_territory_for_level(1)["id"]) == "ocean_coral_lagoon", "Level 1 maps to Coral Lagoon (Ocean)")
+	_check(str(MapCatalog.get_territory_for_level(11)["id"]) == "fire_ember_valley", "Level 11 maps to Ember Valley (Fire)")
+	_check(str(MapCatalog.get_territory_for_level(26)["id"]) == "ice_frost_valley", "Level 26 maps to Frost Valley (Ice)")
+	_check(str(MapCatalog.get_territory_for_level(46)["id"]) == "heaven_cloud_garden", "Level 46 maps to Cloud Garden (Heaven)")
+	_check(str(MapCatalog.get_territory_for_level(71)["id"]) == "ocean_lost_atlantis", "Level 71 maps to Lost Atlantis (Ocean)")
+	_check(str(MapCatalog.get_territory_for_level(2350)["id"]) == "heaven_eternal_paradise", "Level 2350 maps to Eternal Paradise (Heaven)")
 
 	# =====================================================================
 	# 2. Save Compatibility & Mid-Campaign Migration (e.g., Level 125 Player)

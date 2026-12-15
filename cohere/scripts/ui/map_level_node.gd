@@ -9,6 +9,8 @@ extends Control
 signal level_selected(level_index: int)
 
 const NODE_SIZE := Vector2(108, 96)
+const STAR_GOLD_TEX := preload("res://assets/textures/icon_star_gold.png")
+const STAR_EMPTY_TEX := preload("res://assets/textures/icon_star_empty.png")
 
 var level_index: int = -1
 var level_num: int = 1
@@ -32,6 +34,9 @@ var _chain_lbl: Label
 var _rescue_badge: PanelContainer
 var _rescue_portrait: TextureRect
 var _rescue_check: TextureRect
+var _star_holder: Control
+var _star_icons: Array[TextureRect] = []
+var _last_stars: int = 0
 var _pulse_time: float = 0.0
 var _last_rescue_mid: String = ""
 
@@ -192,8 +197,32 @@ func _build_ui() -> void:
 	_rescue_check.visible = false
 	r_wrap.add_child(_rescue_check)
 
+	# Bottom-rim 3D star rating display (visible on completed levels only; zero numeral overlap)
+	_star_holder = Control.new()
+	_star_holder.name = "StarRatingRow"
+	_star_holder.visible = false
+	_star_holder.position = Vector2(21, 64)
+	_star_holder.size = Vector2(66, 22)
+	_star_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_star_holder)
+	var s_coords := [Vector2(2, 4), Vector2(22, 0), Vector2(46, 4)]
+	var s_sizes := [Vector2(18, 18), Vector2(22, 22), Vector2(18, 18)]
+	for si in 3:
+		var st := TextureRect.new()
+		st.name = "NodeStar_%d" % (si + 1)
+		st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		st.custom_minimum_size = s_sizes[si]
+		st.texture = STAR_EMPTY_TEX
+		st.position = s_coords[si]
+		st.size = s_sizes[si]
+		st.pivot_offset = s_sizes[si] * 0.5
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_star_holder.add_child(st)
+		_star_icons.append(st)
 
-func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: bool, current: bool, rescue_mascot_id: String) -> void:
+
+func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: bool, current: bool, rescue_mascot_id: String, best_stars: int = 0) -> void:
 	level_num = int(meta.get("level_num", 1))
 	level_index = level_num - 1
 	is_unlocked = unlocked
@@ -312,16 +341,32 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 
 	# Integrated completion/lock jewel on front rim
 	if completed:
+		var clamped_stars := clampi(best_stars, 1, 3)
+		_last_stars = clamped_stars
+		_star_holder.visible = true
+		for si in range(_star_icons.size()):
+			var st := _star_icons[si]
+			var earned := (si < clamped_stars)
+			st.texture = STAR_GOLD_TEX if earned else STAR_EMPTY_TEX
+			st.modulate = Color.WHITE if earned else Color(0.72, 0.78, 0.90, 0.85)
 		_status_badge.visible = true
-		_status_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#19B86B"), Color("#A6FFD2"), 12, 2, 2))
+		_status_badge.position = Vector2(76, 62)
+		_status_badge.size = Vector2(22, 20)
+		_status_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#19B86B"), Color("#A6FFD2"), 10, 2, 2))
 		_status_icon.texture = ResourceLoader.load("res://assets/textures/icon_check.png") as Texture2D
 		_status_icon.modulate = Color.WHITE
 	elif not unlocked:
+		_last_stars = 0
+		_star_holder.visible = false
 		_status_badge.visible = true
+		_status_badge.position = Vector2(41, 66)
+		_status_badge.size = Vector2(26, 22)
 		_status_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#1E2433"), Color("#6C7B99"), 12, 1, 2))
 		_status_icon.texture = ResourceLoader.load("res://assets/textures/icon_lock.png") as Texture2D
 		_status_icon.modulate = Color("#D2DCF0")
 	else:
+		_last_stars = 0
+		_star_holder.visible = false
 		_status_badge.visible = false
 
 	# Chain Lock indicator
@@ -360,3 +405,32 @@ func _process(delta: float) -> void:
 		_pulse_ring.modulate.a = 0.62 + sin(_pulse_time * 3.4) * 0.32
 	if _current_arrow.visible:
 		_current_arrow.position.y = -15.0 + sin(_pulse_time * 4.5) * 3.5
+
+
+func play_star_celebration(earned_stars: int, glow_col: Color) -> void:
+	var count := clampi(earned_stars, 1, 3)
+	_star_holder.visible = true
+	if _pulse_ring != null:
+		_pulse_ring.visible = true
+		_pulse_ring.modulate = glow_col.lightened(0.25)
+		var rtw := _pulse_ring.create_tween()
+		rtw.tween_property(_pulse_ring, "scale", Vector2(1.22, 1.22), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		rtw.tween_property(_pulse_ring, "scale", Vector2(1.0, 1.0), 0.25)
+	if _pedestal_tex != null and _pedestal_tex.visible:
+		_pedestal_tex.pivot_offset = _pedestal_tex.size * 0.5
+		var ptw := _pedestal_tex.create_tween()
+		ptw.tween_property(_pedestal_tex, "scale", Vector2(1.12, 1.12), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(_pedestal_tex, "scale", Vector2.ONE, 0.18)
+	for si in range(_star_icons.size()):
+		var st := _star_icons[si]
+		var earned := (si < count)
+		st.texture = STAR_GOLD_TEX if earned else STAR_EMPTY_TEX
+		st.modulate = Color.WHITE if earned else Color(0.72, 0.78, 0.90, 0.85)
+		if earned:
+			st.scale = Vector2(0.15, 0.15)
+			var tw := st.create_tween()
+			tw.tween_interval(0.08 + float(si) * 0.16)
+			tw.tween_property(st, "scale", Vector2(1.36, 1.36), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(st, "scale", Vector2.ONE, 0.12)
+		else:
+			st.scale = Vector2.ONE

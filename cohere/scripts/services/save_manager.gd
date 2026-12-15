@@ -14,6 +14,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 		"current_level_index": 0,
 		"highest_unlocked_index": 0,
 		"completed_levels": {},
+		"level_stars": {},
 		"coins": 1500,
 		"hearts": 5,
 		"last_heart_refill_unix": now_unix,
@@ -42,6 +43,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"seen_territory_unlocks": {ThemeCatalog.DEFAULT_THEME_ID: true},
 			"last_scroll_level": 1,
 			"last_kingdom_filter": "all",
+			"pending_celebration": {},
 		},
 		"in_progress_board": {},
 		"settings": {
@@ -104,6 +106,21 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 	out["highest_unlocked_index"] = maxi(int(raw.get("highest_unlocked_index", out["current_level_index"])), 0)
 	if raw.get("completed_levels") is Dictionary:
 		out["completed_levels"] = (raw["completed_levels"] as Dictionary).duplicate(true)
+	var sanitized_stars := {}
+	if raw.get("level_stars") is Dictionary:
+		var raw_stars: Dictionary = raw["level_stars"]
+		for sk in raw_stars.keys():
+			var ln_i := int(sk)
+			var st_i := int(raw_stars[sk])
+			if ln_i >= 1 and st_i >= 1:
+				sanitized_stars[str(ln_i)] = clampi(st_i, 1, 3)
+	for ck in (out["completed_levels"] as Dictionary).keys():
+		if bool((out["completed_levels"] as Dictionary)[ck]):
+			var skey := str(ck)
+			if not sanitized_stars.has(skey):
+				# Conservative single-star default migrated once for legacy completed levels
+				sanitized_stars[skey] = 1
+	out["level_stars"] = sanitized_stars
 	out["coins"] = maxi(int(raw.get("coins", 1500)), 0)
 	out["hearts"] = clampi(int(raw.get("hearts", 5)), 0, HeartRules.DEFAULT_MAX_HEARTS)
 	out["last_heart_refill_unix"] = int(raw.get("last_heart_refill_unix", now_unix))
@@ -200,11 +217,17 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		var kf := str(ms.get("last_kingdom_filter", "all"))
 		if not (kf in ["all", "ocean", "fire", "ice", "heaven"]):
 			kf = "all"
+		var pend := {}
+		if ms.get("pending_celebration") is Dictionary:
+			var pc: Dictionary = ms["pending_celebration"]
+			if int(pc.get("level_num", 0)) >= 1:
+				pend = pc.duplicate(true)
 		out["map_state"] = {
 			"claimed_treasures": cl_tr,
 			"seen_territory_unlocks": ms_seen,
 			"last_scroll_level": clampi(int(ms.get("last_scroll_level", int(out["current_level_index"]) + 1)), 1, MapCatalog.TOTAL_CAMPAIGN_LEVELS),
 			"last_kingdom_filter": kf,
+			"pending_celebration": pend,
 		}
 	else:
 		out["map_state"] = {
@@ -212,6 +235,7 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 			"seen_territory_unlocks": ms_seen,
 			"last_scroll_level": clampi(int(out["current_level_index"]) + 1, 1, MapCatalog.TOTAL_CAMPAIGN_LEVELS),
 			"last_kingdom_filter": "all",
+			"pending_celebration": {},
 		}
 	var uid: String = str(raw.get("user_id", "COH-10042"))
 	out["user_id"] = uid if uid != "" else "COH-10042"

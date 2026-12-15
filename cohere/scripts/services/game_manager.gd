@@ -10,6 +10,8 @@ signal settings_changed
 signal progression_changed
 signal map_state_changed
 
+const StarRatingScript := preload("res://scripts/core/star_rating.gd")
+
 const REVIVE_COIN_COST := 1500
 const BOOSTER_COIN_COST := 1200
 const REWARD_MILESTONES := [
@@ -240,6 +242,74 @@ func get_total_animals_rescued() -> int:
 	return 0
 
 
+func get_level_best_stars(level_num: int) -> int:
+	var stars_dict: Variant = state.get("level_stars", {})
+	if stars_dict is Dictionary:
+		var val := int((stars_dict as Dictionary).get(str(level_num), 0))
+		if val > 0:
+			return clampi(val, 1, 3)
+	if is_level_completed(level_num):
+		return 1
+	return 0
+
+
+func get_total_stars() -> int:
+	var stars_dict: Variant = state.get("level_stars", {})
+	var total := 0
+	if stars_dict is Dictionary:
+		for k in (stars_dict as Dictionary).keys():
+			total += clampi(int((stars_dict as Dictionary)[k]), 1, 3)
+	return total
+
+
+func get_max_stars() -> int:
+	return MapCatalog.TOTAL_CAMPAIGN_LEVELS * 3
+
+
+func get_territory_star_progress(territory_id: String) -> Dictionary:
+	var terr := MapCatalog.get_territory_by_id(territory_id)
+	var sl := int(terr.get("start_level", 1))
+	var el := int(terr.get("end_level", 1))
+	var earned := 0
+	for ln in range(sl, el + 1):
+		earned += get_level_best_stars(ln)
+	var max_s := maxi(el - sl + 1, 0) * 3
+	return {
+		"territory_id": str(terr["id"]),
+		"earned": earned,
+		"max": max_s,
+	}
+
+
+func get_kingdom_star_progress(kingdom: String) -> Dictionary:
+	if kingdom == "" or kingdom == "all":
+		return {"kingdom": "all", "earned": get_total_stars(), "max": get_max_stars()}
+	var earned := 0
+	var max_s := 0
+	for terr in MapCatalog.get_territories_for_kingdom(kingdom):
+		var sp := get_territory_star_progress(str(terr["id"]))
+		earned += int(sp["earned"])
+		max_s += int(sp["max"])
+	return {"kingdom": kingdom, "earned": earned, "max": max_s}
+
+
+func get_pending_map_celebration() -> Dictionary:
+	var ms: Variant = state.get("map_state", {})
+	if ms is Dictionary:
+		var pc: Variant = (ms as Dictionary).get("pending_celebration", {})
+		if pc is Dictionary and int((pc as Dictionary).get("level_num", 0)) >= 1:
+			return (pc as Dictionary).duplicate(true)
+	return {}
+
+
+func clear_pending_map_celebration() -> void:
+	var ms: Dictionary = state.get("map_state", {})
+	if ms.has("pending_celebration") and not (ms["pending_celebration"] as Dictionary).is_empty():
+		ms["pending_celebration"] = {}
+		state["map_state"] = ms
+		flush_save()
+
+
 func is_level_completed(level_num: int) -> bool:
 	var completed: Variant = state.get("completed_levels", {})
 	if completed is Dictionary:
@@ -340,6 +410,7 @@ func get_kingdom_map_progress(kingdom: String) -> Dictionary:
 	var unlocked_terr := 0
 	var total_levels := 0
 	var completed_levels := 0
+	var stars_earned := 0
 	var completed_dict: Dictionary = state.get("completed_levels", {})
 	for terr in territories:
 		if is_theme_unlocked(str(terr["id"])):
@@ -350,21 +421,40 @@ func get_kingdom_map_progress(kingdom: String) -> Dictionary:
 		for ln in range(sl, el + 1):
 			if completed_dict.has(str(ln)):
 				completed_levels += 1
+			stars_earned += get_level_best_stars(ln)
 	return {
 		"kingdom": kingdom,
 		"territories_total": territories.size(),
 		"territories_unlocked": unlocked_terr,
 		"levels_total": total_levels,
 		"levels_completed": completed_levels,
+		"stars_earned": stars_earned,
+		"stars_max": total_levels * 3,
 	}
 
 
-func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
+func complete_level(level_index: int, coin_reward: int = 50, win_metrics: Dictionary = {}) -> Dictionary:
 	var level_num: int = level_index + 1
 	var completed: Dictionary = state.get("completed_levels", {})
 	var first_time: bool = not completed.has(str(level_num))
+	var prev_best_stars: int = get_level_best_stars(level_num)
 	completed[str(level_num)] = true
 	state["completed_levels"] = completed
+
+	var earned_stars: int = 3
+	if win_metrics.has("stars"):
+		earned_stars = clampi(int(win_metrics["stars"]), 1, 3)
+	elif not win_metrics.is_empty():
+		earned_stars = StarRatingScript.calculate_stars(
+			int(win_metrics.get("min_required_moves", 1)),
+			int(win_metrics.get("initial_moves", 20)),
+			int(win_metrics.get("moves_used", 0)),
+			int(win_metrics.get("moves_from_revive", 0))
+		)
+	var best_stars: int = maxi(prev_best_stars, earned_stars)
+	var stars_dict: Dictionary = state.get("level_stars", {})
+	stars_dict[str(level_num)] = best_stars
+	state["level_stars"] = stars_dict
 
 	var rescue_bonus_coins: int = 0
 	var lvl_spec: Dictionary = LevelRepository.get_level(level_index)
@@ -424,9 +514,30 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 	state["unlocked_themes"] = unlocked_themes
 	state["seen_theme_unlocks"] = seen_unlocks
 
+	var terr_done := MapCatalog.get_territory_for_level(level_num)
+	var is_terr_end := (level_num == int(terr_done.get("end_level", -1)))
+	var terr_completed_now := first_time and is_terr_end
+	var next_lvl_num := mini(level_num + 1, maxi(total_levels, 1))
+	var next_terr := MapCatalog.get_territory_for_level(next_lvl_num)
+	var ms: Dictionary = state.get("map_state", {"claimed_treasures": {}, "seen_territory_unlocks": {}, "last_scroll_level": 1, "last_kingdom_filter": "all"})
+	ms["pending_celebration"] = {
+		"level_num": level_num,
+		"stars": earned_stars,
+		"prev_best": prev_best_stars,
+		"best_stars": best_stars,
+		"was_replay": not first_time,
+		"territory_completed": terr_completed_now,
+		"completed_territory_id": str(terr_done.get("id", "")),
+		"next_territory_id": str(next_terr.get("id", "")),
+		"next_level": next_lvl_num,
+		"is_finale": (level_num == MapCatalog.TOTAL_CAMPAIGN_LEVELS),
+	}
+	state["map_state"] = ms
+
 	flush_save()
 	boosters_changed.emit()
 	progression_changed.emit()
+	map_state_changed.emit()
 
 	return {
 		"coin_reward": coin_reward,
@@ -435,6 +546,16 @@ func complete_level(level_index: int, coin_reward: int = 50) -> Dictionary:
 		"unlocked_booster": unlocked_reward,
 		"unlocked_theme": newly_unlocked_theme,
 		"completed_count": done_count,
+		"stars": earned_stars,
+		"prev_best_stars": prev_best_stars,
+		"best_stars": best_stars,
+		"was_replay": not first_time,
+		"territory_completed": terr_completed_now,
+		"completed_territory": terr_done,
+		"next_territory": next_terr,
+		"moves_remaining": int(win_metrics.get("moves_remaining", 0)),
+		"effective_remaining": int(win_metrics.get("effective_remaining", 0)),
+		"total_stars": get_total_stars(),
 	}
 
 

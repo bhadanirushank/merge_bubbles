@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-15 (Universal Master Resume Complete: 20/30 Dedicated 3/4 Isometric Maps [Ocean 6/6, Fire 8/8, Ice 6/8], 16/16 3D Kingdom Platforms, 34/34 Headless Test Suites Passed; Remaining 2 Ice + 8 Heaven Isometric Pathway Maps Deferred on HTTP 429/503)
+**Last Updated:** 2026-12-15 (Mixed Elemental Map Progression & Three-Star Rating Complete: Interleaved 30-Territory Ocean/Fire/Ice/Heaven Campaign, Seamless Cross-Kingdom Shaders, Auto Map Return + Mascot Travel Celebration, Fair Spare-Move 3-Star Rating across 2,350 Levels [7,050★ max]; Remaining 2 Ice + 8 Heaven Dedicated Isometric Pathway Maps Deferred on HTTP 429/503)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -12,8 +12,8 @@
 - **Boot & Screen Coordinator:** `cohere/scripts/main.gd` (`SplashView` -> `HomeView` -> `BoardController` + `GameHUD` + `Modals`)
 - **Services (Autoloads):** `save_manager.gd`, `audio_manager.gd`, `haptic_manager.gd`, `game_manager.gd`
 - **Core Rules & Data (`scripts/core/`):**
-  - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` balanced levels + `get_level_map_summary()`), `level_solver.gd`, `level_schema.gd`
-  - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU), `map_catalog.gd` (global 1..2350 chronological partition across 30 territories + 19 Treasure Milestones + `MAX_MAP_TEX_CACHE = 4` LRU)
+  - `merge_rule_engine.gd`, `star_rating.gd` (move-efficiency `1..3★` rating + revive fairness), `animation_config.gd`, `level_repository.gd` (`2,350` balanced levels + `get_level_map_summary()`), `level_solver.gd`, `level_schema.gd`
+  - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU), `map_catalog.gd` (interleaved `Ocean->Fire->Ice->Heaven` 30-territory progression partitioning `1..2350` + 19 Treasure Milestones + `MAX_MAP_TEX_CACHE = 4` LRU)
   - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `ocean_pearl` on `ocean_coral_lagoon`, `glass_orb` on remaining 28 themes)
   - `mascot_catalog.gd` (**22 active mascots:** 6 Ocean + 8 Fire + 8 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + safe Octopus fallback for ungenerated Heaven themes)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
@@ -55,6 +55,7 @@ $proj  = "D:\antigravity workspace\game\merge_bubbles\cohere"
 ```
 
 ## 7. Recent Decisions & Milestones
+- **Mixed Elemental Map Progression & Three-Star Rating Complete:** Interleaved all 30 territories (`Ocean->Fire->Ice->Heaven`) cleanly in `MapCatalog` without altering `ThemeCatalog` unlock gates; added seamless cross-kingdom border fog (`map_section_bg.gdshader`) and dual-kingdom path material blending (`map_trail_path.gdshader`), fair `StarRating` (`Spare Move Allowance`, `moves_from_revive` safety), OpenGL-baked 3D `icon_star_gold.png` & `icon_star_empty.png`, `SaveManager` `level_stars` + `pending_celebration` persistence (`7,050★` max), Victory -> Adventure Map auto-return with completed-node star celebration + territory banner + mascot Bezier travel, `13/13` verification scripts passed (`test_mixed_map_and_stars.gd` `135/135`, `test_adventure_map.gd` `2486/2486`, `test_solver.gd` `2350/2350`), and OpenGL 3.3 contact sheet + `16s` Movie Maker showcase verified (`reports/mixed_kingdom_map_and_star_progression/`).
 - **Elemental Kingdom Adventure Map Checkpoint Complete:** Implemented two-layer `WorldMapView` + virtualized `KingdomTrailView` (`MapCatalog`, `MapLevelNode`, `MapTreasureNode`, `map_env.gdshader`, `map_state` persistence + one-time Treasure chests, `Modals.show_map_level_preview`, replay frontier protection, animated mascot species travel, `33/33` suites + `2,456/2,456` `test_adventure_map.gd` + 30-territory & Movie Maker captures); dedicated `image-generator` artwork deferred on HTTP 429 quota block.
 - `65cfe48`: **Elemental Animal Rescue Mechanic Complete:** Selected levels (`L31..2350`) spawn a transparent elemental prison (`RescueBubbleEntity` + `rescue_prison.gdshader`) containing the live theme-matched `MascotDisplay` (same-kingdom fallback if missing), bottom countdown badge, Voronoi fracture progression, Ocean/Fire(Molten Energy even on Molten Stone levels)/Ice/Heaven shatter + species escape arc, HUD `RescueObjectiveBar`, L31 `rescue_intro` tutorial, `rescue_stats` (`total_rescued`, `+25` coin first-clear bonus), `32/32` headless test suites + `2,350/2,350` solver + 30 FPS Movie Maker showcase.
 - `772138c`: **Category Chain Lock Feature Complete:** `chain_lock_count` (`1..3`) blocks merging while keeping dragging & physics active; full 4-word category pops send energy trails that decrement counters (`3->2->1->0`) across Ocean/Fire(Molten Stone)/Ice/Heaven styles; `LevelSolver._validate_chain_dependencies` rejects deadlocks/cycles; Level 21 introduces Chain Lock cleanly; `in_progress_board` persistence preserved across pause/resume.

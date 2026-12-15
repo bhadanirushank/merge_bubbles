@@ -38,6 +38,7 @@ var _path_canvas: _TrailPathCanvas
 var _filter_btns: Dictionary = {}
 var _current_btn: Button
 var _coins_lbl: Label
+var _stars_lbl: Label
 var _jump_overlay: Control
 var _jump_list: VBoxContainer
 var _unlock_banner: PanelContainer
@@ -55,7 +56,10 @@ var _travel_active: bool = false
 var _travel_from_lvl: int = -1
 var _travel_to_lvl: int = -1
 var _travel_t: float = 0.0
+var _travel_duration: float = 1.15
 var _pending_celebration_lvl: int = -1
+var _celeb_hide_current_until_done: bool = false
+var _celeb_sequence_id: int = 0
 var _dirty_layout: bool = true
 
 
@@ -86,19 +90,33 @@ func apply_safe_area(vp: Viewport) -> void:
 
 func open_with_state(kingdom_filter: String = "all", focus_level: int = -1, celebrate_from: int = -1) -> void:
 	var target_filter := kingdom_filter if kingdom_filter in ["all", "ocean", "fire", "ice", "heaven"] else "all"
+	_cancel_celebration_sequence()
 	_rebuild_segments(target_filter)
 	var cur_lvl := _get_current_level_num()
-	var target_lvl := focus_level if focus_level >= 1 else cur_lvl
+	var pend := {}
 	if _gm != null:
+		pend = _gm.call("get_pending_map_celebration") as Dictionary
+	var eff_celeb_lvl := celebrate_from
+	if eff_celeb_lvl < 1 and (focus_level < 1 or int(pend.get("level_num", -1)) == focus_level) and not pend.is_empty():
+		eff_celeb_lvl = int(pend.get("level_num", -1))
+
+	var target_lvl := focus_level if focus_level >= 1 else cur_lvl
+	if eff_celeb_lvl >= 1:
+		target_lvl = eff_celeb_lvl
+	elif _gm != null:
 		var m_state: Dictionary = _gm.call("get_map_state")
 		if focus_level < 1 and int(m_state.get("last_scroll_level", 0)) >= 1:
 			target_lvl = int(m_state["last_scroll_level"])
+
 	scroll_to_level(target_lvl, true)
 	refresh()
 
-	if celebrate_from >= 1 and celebrate_from < cur_lvl:
-		_start_companion_travel(celebrate_from, cur_lvl)
-	_check_unseen_territory_unlock()
+	if eff_celeb_lvl >= 1:
+		if _gm != null:
+			_gm.call("clear_pending_map_celebration")
+		_start_completion_sequence(eff_celeb_lvl, pend, cur_lvl)
+	else:
+		_check_unseen_territory_unlock()
 
 
 func set_kingdom_filter(kingdom_filter: String) -> void:
@@ -128,6 +146,9 @@ func refresh() -> void:
 	if _gm != null:
 		if _coins_lbl != null:
 			_coins_lbl.text = str(_gm.call("get_coins"))
+		if _stars_lbl != null:
+			var sp: Dictionary = _gm.call("get_kingdom_star_progress", _kingdom_filter)
+			_stars_lbl.text = "%d/%d" % [int(sp.get("earned", 0)), int(sp.get("max", 7050))]
 		if _current_btn != null:
 			_current_btn.text = tr("Lvl %d") % _get_current_level_num()
 	for kf in _filter_btns.keys():
@@ -326,21 +347,23 @@ func _build_ui() -> void:
 	hdr_pad.add_child(hdr_col)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 5)
+	row1.add_theme_constant_override("separation", 3)
 	hdr_col.add_child(row1)
 
-	var back_btn := UITheme.make_button("< World", "violet", Vector2(78, 32), 12, 14)
+	var back_btn := UITheme.make_button("< World", "violet", Vector2(62, 30), 11, 14)
 	back_btn.name = "TrailBackWorldButton"
 	back_btn.pressed.connect(func() -> void:
+		_cancel_celebration_sequence()
 		if _gm != null:
 			_gm.call("set_last_map_position", _center_visible_level(), _kingdom_filter)
 		back_to_world_pressed.emit()
 	)
 	row1.add_child(back_btn)
 
-	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(92, 32), 12, 16)
+	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(68, 30), 11, 16)
 	_current_btn.name = "TrailJumpCurrentButton"
 	_current_btn.pressed.connect(func() -> void:
+		_cancel_celebration_sequence()
 		if _kingdom_filter != "all":
 			_rebuild_segments("all")
 			refresh()
@@ -348,22 +371,36 @@ func _build_ui() -> void:
 	)
 	row1.add_child(_current_btn)
 
-	var jump_btn := UITheme.make_button("Territories", "aqua", Vector2(98, 32), 12, 14)
+	var jump_btn := UITheme.make_button("Realms", "aqua", Vector2(64, 30), 11, 14)
 	jump_btn.name = "TrailJumpTerritoryButton"
 	jump_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jump_btn.pressed.connect(_open_jump_picker)
 	row1.add_child(jump_btn)
 
+	var star_pill := PanelContainer.new()
+	star_pill.name = "TrailStarProgressPill"
+	star_pill.custom_minimum_size = Vector2(78, 30)
+	star_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFE066"), 14, 1, 2))
+	row1.add_child(star_pill)
+	var sr := HBoxContainer.new()
+	sr.alignment = BoxContainer.ALIGNMENT_CENTER
+	sr.add_theme_constant_override("separation", 3)
+	star_pill.add_child(sr)
+	sr.add_child(UITheme.make_icon("res://assets/textures/icon_star_gold.png", Vector2(14, 14)))
+	_stars_lbl = UITheme.make_label("0/7050", 11, Color("#FFF4BF"), 1)
+	_stars_lbl.name = "TrailStarProgressLabel"
+	sr.add_child(_stars_lbl)
+
 	var coin_pill := PanelContainer.new()
-	coin_pill.custom_minimum_size = Vector2(74, 32)
+	coin_pill.custom_minimum_size = Vector2(60, 30)
 	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFD96A"), 14, 1, 2))
 	row1.add_child(coin_pill)
 	var cr := HBoxContainer.new()
 	cr.alignment = BoxContainer.ALIGNMENT_CENTER
-	cr.add_theme_constant_override("separation", 4)
+	cr.add_theme_constant_override("separation", 3)
 	coin_pill.add_child(cr)
-	cr.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(15, 15)))
-	_coins_lbl = UITheme.make_label("1500", 12, UITheme.COL_PEARL_GOLD, 1)
+	cr.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(14, 14)))
+	_coins_lbl = UITheme.make_label("1500", 11, UITheme.COL_PEARL_GOLD, 1)
 	cr.add_child(_coins_lbl)
 
 	# Compact segmented elemental filter bar
@@ -471,16 +508,18 @@ func _open_jump_picker() -> void:
 	for ch in _jump_list.get_children():
 		ch.queue_free()
 	var active_terrs := MapCatalog.get_territories_for_kingdom(_kingdom_filter)
+	var highest_lvl: int = (int(_gm.call("get_highest_unlocked_index")) + 1) if _gm != null else 1
 	for t in active_terrs:
 		var tid := str(t["id"])
-		var unlocked := _gm == null or bool(_gm.call("is_theme_unlocked", tid))
 		var sl := int(t["start_level"])
 		var el := int(t["end_level"])
+		var reached := _gm == null or highest_lvl >= sl
+		var tsp: Dictionary = _gm.call("get_territory_star_progress", tid) if _gm != null else {"earned": 0, "max": (el - sl + 1) * 3}
 		var km := str(t["kingdom"]).capitalize()
 		var btn := UITheme.make_button(
-			"%s (%s) • Lvl %d–%d" % [str(t["name"]), km, sl, el],
-			"aqua" if unlocked else "violet",
-			Vector2(0, 42), 13, 14
+			"%s (%s) • L%d–%d • %d/%d★" % [str(t["name"]), km, sl, el, int(tsp["earned"]), int(tsp["max"])],
+			"aqua" if reached else "violet",
+			Vector2(0, 42), 12, 14
 		)
 		btn.pressed.connect(func() -> void:
 			_jump_overlay.visible = false
@@ -576,13 +615,110 @@ func _sync_companion_identity() -> void:
 		_companion.configure(mid, "idle", Vector2(70, 70), true)
 
 
-func _start_companion_travel(from_lvl: int, to_lvl: int) -> void:
+func _cancel_celebration_sequence() -> void:
+	_celeb_sequence_id += 1
+	_travel_active = false
+	_celeb_hide_current_until_done = false
+	_pending_celebration_lvl = -1
+
+
+func _start_companion_travel(from_lvl: int, to_lvl: int, duration_sec: float = 1.15) -> void:
 	_travel_active = true
 	_travel_from_lvl = from_lvl
 	_travel_to_lvl = to_lvl
 	_travel_t = 0.0
+	_travel_duration = maxf(duration_sec, 0.35)
 	if _companion != null:
 		_companion.play_state(&"Celebrate")
+
+
+func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: int) -> void:
+	_celeb_sequence_id += 1
+	var my_seq := _celeb_sequence_id
+	_pending_celebration_lvl = completed_lvl
+
+	var earned_stars := clampi(int(pend.get("stars", _gm.call("get_level_best_stars", completed_lvl) if _gm != null else 3)), 1, 3)
+	var was_replay := bool(pend.get("was_replay", completed_lvl < cur_lvl))
+	var terr_completed := bool(pend.get("territory_completed", false))
+	var next_lvl := int(pend.get("next_level", cur_lvl))
+	var is_finale := bool(pend.get("is_finale", completed_lvl >= MapCatalog.TOTAL_CAMPAIGN_LEVELS))
+	var comp_terr := MapCatalog.get_territory_for_level(completed_lvl)
+	var next_terr := MapCatalog.get_territory_for_level(next_lvl)
+	var glow_col: Color = comp_terr.get("glow", Color("#42D9D0"))
+
+	# During initial advance animation, pause beacon on next node until mascot arrives
+	_celeb_hide_current_until_done = (not was_replay and next_lvl > completed_lvl)
+	_sync_visible()
+
+	# Stage 1 (0.12s): Completed platform illumination + stars pop + burst particles
+	get_tree().create_timer(0.12).timeout.connect(func() -> void:
+		if not is_instance_valid(self) or _celeb_sequence_id != my_seq:
+			return
+		var comp_node := get_node_for_level(completed_lvl)
+		if comp_node != null:
+			comp_node.play_star_celebration(earned_stars, glow_col)
+			if _fx != null:
+				var prev_k := ParticleManager.active_kingdom
+				ParticleManager.set_active_kingdom(str(comp_terr.get("kingdom", "ocean")))
+				_fx.spawn_sparkle_burst(comp_node.position + MapLevelNode.NODE_SIZE * 0.5, glow_col, 16)
+				ParticleManager.set_active_kingdom(prev_k)
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null:
+			am.call("play_sfx", "streak")
+		if terr_completed:
+			var t_prog: Dictionary = _gm.call("get_territory_star_progress", str(comp_terr["id"])) if _gm != null else {"earned": earned_stars, "max": 30}
+			_show_territory_transition_banner(comp_terr, next_terr, t_prog, is_finale)
+	)
+
+	# Stage 2 (0.72s): Illuminate path & smoothly travel mascot along Bezier trail to next node
+	if not was_replay and next_lvl > completed_lvl:
+		get_tree().create_timer(0.72).timeout.connect(func() -> void:
+			if not is_instance_valid(self) or _celeb_sequence_id != my_seq:
+				return
+			_start_companion_travel(completed_lvl, next_lvl, 1.15)
+		)
+	else:
+		get_tree().create_timer(0.85).timeout.connect(func() -> void:
+			if not is_instance_valid(self) or _celeb_sequence_id != my_seq:
+				return
+			_celeb_hide_current_until_done = false
+			_pending_celebration_lvl = -1
+			_sync_visible()
+		)
+
+
+func _show_territory_transition_banner(comp_terr: Dictionary, next_terr: Dictionary, star_prog: Dictionary, is_finale: bool) -> void:
+	if _unlock_banner == null:
+		return
+	if is_finale:
+		_unlock_lbl.text = tr("Campaign Complete!  ★ %d/%d") % [int(star_prog["earned"]), int(star_prog["max"])]
+		_unlock_sub_lbl.text = tr("%s Conquered!") % str(comp_terr.get("name", "Eternal Paradise"))
+	else:
+		_unlock_lbl.text = tr("%s Complete!  ★ %d/%d") % [str(comp_terr.get("name", "")), int(star_prog["earned"]), int(star_prog["max"])]
+		_unlock_sub_lbl.text = tr("Entering %s • %s") % [str(next_terr.get("kingdom", "")).capitalize(), str(next_terr.get("name", ""))]
+	_unlock_banner.visible = true
+	_unlock_banner.modulate.a = 0.0
+	_unlock_banner.scale = Vector2(0.88, 0.88)
+	_unlock_banner.pivot_offset = _unlock_banner.size * 0.5
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_unlock_banner, "modulate:a", 1.0, 0.24)
+	tw.tween_property(_unlock_banner, "scale", Vector2.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _fx != null:
+		var prev_k := ParticleManager.active_kingdom
+		ParticleManager.set_active_kingdom(str(next_terr.get("kingdom", "ocean")))
+		_fx.spawn_bubble_fountain(_get_vp_size() * Vector2(0.5, 0.36), 24)
+		ParticleManager.set_active_kingdom(prev_k)
+	if _companion != null:
+		_companion.play_state(&"Celebrate")
+	get_tree().create_timer(2.6).timeout.connect(func() -> void:
+		if is_instance_valid(self) and is_instance_valid(_unlock_banner):
+			var ftw := create_tween()
+			ftw.tween_property(_unlock_banner, "modulate:a", 0.0, 0.30)
+			ftw.tween_callback(func() -> void:
+				if is_instance_valid(_unlock_banner):
+					_unlock_banner.visible = false
+			)
+	)
 
 
 func _check_unseen_territory_unlock() -> void:
@@ -651,26 +787,31 @@ func _sync_visible() -> void:
 		vis_segs.append(seg)
 
 	# Bind pooled Territory Backdrops + Header Cards (headers layered above trail path cleanly)
+	var highest_lvl: int = (int(_gm.call("get_highest_unlocked_index")) + 1) if _gm != null else 1
 	for ti in range(_terr_pool.size()):
 		var ts := _terr_pool[ti]
 		var hc := _terr_header_pool[ti]
 		if ti < vis_segs.size():
 			var s := vis_segs[ti]
+			var seg_idx := _segments.find(s)
 			var terr: Dictionary = s["terr"]
 			var tid := str(terr["id"])
-			var unlocked := _gm == null or bool(_gm.call("is_theme_unlocked", tid))
+			var reached := (_gm == null) or (highest_lvl >= int(terr["start_level"]))
 			var sec_h := float(s["height"])
 			var sec_y := float(s["y_top"]) - _scroll_y
 			ts.visible = true
 			ts.position = Vector2(0.0, sec_y)
 			ts.size = Vector2(vis.x, sec_h)
 			var parallax := clampf(-sec_y / maxf(sec_h, 400.0), -0.35, 1.35) * 0.055
-			ts.bind_territory(terr, unlocked, vis.x, sec_h, parallax)
+			var top_terr: Dictionary = (_segments[seg_idx - 1]["terr"] as Dictionary) if seg_idx > 0 else terr
+			var bot_terr: Dictionary = (_segments[seg_idx + 1]["terr"] as Dictionary) if (seg_idx >= 0 and seg_idx + 1 < _segments.size()) else terr
+			ts.bind_territory(terr, reached, vis.x, sec_h, parallax, top_terr, bot_terr)
 
 			hc.visible = true
 			hc.position = Vector2(0.0, sec_y + 16.0)
 			hc.size = Vector2(vis.x, 76.0)
-			hc.bind_header(terr, unlocked)
+			var terr_stars: Dictionary = _gm.call("get_territory_star_progress", tid) if _gm != null else {"earned": 0, "max": (int(s["end_level"]) - int(s["start_level"]) + 1) * 3}
+			hc.bind_header(terr, reached, terr_stars)
 		else:
 			ts.visible = false
 			hc.visible = false
@@ -698,6 +839,8 @@ func _sync_visible() -> void:
 			var meta := LevelRepository.get_level_map_summary(lnum - 1)
 			var unlocked := _gm == null or bool(_gm.call("is_level_unlocked", lnum - 1))
 			var completed := _gm != null and bool(_gm.call("is_level_completed", lnum))
+			var stars_i := int(_gm.call("get_level_best_stars", lnum)) if (completed and _gm != null) else 0
+			var show_as_current := (lnum == cur_lvl) and (not _celeb_hide_current_until_done)
 			vis_nodes_data.append({
 				"level_num": lnum,
 				"pos": screen_p,
@@ -705,7 +848,8 @@ func _sync_visible() -> void:
 				"terr": s["terr"],
 				"unlocked": unlocked,
 				"completed": completed,
-				"current": lnum == cur_lvl,
+				"stars": stars_i,
+				"current": show_as_current,
 			})
 			var tr_spec := MapCatalog.get_treasure_for_level(lnum)
 			if not tr_spec.is_empty():
@@ -730,7 +874,7 @@ func _sync_visible() -> void:
 			var sp: Vector2 = d["pos"]
 			ln.visible = true
 			ln.position = sp - MapLevelNode.NODE_SIZE * 0.5
-			ln.bind_level(d["meta"], d["terr"], bool(d["unlocked"]), bool(d["completed"]), bool(d["current"]), rescue_mid)
+			ln.bind_level(d["meta"], d["terr"], bool(d["unlocked"]), bool(d["completed"]), bool(d["current"]), rescue_mid, int(d.get("stars", 0)))
 		else:
 			ln.visible = false
 
@@ -750,9 +894,10 @@ func _sync_visible() -> void:
 	if _path_canvas != null:
 		_path_canvas.set_path_nodes(vis_nodes_data)
 
-	# Companion mascot anchored on trail beside current pedestal with ground-contact shadow
+	# Companion mascot anchored on trail beside current pedestal (or completed pedestal during celebrate hold)
 	if _companion != null:
-		var comp_world := _get_level_world_pos(cur_lvl)
+		var anchor_lvl := _pending_celebration_lvl if (_pending_celebration_lvl >= 1 and _celeb_hide_current_until_done and not _travel_active) else cur_lvl
+		var comp_world := _get_level_world_pos(anchor_lvl)
 		var lift_h := 0.0
 		if _travel_active:
 			var p0 := _get_level_world_pos(_travel_from_lvl)
@@ -778,25 +923,51 @@ func _sync_visible() -> void:
 
 
 func _eval_species_travel_pos(p0: Vector2, p1: Vector2, t: float) -> Vector2:
-	var u := clampf(t, 0.0, 1.0)
-	var base := p0.lerp(p1, pow(u, 0.88))
+	# Travel directly along the cubic Bezier trail curve + species-characteristic gait/flight
+	var u := clampf(pow(clampf(t, 0.0, 1.0), 0.90), 0.0, 1.0)
+	var c1 := p0 + Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
+	var c2 := p1 - Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
+	var iu := 1.0 - u
+	var base := iu*iu*iu*p0 + 3.0*iu*iu*u*c1 + 3.0*iu*u*u*c2 + u*u*u*p1
+	var env := sin(u * PI)
 	var sp: String = str(MascotCatalog.get_mascot(_companion.get_current_mascot_id()).get("species", "octopus"))
-	if sp in ["octopus", "turtle", "jellyfish", "clownfish", "seahorse", "anglerfish"]:
-		return base + Vector2(sin(u * PI * 3.0) * 18.0, cos(u * PI * 2.0) * 6.0)
+	if sp in ["octopus", "turtle", "jellyfish", "clownfish", "seahorse", "anglerfish", "ice_seal"]:
+		# Aquatic swim wave (smooth lateral S-glide + gentle buoyancy)
+		return base + Vector2(sin(u * PI * 3.0) * 18.0 * env, cos(u * PI * 2.0) * 6.0 * env)
 	elif sp in ["fire_dragon", "fire_phoenix", "fire_solar_bird", "ice_snowy_owl"]:
-		return base + Vector2(sin(u * PI * 2.0) * 22.0, -absf(sin(u * PI * 2.0)) * 24.0)
+		# Winged aerial arc & swoop
+		return base + Vector2(sin(u * PI * 2.0) * 20.0 * env, -absf(sin(u * PI * 2.0)) * 28.0)
+	elif sp == "ice_arctic_hare":
+		# Tall bounding rabbit hops
+		return base + Vector2(0.0, -absf(sin(u * PI * 3.0)) * 30.0)
+	elif sp == "ice_penguin":
+		# Rhythmic side-to-side waddle tilt + tiny hop
+		return base + Vector2(sin(u * PI * 6.0) * 11.0 * env, -absf(sin(u * PI * 6.0)) * 9.0)
 	else:
-		return base + Vector2(0.0, -absf(sin(u * PI * 3.0)) * 22.0)
+		# Ground mammals / celestial trot & hop
+		return base + Vector2(sin(u * PI * 2.0) * 6.0 * env, -absf(sin(u * PI * 3.0)) * 20.0)
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	if _travel_active:
-		_travel_t += delta / 0.95
+		_travel_t += delta / maxf(_travel_duration, 0.35)
 		if _travel_t >= 1.0:
 			_travel_active = false
 			_travel_t = 1.0
+			_celeb_hide_current_until_done = false
+			_pending_celebration_lvl = -1
+			if _companion != null:
+				_companion.play_state(&"Celebrate")
+		else:
+			# Smoothly glide camera alongside moving mascot along the trail
+			var p0 := _get_level_world_pos(_travel_from_lvl)
+			var p1 := _get_level_world_pos(_travel_to_lvl)
+			var cur_world := _eval_species_travel_pos(p0, p1, _travel_t)
+			var vp_h := _get_vp_size().y
+			var desired := clampf(cur_world.y - vp_h * 0.52, 0.0, _max_scroll())
+			_scroll_y = lerpf(_scroll_y, desired, clampf(delta * 5.2, 0.0, 1.0))
 		_sync_visible()
 	if not _dragging_scroll and absf(_scroll_vel) > 4.0:
 		_scroll_y = clampf(_scroll_y + _scroll_vel * delta, 0.0, _max_scroll())
@@ -807,6 +978,10 @@ func _process(delta: float) -> void:
 
 
 func _on_trail_gui_input(event: InputEvent) -> void:
+	if _travel_active or _celeb_hide_current_until_done:
+		if (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed):
+			_cancel_celebration_sequence()
+			_sync_visible()
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -879,7 +1054,7 @@ class _TerritorySection extends Control:
 		_env_overlay.material = _env_mat
 		add_child(_env_overlay)
 
-	func bind_territory(terr: Dictionary, unlocked: bool, vp_w: float = 540.0, sec_h: float = 960.0, parallax_v: float = 0.0) -> void:
+	func bind_territory(terr: Dictionary, unlocked: bool, vp_w: float = 540.0, sec_h: float = 960.0, parallax_v: float = 0.0, top_terr: Dictionary = {}, bot_terr: Dictionary = {}) -> void:
 		var tid := str(terr["id"])
 		var k_idx := int(terr.get("kingdom_index", 0))
 		var mid_col: Color = terr.get("mid", Color("#074E6B"))
@@ -887,10 +1062,19 @@ class _TerritorySection extends Control:
 			_last_tid = tid
 			_bg_tex.texture = MapCatalog.load_territory_map_texture(tid, false)
 		var page_h := maxf(vp_w * 1.7778, 600.0)
+		var t_kd := int(top_terr.get("kingdom_index", k_idx)) if not top_terr.is_empty() else k_idx
+		var b_kd := int(bot_terr.get("kingdom_index", k_idx)) if not bot_terr.is_empty() else k_idx
+		var t_col: Color = top_terr.get("mid", mid_col) if not top_terr.is_empty() else mid_col
+		var b_col: Color = bot_terr.get("mid", mid_col) if not bot_terr.is_empty() else mid_col
 		_bg_mat.set_shader_parameter("section_pages", sec_h / page_h)
 		_bg_mat.set_shader_parameter("parallax_v", parallax_v)
 		_bg_mat.set_shader_parameter("locked_dim", 0.0 if unlocked else 0.58)
+		_bg_mat.set_shader_parameter("kingdom_id", k_idx)
+		_bg_mat.set_shader_parameter("top_kingdom_id", t_kd)
+		_bg_mat.set_shader_parameter("bottom_kingdom_id", b_kd)
 		_bg_mat.set_shader_parameter("seam_fog_color", mid_col.darkened(0.42))
+		_bg_mat.set_shader_parameter("top_seam_color", t_col.darkened(0.42))
+		_bg_mat.set_shader_parameter("bottom_seam_color", b_col.darkened(0.42))
 		_env_mat.set_shader_parameter("kingdom_id", k_idx)
 		_env_mat.set_shader_parameter("locked_dim", 0.0 if unlocked else 0.58)
 
@@ -948,7 +1132,7 @@ class _TerritoryHeaderCard extends CenterContainer:
 		_lock_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(_lock_ic)
 
-	func bind_header(terr: Dictionary, unlocked: bool) -> void:
+	func bind_header(terr: Dictionary, unlocked: bool, star_prog: Dictionary = {}) -> void:
 		var tid := str(terr["id"])
 		var accent: Color = terr.get("glow", Color("#42D9D0"))
 		var mid_col: Color = terr.get("mid", Color("#074E6B"))
@@ -959,8 +1143,9 @@ class _TerritoryHeaderCard extends CenterContainer:
 		var kd_name := str(terr["kingdom"]).capitalize()
 		var sl := int(terr["start_level"])
 		var el := int(terr["end_level"])
-		var req := int(terr["unlock_levels"])
-		_sub_lbl.text = ("%s • Levels %d–%d" % [kd_name, sl, el]) if unlocked else ("%s • Unlock at %d Cleared" % [kd_name, req])
+		var se := int(star_prog.get("earned", 0))
+		var smax := int(star_prog.get("max", (el - sl + 1) * 3))
+		_sub_lbl.text = ("%s • Lvl %d–%d • %d/%d★" % [kd_name, sl, el, se, smax]) if unlocked else ("%s • Reach Lvl %d (%d/%d★)" % [kd_name, sl, se, smax])
 		_lock_ic.visible = not unlocked
 		_header_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(
 			Color(mid_col.r * 0.45, mid_col.g * 0.45, mid_col.b * 0.55, 0.90) if unlocked else Color(0.11, 0.14, 0.20, 0.92),
@@ -996,10 +1181,12 @@ class _TrailPathCanvas extends Control:
 			var p0: Vector2 = a_d["pos"]
 			var p1: Vector2 = b_d["pos"]
 			var terr_a: Dictionary = a_d["terr"]
-			var k_idx := float(terr_a.get("kingdom_index", 0))
+			var terr_b: Dictionary = b_d["terr"]
+			var k_a := int(terr_a.get("kingdom_index", 0))
+			var k_b := int(terr_b.get("kingdom_index", k_a))
+			var packed_r := (float(k_a * 4 + k_b) + 0.5) / 16.0
 			var unl_f := 1.0 if (bool(a_d["unlocked"]) and bool(b_d["unlocked"])) else 0.0
 			var comp_f := 1.0 if (bool(a_d["completed"]) and bool(b_d["completed"])) else 0.0
-			var vcol := Color(k_idx / 3.0, unl_f, comp_f, 1.0)
 
 			var c1 := p0 + Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
 			var c2 := p1 - Vector2((p1.x - p0.x) * 0.18, (p1.y - p0.y) * 0.42)
@@ -1008,6 +1195,7 @@ class _TrailPathCanvas extends Control:
 			var prev_l := Vector2.ZERO
 			var prev_r := Vector2.ZERO
 			var prev_v := v_accum
+			var prev_t := 0.0
 			for s in range(steps + 1):
 				var t := float(s) / float(steps)
 				var u := 1.0 - t
@@ -1020,7 +1208,9 @@ class _TrailPathCanvas extends Control:
 				var cur_v := v_accum + t * p0.distance_to(p1) * 0.028
 				if s > 0:
 					var poly := PackedVector2Array([prev_l, prev_r, cur_r, cur_l])
-					var cols := PackedColorArray([vcol, vcol, vcol, vcol])
+					var ca := Color(packed_r, unl_f, comp_f, prev_t)
+					var cb := Color(packed_r, unl_f, comp_f, t)
+					var cols := PackedColorArray([ca, ca, cb, cb])
 					var uvs := PackedVector2Array([
 						Vector2(0.0, prev_v),
 						Vector2(1.0, prev_v),
@@ -1031,4 +1221,5 @@ class _TrailPathCanvas extends Control:
 				prev_l = cur_l
 				prev_r = cur_r
 				prev_v = cur_v
+				prev_t = t
 			v_accum = prev_v

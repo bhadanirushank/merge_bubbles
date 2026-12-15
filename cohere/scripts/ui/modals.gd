@@ -1426,7 +1426,15 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 	if _prevent_duplicate_open("perfect_win"):
 		return
 	var gm := get_node_or_null("/root/GameManager")
-	var dlg := _push_card("PERFECT!", 364.0, false, Callable(), "perfect_win")
+	var am := get_node_or_null("/root/AudioManager")
+	var earned_stars := clampi(int(reward_info.get("stars", 3)), 1, 3)
+	var prev_best := clampi(int(reward_info.get("prev_best_stars", 0)), 0, 3)
+	var best_stars := clampi(int(reward_info.get("best_stars", earned_stars)), 1, 3)
+	var was_replay := bool(reward_info.get("was_replay", false))
+	var moves_left := int(reward_info.get("moves_remaining", 0))
+	var headline := "Perfect Victory!" if earned_stars == 3 else ("Great Job!" if earned_stars == 2 else "Level Completed!")
+
+	var dlg := _push_card(headline, 368.0, false, Callable(), "perfect_win")
 	var body: VBoxContainer = dlg["body"]
 
 	var tray := PanelContainer.new()
@@ -1435,21 +1443,110 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 	var tray_pad := MarginContainer.new()
 	tray_pad.add_theme_constant_override("margin_left", 14)
 	tray_pad.add_theme_constant_override("margin_right", 14)
-	tray_pad.add_theme_constant_override("margin_top", 18)
-	tray_pad.add_theme_constant_override("margin_bottom", 18)
+	tray_pad.add_theme_constant_override("margin_top", 14)
+	tray_pad.add_theme_constant_override("margin_bottom", 14)
 	tray.add_child(tray_pad)
 
 	var tray_col := VBoxContainer.new()
 	tray_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	tray_col.add_theme_constant_override("separation", 10)
+	tray_col.add_theme_constant_override("separation", 8)
 	tray_pad.add_child(tray_col)
+
+	# Three dimensional star slots with left-to-right animated gold reveal & sparkle rings
+	var gold_tex := load("res://assets/textures/icon_star_gold.png") as Texture2D
+	var empty_tex := load("res://assets/textures/icon_star_empty.png") as Texture2D
+	var star_row := HBoxContainer.new()
+	star_row.name = "VictoryStarRow"
+	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	star_row.add_theme_constant_override("separation", 12)
+	star_row.custom_minimum_size = Vector2(260, 82)
+	tray_col.add_child(star_row)
+
+	var gold_nodes: Array[TextureRect] = []
+	var slot_sizes := [Vector2(62, 62), Vector2(76, 76), Vector2(62, 62)]
+	var y_offsets := [8.0, 0.0, 8.0]
+	for si in 3:
+		var slot := Control.new()
+		slot.name = "StarSlot_%d" % (si + 1)
+		slot.custom_minimum_size = slot_sizes[si] + Vector2(4, y_offsets[si])
+		star_row.add_child(slot)
+
+		var empty_tr := TextureRect.new()
+		empty_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		empty_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		empty_tr.custom_minimum_size = slot_sizes[si]
+		empty_tr.texture = empty_tex
+		empty_tr.position = Vector2(2.0, y_offsets[si])
+		empty_tr.size = slot_sizes[si]
+		slot.add_child(empty_tr)
+
+		var glow_ring := Panel.new()
+		glow_ring.position = Vector2(2.0, y_offsets[si]) - Vector2(6, 6)
+		glow_ring.size = slot_sizes[si] + Vector2(12, 12)
+		glow_ring.pivot_offset = glow_ring.size * 0.5
+		glow_ring.visible = false
+		glow_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var gs := StyleBoxFlat.new()
+		gs.draw_center = false
+		gs.border_color = Color("#FFE47A", 0.90)
+		gs.set_border_width_all(3)
+		gs.set_corner_radius_all(42)
+		glow_ring.add_theme_stylebox_override("panel", gs)
+		slot.add_child(glow_ring)
+
+		var gold_tr := TextureRect.new()
+		gold_tr.name = "GoldStar_%d" % (si + 1)
+		gold_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gold_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gold_tr.custom_minimum_size = slot_sizes[si]
+		gold_tr.texture = gold_tex
+		gold_tr.position = Vector2(2.0, y_offsets[si])
+		gold_tr.size = slot_sizes[si]
+		gold_tr.pivot_offset = slot_sizes[si] * 0.5
+		gold_tr.visible = false
+		slot.add_child(gold_tr)
+		gold_nodes.append(gold_tr)
+
+		if si < earned_stars:
+			var delay_sec := 0.16 + float(si) * 0.22
+			var target_sc := Vector2(1.16, 1.16) if (si == 1 and earned_stars == 3) else Vector2.ONE
+			gold_tr.visible = true
+			gold_tr.modulate.a = 0.0
+			gold_tr.scale = Vector2(0.18, 0.18)
+			var tw := gold_tr.create_tween()
+			tw.tween_interval(delay_sec)
+			tw.tween_callback(func() -> void:
+				if is_instance_valid(glow_ring):
+					glow_ring.visible = true
+					glow_ring.modulate.a = 0.92
+					glow_ring.scale = Vector2(0.6, 0.6)
+					var rtw := glow_ring.create_tween().set_parallel(true)
+					rtw.tween_property(glow_ring, "scale", Vector2(1.38, 1.38), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+					rtw.tween_property(glow_ring, "modulate:a", 0.0, 0.34)
+				if am != null:
+					am.call("play_sfx", "streak" if si == 2 else "coin")
+			)
+			tw.tween_property(gold_tr, "modulate:a", 1.0, 0.08)
+			tw.parallel().tween_property(gold_tr, "scale", target_sc * 1.24, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(gold_tr, "scale", target_sc, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+	var moves_lbl := UITheme.make_label("Remaining Moves: %d" % moves_left, 14, Color("#FFE799"), 1)
+	moves_lbl.name = "VictoryMovesLabel"
+	tray_col.add_child(moves_lbl)
+
+	if was_replay:
+		var record_txt := ("New Best Record: %d -> %d Stars!" % [prev_best, best_stars]) if earned_stars > prev_best else ("Saved Best: %d/3 Stars" % best_stars)
+		var rec_col := Color("#7BFFB5") if earned_stars > prev_best else Color("#B8D6F0")
+		var rec_lbl := UITheme.make_label(record_txt, 13, rec_col, 1)
+		rec_lbl.name = "VictoryReplayBestLabel"
+		tray_col.add_child(rec_lbl)
 
 	var mascot_wrap := CenterContainer.new()
 	tray_col.add_child(mascot_wrap)
 	var win_tid: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
 	var win_mascot := MascotDisplay.new()
 	win_mascot.name = "WinMascotDisplay"
-	win_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(win_tid), "win", Vector2(144, 144), false)
+	win_mascot.configure(ThemeCatalog.get_mascot_id_for_theme(win_tid), "win", Vector2(118, 118), false)
 	mascot_wrap.add_child(win_mascot)
 
 	var done: int = int(reward_info.get("completed_count", lvl_num))
@@ -1457,14 +1554,14 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 	var theme_txt := "All Themes Unlocked!"
 	if not next_t.is_empty():
 		theme_txt = "Next Theme (%s): %d/%d" % [str(next_t["name"]), mini(done, int(next_t["unlock_levels"])), int(next_t["unlock_levels"])]
-	tray_col.add_child(UITheme.make_label(theme_txt, 15, UITheme.COL_AQUA_GLASS.lightened(0.28), 2))
+	tray_col.add_child(UITheme.make_label(theme_txt, 14, UITheme.COL_AQUA_GLASS.lightened(0.28), 2))
 
 	if gm != null:
 		var rp: Dictionary = gm.call("get_reward_progress", lvl_num + 1)
-		tray_col.add_child(UITheme.make_label("Next Booster (%s): %d/%d" % [str(rp["label"]), int(rp["current"]), int(rp["target"])], 14, UITheme.COL_LAVENDER, 1))
+		tray_col.add_child(UITheme.make_label("Next Booster (%s): %d/%d" % [str(rp["label"]), int(rp["current"]), int(rp["target"])], 13, UITheme.COL_LAVENDER, 1))
 
 	var coins_amt: int = int(reward_info.get("coin_reward", 50))
-	var claim_btn := UITheme.make_button("Claim +%d Coins" % coins_amt, "gold", Vector2(246, 58), 20, 28)
+	var claim_btn := UITheme.make_button("Continue  +%d Coins" % coins_amt, "gold", Vector2(256, 56), 19, 28)
 	claim_btn.name = "ClaimWinButton"
 	claim_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	claim_btn.pressed.connect(func() -> void:
@@ -1753,7 +1850,8 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 	info_col.add_child(stats_lbl)
 
 	if completed:
-		var rep_lbl := UITheme.make_label(tr("Cleared — Replayable (no duplicate milestone reward)"), 11, Color("#7BFFB5"), 0)
+		var best_s := int(gm.call("get_level_best_stars", level_num)) if gm != null else 1
+		var rep_lbl := UITheme.make_label(tr("Best: %d/3 Stars — Replayable to improve rating") % best_s, 11, Color("#7BFFB5"), 0)
 		rep_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rep_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_col.add_child(rep_lbl)

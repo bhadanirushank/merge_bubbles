@@ -79,24 +79,29 @@ func refresh() -> void:
 
 	var cur_terr := MapCatalog.get_territory_for_level(lvl_num)
 	var cur_kingdom := str(cur_terr.get("kingdom", "ocean"))
+	var highest_lvl: int = int(_gm.call("get_highest_unlocked_index")) + 1
 
 	for k in _kingdom_cards.keys():
 		var kd: String = str(k)
 		var info: Dictionary = _kingdom_cards[kd]
 		var prog: Dictionary = _gm.call("get_kingdom_map_progress", kd)
-		var u_cnt: int = int(prog.get("territories_unlocked", 0))
-		var t_cnt: int = int(prog.get("territories_total", 6))
 		var lc: int = int(prog.get("levels_completed", 0))
 		var lt: int = int(prog.get("levels_total", 100))
+		var se: int = int(prog.get("stars_earned", 0))
+		var sm: int = int(prog.get("stars_max", lt * 3))
+		var reached_cnt := 0
+		for tr in MapCatalog.get_territories_for_kingdom(kd):
+			if highest_lvl >= int(tr["start_level"]):
+				reached_cnt += 1
 		var lbl_prog: Label = info["prog_lbl"]
-		lbl_prog.text = "%d/%d Realms • %d/%d Lvls" % [u_cnt, t_cnt, lc, lt]
+		lbl_prog.text = "%d/%d Lvls • %d/%d★" % [lc, lt, se, sm]
 		var badge: PanelContainer = info["active_badge"]
 		badge.visible = (kd == cur_kingdom)
 		var lock_pill: Control = info["lock_pill"]
-		lock_pill.visible = (u_cnt == 0)
+		lock_pill.visible = (reached_cnt == 0)
 		var env_rect: ColorRect = info["env_rect"]
 		if env_rect != null and env_rect.material is ShaderMaterial:
-			(env_rect.material as ShaderMaterial).set_shader_parameter("locked_dim", 0.55 if u_cnt == 0 else 0.0)
+			(env_rect.material as ShaderMaterial).set_shader_parameter("locked_dim", 0.55 if reached_cnt == 0 else 0.0)
 	if _active_drawer_kingdom != "" and _drawer_overlay != null and _drawer_overlay.visible:
 		_populate_drawer(_active_drawer_kingdom)
 

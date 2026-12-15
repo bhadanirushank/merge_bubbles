@@ -57,12 +57,17 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 		if rescue_targets.is_empty():
 			rescue_enabled = false
 
+	var min_req: int = StarRating.get_min_required_moves(level)
+
 	var board := {
 		"level_id": int(level["id"]),
 		"level_name": str(level["name"]),
 		"moves": int(level["moves"]),
+		"initial_moves": int(level["moves"]),
 		"moves_used": 0,
 		"moves_from_streak": 0,
+		"moves_from_revive": 0,
+		"min_required_moves": min_req,
 		"goal": int(level["goal"]),
 		"cleared": 0,
 		"displayed_pops": 0,
@@ -441,9 +446,11 @@ static func apply_booster_compass(board: Dictionary) -> Dictionary:
 
 static func revive_add_moves(board: Dictionary, extra_moves: int) -> Dictionary:
 	var next: Dictionary = _copy_board(board)
-	next["moves"] = int(next["moves"]) + maxi(extra_moves, 1)
+	var added: int = maxi(extra_moves, 1)
+	next["moves"] = int(next["moves"]) + added
+	next["moves_from_revive"] = int(next.get("moves_from_revive", 0)) + added
 	next["status"] = "playing"
-	return {"board": next, "events": [{"type": "revived", "added": extra_moves}]}
+	return {"board": next, "events": [{"type": "revived", "added": added}]}
 
 
 static func unscramble_bubble(board: Dictionary, bubble_id: int) -> Dictionary:
@@ -746,8 +753,11 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 		"level_id": int(board["level_id"]),
 		"level_name": str(board["level_name"]),
 		"moves": int(board["moves"]),
+		"initial_moves": int(board.get("initial_moves", board["moves"])),
 		"moves_used": int(board["moves_used"]),
 		"moves_from_streak": int(board["moves_from_streak"]),
+		"moves_from_revive": int(board.get("moves_from_revive", 0)),
+		"min_required_moves": int(board.get("min_required_moves", 1)),
 		"goal": int(board["goal"]),
 		"cleared": int(board["cleared"]),
 		"displayed_pops": int(board["displayed_pops"]),

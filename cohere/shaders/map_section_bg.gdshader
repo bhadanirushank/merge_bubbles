@@ -8,7 +8,12 @@ shader_type canvas_item;
 uniform float section_pages = 1.0; // section_height / (section_width * 1.7778)
 uniform float parallax_v = 0.0;
 uniform float locked_dim = 0.0;
+uniform int kingdom_id = 0;
+uniform int top_kingdom_id = 0;
+uniform int bottom_kingdom_id = 0;
 uniform vec4 seam_fog_color : source_color = vec4(0.03, 0.16, 0.25, 1.0);
+uniform vec4 top_seam_color : source_color = vec4(0.03, 0.16, 0.25, 1.0);
+uniform vec4 bottom_seam_color : source_color = vec4(0.03, 0.16, 0.25, 1.0);
 
 void fragment() {
 	float v_world = UV.y * max(section_pages, 0.65) + max(parallax_v, 0.0);
@@ -35,12 +40,28 @@ void fragment() {
 		}
 	}
 
-	// Subtle soft mist feather at section boundaries so adjacent territory transitions flow smoothly
+	// Organic wavy elemental border transitions across kingdoms (Ocean <-> Fire <-> Ice <-> Heaven)
 	float px_span = max(section_pages * 960.0, 240.0);
-	float mist_w = 54.0 / px_span;
-	float edge_mist = max(1.0 - smoothstep(0.0, mist_w, UV.y),
-	                      smoothstep(1.0 - mist_w, 1.0, UV.y));
-	rgb = mix(rgb, seam_fog_color.rgb, edge_mist * 0.56);
+	float wave = sin(UV.x * 11.0 + TIME * 0.25) * 0.014 + cos(UV.x * 23.0 - TIME * 0.18) * 0.007;
+	float top_px = (top_kingdom_id != kingdom_id) ? 72.0 : 48.0;
+	float bot_px = (bottom_kingdom_id != kingdom_id) ? 72.0 : 48.0;
+	float top_w = top_px / px_span;
+	float bot_w = bot_px / px_span;
+
+	float u_top = UV.y + wave * clamp(top_w * 4.0, 0.2, 1.2);
+	float u_bot = UV.y - wave * clamp(bot_w * 4.0, 0.2, 1.2);
+	float top_mist = pow(1.0 - smoothstep(0.0, top_w, u_top), 1.45);
+	float bot_mist = pow(smoothstep(1.0 - bot_w, 1.0, u_bot), 1.45);
+
+	// Blend half-way toward adjacent kingdom palette at shared edge so both halves meet invisibly!
+	vec3 mid_top = mix(seam_fog_color.rgb, top_seam_color.rgb, 0.48);
+	vec3 mid_bot = mix(seam_fog_color.rgb, bottom_seam_color.rgb, 0.48);
+	float ridge_glow = pow(sin(clamp(top_mist, 0.0, 1.0) * 3.14159), 2.0) * (top_kingdom_id != kingdom_id ? 0.14 : 0.0);
+	float bot_glow = pow(sin(clamp(bot_mist, 0.0, 1.0) * 3.14159), 2.0) * (bottom_kingdom_id != kingdom_id ? 0.14 : 0.0);
+
+	rgb = mix(rgb, mid_top, top_mist * 0.56);
+	rgb = mix(rgb, mid_bot, bot_mist * 0.56);
+	rgb += top_seam_color.rgb * ridge_glow + bottom_seam_color.rgb * bot_glow;
 
 	if (locked_dim > 0.01) {
 		float g = dot(rgb, vec3(0.299, 0.587, 0.114));

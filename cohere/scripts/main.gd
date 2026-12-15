@@ -3,6 +3,8 @@ extends Node2D
 ## Root application coordinator & scene router for Cohere (Merge Bubbles).
 ## Orchestrates Background Shader, BoardController, SplashView, HomeView, GameHUD, and Modals.
 
+const StarRatingScript := preload("res://scripts/core/star_rating.gd")
+
 signal screen_changed(screen_name: String)
 
 var current_screen: String = "splash"
@@ -709,8 +711,9 @@ func _on_level_won(coin_reward: int) -> void:
 	var lvl_idx: int = _board_controller.level_index
 	var lvl_num: int = lvl_idx + 1
 	_last_completed_for_map = lvl_num
-	var was_from_map := _launched_from_map
-	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num}
+	_launched_from_map = false
+	var win_metrics: Dictionary = StarRatingScript.evaluate_board_win(_board_controller.board)
+	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward, win_metrics) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num, "stars": int(win_metrics["stars"]), "moves_remaining": int(win_metrics["moves_remaining"])}
 
 	var show_win := func() -> void:
 		_modals.show_perfect_win_modal(lvl_num, win_res, func(from_pos: Vector2) -> void:
@@ -724,16 +727,12 @@ func _on_level_won(coin_reward: int) -> void:
 			await get_tree().create_timer(0.45).timeout
 			if not is_instance_valid(self):
 				return
-			var next_idx: int = int(_gm.call("get_current_level_index")) if _gm != null else mini(lvl_idx + 1, LevelRepository.count() - 1)
 			var unlocked_theme: Dictionary = win_res.get("unlocked_theme", {})
 			var continue_after_win := func() -> void:
 				if not is_instance_valid(self):
 					return
-				if was_from_map:
-					_launched_from_map = false
-					show_kingdom_trail("all", next_idx + 1)
-				else:
-					start_level(next_idx)
+				_launched_from_map = false
+				show_kingdom_trail("all", lvl_num)
 			if not unlocked_theme.is_empty():
 				var tk: String = str(unlocked_theme.get("kingdom", "ocean"))
 				var prev_k: String = ParticleManager.active_kingdom

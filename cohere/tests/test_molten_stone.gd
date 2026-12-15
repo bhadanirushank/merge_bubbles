@@ -43,6 +43,8 @@ func _run() -> void:
 		var prof: Dictionary = WordObjectProfile.for_theme(tid)
 		if tid == "fire_ember_valley":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley uses molten_stone profile")
+		elif tid == "ocean_coral_lagoon":
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon uses ocean_pearl profile")
 		else:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb profile" % tid)
 
@@ -133,15 +135,15 @@ func _run() -> void:
 	await _wait_seconds(AnimationConfig.CAT_WORDS_FADE_TIME + AnimationConfig.CAT_HOLD_TIME + AnimationConfig.CAT_POP_SHRINK_TIME + 0.12)
 	_check(not bc._entities.has(keep), "Completed category Magma Core removed cleanly after shatter")
 
-	# 6. Switch away from Ember Valley -> returns to glass_orb & releases stone resources
-	gm.call("select_theme", "ocean_coral_lagoon")
+	# 6. Switch away from Ember Valley -> returns to glass_orb on Lost Atlantis & releases stone resources
+	gm.call("select_theme", "ocean_lost_atlantis")
 	await _wait_seconds(0.05)
-	_check(not WordObjectProfile.is_molten_stone_active(), "Switching to Coral Lagoon deactivates molten_stone profile")
+	_check(not WordObjectProfile.is_molten_stone_active(), "Switching to Lost Atlantis deactivates molten_stone profile")
 	_check(WordObjectProfile._albedo_tex == null, "Basalt albedo texture released cleanly on leaving Ember Valley")
 	var rem_ents := bc.find_children("*", "BubbleEntity", false, false)
 	if not rem_ents.is_empty():
 		var re0 := rem_ents[0] as BubbleEntity
-		_check(re0.get_appearance_profile() == WordObjectProfile.PROFILE_GLASS_ORB, "Active stones cleanly revert to glass_orb on Ocean switch")
+		_check(re0.get_appearance_profile() == WordObjectProfile.PROFILE_GLASS_ORB, "Active stones cleanly revert to glass_orb on Lost Atlantis switch")
 
 	# Switch to another Fire theme -> stays glass_orb cleanly until user approves expansion
 	gm.call("select_theme", "fire_molten_caverns")

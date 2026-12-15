@@ -32,7 +32,8 @@ func _build_ui() -> void:
 	var cc := CenterContainer.new()
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pill.add_child(cc)
-	_icon = UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(34, 34))
+	var chest_path := "res://assets/textures/map/icon_treasure_chest.png" if ResourceLoader.exists("res://assets/textures/map/icon_treasure_chest.png") else "res://assets/textures/icon_coin.png"
+	_icon = UITheme.make_icon(chest_path, Vector2(42, 42))
 	cc.add_child(_icon)
 
 	var lbl_pill := PanelContainer.new()

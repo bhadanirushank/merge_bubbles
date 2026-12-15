@@ -460,6 +460,27 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.6) * 0.036
 					br_x = 1.0 + sin(_time * 2.4) * 0.016
 					br_y = 1.0 - sin(_time * 2.4) * 0.013
+				"arctic_hare":
+					# Nimble triple-hop spring cadence with perked ear bounce
+					bob_y = -absf(sin(_time * 2.9)) * 4.8 + sin(_time * 1.4) * 1.6
+					bob_x = cos(_time * 1.55) * 2.8
+					rot = sin(_time * 2.1) * 0.044
+					br_x = 1.0 + sin(_time * 3.2) * 0.018
+					br_y = 1.0 - sin(_time * 3.2) * 0.016
+				"polar_bear":
+					# Cozy chubby cub side-sway & happy tummy bounce
+					bob_y = sin(_time * 1.9) * 3.8
+					bob_x = sin(_time * 1.15) * 2.6
+					rot = cos(_time * 1.35) * 0.038
+					br_x = 1.0 + sin(_time * 2.2) * 0.022
+					br_y = 1.0 - sin(_time * 2.2) * 0.018
+				"woolly_mammoth":
+					# Gentle woolly stomp & joyful trunk-lift bob
+					bob_y = -absf(sin(_time * 1.85)) * 3.4 + sin(_time * 1.1) * 1.6
+					bob_x = cos(_time * 1.05) * 2.2
+					rot = sin(_time * 1.4) * 0.032
+					br_x = 1.0 + sin(_time * 2.0) * 0.020
+					br_y = 1.0 - sin(_time * 2.0) * 0.016
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5

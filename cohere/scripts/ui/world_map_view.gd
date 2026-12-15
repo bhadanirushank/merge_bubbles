@@ -141,6 +141,7 @@ func _build_ui() -> void:
 	_path_canvas = _WorldPathLayer.new()
 	_path_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_path_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_path_canvas.visible = (_world_bg_tex == null)
 	_zoom_canvas.add_child(_path_canvas)
 
 	for kd_key in ["ocean", "ice", "fire", "heaven"]:
@@ -247,22 +248,31 @@ func _build_kingdom_shrine(kingdom: String) -> void:
 	var terr_info := MapCatalog.get_territory_by_id(hero_tid)
 	var mid: String = str(terr_info["mascot_id"])
 
+	var has_hero_world := (_world_bg_tex != null)
 	var shrine := Control.new()
 	shrine.name = "KingdomShrine_%s" % kingdom
-	shrine.custom_minimum_size = Vector2(214, 152)
-	shrine.size = Vector2(214, 152)
+	shrine.custom_minimum_size = Vector2(204, 108) if has_hero_world else Vector2(214, 152)
+	shrine.size = shrine.custom_minimum_size
 	shrine.mouse_filter = Control.MOUSE_FILTER_PASS
 	_zoom_canvas.add_child(shrine)
 
 	var frame := PanelContainer.new()
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if has_hero_world:
+		frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		frame.offset_top = -54
+		frame.offset_left = 4
+		frame.offset_right = -4
+	else:
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(card_bg, border_col, 24, 3, 6))
+	var fbg := Color(card_bg.r, card_bg.g, card_bg.b, 0.84) if has_hero_world else card_bg
+	frame.add_theme_stylebox_override("panel", UITheme.make_panel_style(fbg, border_col, 18 if has_hero_world else 24, 2 if has_hero_world else 3, 6))
 	shrine.add_child(frame)
 
-	# Approved hero kingdom landscape preview inside portal card
+	# Approved hero kingdom landscape preview inside portal card (shown when overview diorama absent)
 	var tex_rect := TextureRect.new()
+	tex_rect.visible = not has_hero_world
 	tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tex_rect.texture = MapCatalog.load_territory_map_texture(hero_tid, false)
 	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -272,6 +282,7 @@ func _build_kingdom_shrine(kingdom: String) -> void:
 	frame.add_child(tex_rect)
 
 	var env_rect := ColorRect.new()
+	env_rect.visible = not has_hero_world
 	env_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	env_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	env_rect.color = Color(0, 0, 0, 0)
@@ -284,10 +295,11 @@ func _build_kingdom_shrine(kingdom: String) -> void:
 
 	# Bottom readable vignette gradient strip
 	var foot := PanelContainer.new()
-	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	foot.offset_top = -46
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE if not has_hero_world else Control.PRESET_FULL_RECT)
+	if not has_hero_world:
+		foot.offset_top = -46
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.03, 0.06, 0.12, 0.85), Color(1, 1, 1, 0.0), 0, 0))
+	foot.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.03, 0.06, 0.12, 0.0 if has_hero_world else 0.85), Color(1, 1, 1, 0.0), 0, 0))
 	frame.add_child(foot)
 
 	var fc := VBoxContainer.new()
@@ -528,8 +540,9 @@ func _layout_world_nodes() -> void:
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
 	_zoom_canvas.size = vis
-	var card_w := clampf(vis.x * 0.41, 174.0, 260.0)
-	var card_h := clampf(vis.y * 0.165, 132.0, 178.0)
+	var has_hero_world := (_world_bg_tex != null)
+	var card_w := clampf(vis.x * 0.40, 174.0, 236.0) if has_hero_world else clampf(vis.x * 0.41, 174.0, 260.0)
+	var card_h := 106.0 if has_hero_world else clampf(vis.y * 0.165, 132.0, 178.0)
 
 	var pts: Dictionary = {}
 	for k in _kingdom_cards.keys():
@@ -541,7 +554,7 @@ func _layout_world_nodes() -> void:
 		var pos := Vector2(anch.x * vis.x - card_w * 0.5, anch.y * vis.y - card_h * 0.5)
 		shrine.position = pos
 		var m_node: MascotDisplay = info["mascot"]
-		m_node.position = Vector2(card_w - 60.0, 6.0)
+		m_node.position = Vector2(card_w - 60.0, 0.0 if has_hero_world else 6.0)
 		pts[k] = pos + Vector2(card_w * 0.5, card_h * 0.5)
 
 	if _path_canvas != null and pts.has("ocean") and pts.has("ice") and pts.has("fire") and pts.has("heaven"):

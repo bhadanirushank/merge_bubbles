@@ -150,6 +150,70 @@ func spawn_stone_shatter(origin: Vector2, stone_radius: float = 64.0) -> void:
 		)
 
 
+func spawn_pearl_fusion(origin: Vector2, stage_color: Color) -> void:
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color("#7FF5EE").lerp(stage_color, 0.35))
+	add_child(wave)
+	for i in 12:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = (TAU / 12.0) * float(i) + randf_range(-0.22, 0.22)
+		var spd: float = randf_range(75.0, 195.0)
+		m.configure_fountain(
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(6.0, 18.0),
+			Vector2(cos(ang), sin(ang)) * spd + Vector2(0.0, -55.0),
+			randf_range(3.2, 6.2),
+			randf_range(0.42, 0.74),
+			Color(0.86, 0.98, 1.0).lerp(stage_color, 0.30),
+			0
+		)
+
+
+func spawn_pearl_rejection(origin: Vector2) -> void:
+	for i in 9:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = (TAU / 9.0) * float(i) + randf_range(-0.3, 0.3)
+		var spd: float = randf_range(85.0, 185.0)
+		m.configure_sparkle(
+			origin + Vector2(cos(ang), sin(ang)) * 18.0,
+			Vector2(cos(ang), sin(ang)) * spd,
+			randf_range(3.0, 5.2),
+			randf_range(0.24, 0.42),
+			Color(1.0, 0.42, 0.56)
+		)
+
+
+func spawn_pearl_shatter(origin: Vector2, pearl_radius: float = 64.0) -> void:
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color("#FFD699"))
+	add_child(wave)
+	var orb_cnt := 14
+	for i in orb_cnt:
+		var ang: float = (TAU / float(orb_cnt)) * float(i) + randf_range(-0.20, 0.20)
+		var dist: float = randf_range(pearl_radius * 0.12, pearl_radius * 0.55)
+		var bead := _PearlBeadNode.new()
+		bead.configure(
+			origin + Vector2(cos(ang), sin(ang)) * dist,
+			Vector2(cos(ang), sin(ang)) * randf_range(95.0, 250.0) + Vector2(0.0, -105.0),
+			randf_range(4.2, 8.8),
+			randf_range(0.55, 0.98),
+			i % 3 == 0
+		)
+		add_child(bead)
+	for i in 24:
+		var m: _MoteNode = _acquire_mote()
+		var ang_s: float = randf_range(0.0, TAU)
+		var spd_s: float = randf_range(100.0, 290.0)
+		var col := Color(1.0, 0.92, 0.80) if (i % 3 == 0) else Color(0.56, 0.96, 0.96)
+		m.configure_fountain(
+			origin + Vector2(randf_range(-20.0, 20.0), randf_range(-16.0, 16.0)),
+			Vector2(cos(ang_s), sin(ang_s)) * spd_s + Vector2(0.0, -75.0),
+			randf_range(3.6, 8.0),
+			randf_range(0.58, 1.05),
+			col,
+			0
+		)
+
+
 func _chain_kingdom_colors(kingdom: String = "") -> Dictionary:
 	var k := kingdom if kingdom != "" else active_kingdom
 	match k:
@@ -551,3 +615,37 @@ class _ChainShardNode extends Node2D:
 			var ring := _pts.duplicate()
 			ring.append(_pts[0])
 			draw_polyline(ring, Color(_rim.r, _rim.g, _rim.b, a * (0.95 if _is_glow else 0.75)), 1.5, true)
+
+
+class _PearlBeadNode extends Node2D:
+	var _vel := Vector2.ZERO
+	var _rad := 6.0
+	var _life := 0.0
+	var _max_life := 0.7
+	var _rose := false
+
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float, is_rose: bool) -> void:
+		position = pos
+		_vel = vel
+		_rad = rad
+		_max_life = dur
+		_rose = is_rose
+		z_index = 6
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		_vel.y += 280.0 * delta
+		_vel.x *= 0.985
+		position += _vel * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var a: float = clampf(1.0 - pow(_life / _max_life, 1.5), 0.0, 1.0)
+		var base := Color(1.0, 0.88, 0.90, a * 0.94) if _rose else Color(0.84, 0.98, 1.0, a * 0.94)
+		var halo := Color(1.0, 0.82, 0.56, a * 0.42) if _rose else Color(0.45, 0.94, 0.92, a * 0.42)
+		draw_circle(Vector2.ZERO, _rad * 1.32, halo)
+		draw_circle(Vector2.ZERO, _rad, base)
+		draw_circle(Vector2(-_rad * 0.30, -_rad * 0.32), _rad * 0.36, Color(1.0, 1.0, 1.0, a * 0.95))

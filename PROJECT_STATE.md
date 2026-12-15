@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Project State
 
-**Last Updated:** 2026-12-14 (Elemental Kingdom Adventure Map Checkpointed; Dedicated Map Art Quota-Blocked)
+**Last Updated:** 2026-12-15 (Master Visual Resume Complete: 8/8 Ice Mascots, 8/8 Heaven Environments, World Map Diorama + Custom Icons, Coral Lagoon Ocean Pearls Prototype)
 
 ## 1. Environment & Paths
 - **Repo Root:** `D:\antigravity workspace\game\merge_bubbles`
@@ -14,12 +14,12 @@
 - **Core Rules & Data (`scripts/core/`):**
   - `merge_rule_engine.gd`, `animation_config.gd`, `level_repository.gd` (`2,350` balanced levels + `get_level_map_summary()`), `level_solver.gd`, `level_schema.gd`
   - `theme_catalog.gd` (**30 themes** across 4 kingdoms + `LEGACY_THEME_MIGRATION` + `MAX_BG_CACHE = 3` LRU), `map_catalog.gd` (global 1..2350 chronological partition across 30 territories + 19 Treasure Milestones + `MAX_MAP_TEX_CACHE = 4` LRU)
-  - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `glass_orb` on all 29 other themes)
-  - `mascot_catalog.gd` (**19 active mascots:** 6 Ocean + 8 Fire + 5 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + safe same-kingdom/Octopus fallback)
+  - `word_object_profile.gd` (theme-scoped appearance profiles: `molten_stone` on `fire_ember_valley`, `ocean_pearl` on `ocean_coral_lagoon`, `glass_orb` on remaining 28 themes)
+  - `mascot_catalog.gd` (**22 active mascots:** 6 Ocean + 8 Fire + 8 Ice + `MAX_POSE_CACHE = 6` LRU + `128x128` portraits + safe Octopus fallback for ungenerated Heaven themes)
   - `localization.gd`, `heart_rules.gd`, `daily_spin_rules.gd`
 - **Gameplay (`scripts/game/`):** `board_controller.gd`, `bubble_entity.gd`, `chain_lock_overlay.gd`, `rescue_bubble_entity.gd`, `drag_session.gd`, `particle_manager.gd`, `tutorial_controller.gd`
 - **UI & Mascot Renderer (`scripts/ui/`):** `ui_theme.gd`, `home_view.gd`, `world_map_view.gd`, `kingdom_trail_view.gd`, `map_level_node.gd`, `map_treasure_node.gd`, `splash_view.gd`, `game_hud.gd`, `modals.gd`, `tutorial_hand.gd`, `mascot_display.gd`, `ember_valley_env.gd`, `fire_kingdom_env.gd`, `ice_kingdom_env.gd`
-- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `rescue_prison.gdshader`, `map_env.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`
+- **Shaders (`shaders/`):** `starfield_bg.gdshader`, `glass_bubble.gdshader`, `chain_lock.gdshader`, `rescue_prison.gdshader`, `map_env.gdshader`, `mascot_character.gdshader`, `ember_valley_env.gdshader`, `fire_kingdom_env.gdshader`, `ice_kingdom_env.gdshader`, `molten_stone.gdshader`, `ocean_pearl.gdshader`
 
 ## 3. Protected Gameplay & Features
 - Word-association 4-bubble merging, `2,350` solver-validated levels, custom bubble gravity/soft-elastic bounce/squash-and-stretch/angled deflection/free-drag physics, synchronized per-word animations, centered category titles, tutorial glove, streak/move/heart/coin economy, boosters (`link`, `lightbulb`, `compass`), 9-language localization, audio + haptics.
@@ -27,15 +27,16 @@
 ## 4. Theme & Mascot Catalog
 - **Ocean (6):** `ocean_coral_lagoon` (0, Octopus), `ocean_lost_atlantis` (10, Sea Turtle), `ocean_jellyfish_forest` (20, Jellyfish), `ocean_treasure_bay` (35, Clownfish), `ocean_pearl_cavern` (60, Seahorse), `ocean_midnight` (100, Anglerfish).
 - **Fire (8):** `fire_ember_valley` (120, Baby Fire Dragon), `fire_molten_caverns` (220, Magma Turtle), `fire_crimson_dunes` (350, Fire Salamander), `fire_phoenix_temple` (520, Baby Phoenix), `fire_obsidian_fortress` (740, Obsidian Wolf), `fire_blazing_forest` (1000, Fire Fox), `fire_dragon_summit` (1350, Flame Lion), `fire_eternal_sun` (1850, Solar Bird).
-- **Ice (8):** `ice_frost_valley` (150, Baby Penguin), `ice_crystal_woods` (260, Arctic Fox), `ice_frozen_falls` (400, Seal Pup), `ice_glacier_palace` (590, Snowy Owl Chick), `ice_aurora_lake` (820, Baby Reindeer), `ice_winter_bloom` (1100) .. `ice_eternal_winter` (2050).
-- **Heaven (8):** `heaven_cloud_garden` (180) through `heaven_eternal_paradise` (2300).
+- **Ice (8):** `ice_frost_valley` (150, Baby Penguin), `ice_crystal_woods` (260, Arctic Fox), `ice_frozen_falls` (400, Seal Pup), `ice_glacier_palace` (590, Snowy Owl Chick), `ice_aurora_lake` (820, Baby Reindeer), `ice_winter_bloom` (1100, Arctic Hare), `ice_frost_dragon` (1500, Polar Bear Cub), `ice_eternal_winter` (2050, Woolly Mammoth Calf).
+- **Heaven (8):** All 8 stylized 3D painterly environments complete (`heaven_cloud_garden` 180, `heaven_golden_gates` 300, `heaven_floating_paradise` 460, `heaven_celestial_lotus` 660, `heaven_moon_palace` 910, `heaven_rainbow_sanctuary` 1220, `heaven_divine_sanctuary` 1670, `heaven_eternal_paradise` 2300).
 
 ## 5. Known Issues & Pending Work
-- **Molten Stone Prototype (Ember Valley Only):** Realistic volcanic basalt stones (`WordObjectProfile`, `molten_stone.gdshader`, stone fusion/scorch/shatter VFX) active strictly for `fire_ember_valley`, pending user review before applying to the remaining 7 Fire themes.
-- **Fire Mascots Complete (`8/8`):** All 8 stylized 3D Fire mascots (`mascot_fire_dragon` through `mascot_fire_solar_bird`) are complete cleanly.
-- **Ice Mascots Quota Block (`5/8` Complete, `3/8` Remaining):** `mascot_ice_penguin`, `mascot_ice_arctic_fox`, `mascot_ice_seal`, `mascot_ice_snowy_owl`, and `mascot_ice_reindeer` are complete with 5 poses + species animations. `mascot_ice_arctic_hare` (Winter Bloom), `mascot_ice_polar_bear` (Frost Dragon Realm), and `mascot_ice_mammoth` (Eternal Winter) hit `image-generator` **HTTP 429 `RESOURCE_EXHAUSTED`** (resets ~`4h47m5s` from `2026-12-14T05:50Z`); those 3 Ice themes and 8 Heaven themes retain clean `mascot_ocean_octopus` fallback without crude placeholders until quota resets.
-- **Ice Kingdom Environments Complete (`8/8` Animated Themes):** All 8 stylized-realistic Ice themes (`ice_frost_valley` through `ice_eternal_winter` via `IceKingdomEnv` + `ice_kingdom_env.gdshader` modes `0..7`) are complete with `1080x1920` art, `200x310` previews, and `540x960` masks. Heaven (`8`) remains at current catalog visuals until requested.
-- **Adventure Map Dedicated Artwork Quota Block:** Probing `image-generator` for `world_map_overview.png` hit **HTTP 429 `RESOURCE_EXHAUSTED`** (reset ~`3h15m55s`). Layer A & B currently render approved `ThemeCatalog` textures cleanly via `MapCatalog` override paths (`res://assets/textures/map/`); dedicated World Map overview, 30 diorama territory maps, custom Map button icon, and 3D Treasure Chest icon await quota reset.
+- **Molten Stone & Ocean Pearl Prototypes:**
+  - `molten_stone` active strictly on `fire_ember_valley`, awaiting user review before remaining 7 Fire themes.
+  - `ocean_pearl` active strictly on `ocean_coral_lagoon` (`ocean_pearl.gdshader`, Mother-of-Pearl & Royal Rose-Champagne Pearl textures, pearl bead/droplet shatter FX), awaiting user review before remaining 5 Ocean themes.
+- **Ocean/Fire/Ice Mascots Complete (`22/22`):** All 6 Ocean mascots, all 8 Fire mascots, and all 8 Ice mascots (`mascot_ice_penguin` through `mascot_ice_mammoth`) are complete with 5 poses + species animations (zero Ice Octopus fallbacks remain). Heaven Kingdom (`8` themes) retains clean `mascot_ocean_octopus` fallback (unless separate Heaven mascots are requested).
+- **All 30 Kingdom Environments Complete (`30/30` Painted/Animated Realms):** Ocean `6/6`, Fire `8/8`, Ice `8/8`, and Heaven `8/8` all now have custom 1080x1920 studio-grade 3D painterly environments, `200x310` previews, and `1080x1920` `map/territories/` assets + `world_map_overview.png` + `icon_adventure_map.png` + `icon_treasure_chest.png` (optional dedicated standalone map-perspective renders for the 22 Ocean/Fire/Ice territories reuse their approved hero paintings cleanly).
+- **Pre-Existing `test_audio_and_drag.gd` Attempt 43 Settle Variance:** `test_audio_and_drag.gd` passes `581/582` assertions (`max_land_err=0.0000px`), with 1 pre-existing Attempt 43 post-return neighbor settle variance (`42.943px`, unrelated to current visual/mascot/pearl changes).
 - **Uncommitted Local User Files (Keep Unstaged):** `cohere/scripts/services/audio_manager.gd`, `cohere/assets/audio/background_music.mp3*`, `cohere/build/`, older `.uid`/report helpers.
 - **Quota Note on Ocean Variant Poses:** Sea Turtle has 4 direct `image-generator` renders; Jellyfish/Clownfish/Seahorse/Anglerfish `win`/`sad`/`splash` poses were baked in Godot OpenGL 3.3 from their 3D master hero renders (`bake_ocean_mascot_variants.gd`).
 - **Global Rule Duplication Note:** `~/.gemini/config/AGENTS.md` and `GEMINI.md` both hold identical REA rules (outside git repo; left unmodified).

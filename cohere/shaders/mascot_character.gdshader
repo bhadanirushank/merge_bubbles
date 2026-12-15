@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14=penguin, 15=arctic_fox, 16=seal, 17=snowy_owl, 18=reindeer
+uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14..21 Ice (19=arctic_hare, 20=polar_bear, 21=mammoth)
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -174,6 +174,30 @@ void fragment() {
 			uv.x += sin(t * 4.2 * act + uv.y * 9.0) * 0.016 * rtail_f;
 			float ruff_m = smoothstep(0.54, 0.70, uv.y) * (1.0 - smoothstep(0.28, 0.44, abs(uv.x - 0.48))) * edge_safe;
 			uv.y += sin(t * 2.4 * act) * 0.006 * ruff_m;
+		} else if (species_id == 19) {
+			// Arctic Hare: floppy tall ear perk + fluffy cotton-tail bounce + whisker twitch
+			float h_ears = (1.0 - smoothstep(0.26, 0.40, uv.y)) * smoothstep(0.28, 0.42, uv.x) * (1.0 - smoothstep(0.70, 0.86, uv.x)) * edge_safe;
+			uv.x += sin(t * 3.1 * act + uv.y * 5.0) * 0.015 * h_ears;
+			uv.y += cos(t * 2.5 * act) * 0.008 * h_ears;
+			float h_tail = smoothstep(0.62, 0.80, uv.y) * smoothstep(0.18, 0.30, uv.x) * (1.0 - smoothstep(0.32, 0.44, uv.x)) * edge_safe;
+			uv.y += sin(t * 4.0 * act) * 0.012 * h_tail;
+		} else if (species_id == 20) {
+			// Polar Bear Cub: round ear wiggle + cozy blue scarf tail sway + chubby paw wave
+			float pb_ear = smoothstep(0.10, 0.24, uv.y) * (1.0 - smoothstep(0.24, 0.34, uv.y)) * smoothstep(0.14, 0.28, abs(uv.x - 0.48)) * edge_safe;
+			uv.y += sin(t * 2.8 * act + uv.x * 6.0) * 0.011 * pb_ear;
+			float scarf_w = smoothstep(0.42, 0.72, uv.y) * smoothstep(0.60, 0.84, uv.x) * edge_safe;
+			uv.x += sin(t * 2.3 * act + uv.y * 7.0) * 0.015 * scarf_w;
+			float paw_l = smoothstep(0.48, 0.74, uv.y) * (1.0 - smoothstep(0.22, 0.36, uv.x)) * edge_safe;
+			uv.y += sin(t * 3.3 * act) * 0.014 * paw_l;
+		} else if (species_id == 21) {
+			// Woolly Mammoth Calf: playful trunk sway + big warm ear flap + shaggy winter coat ripple
+			float m_trunk = smoothstep(0.42, 0.70, uv.y) * smoothstep(0.58, 0.84, uv.x) * edge_safe;
+			uv.y += sin(t * 2.9 * act + uv.x * 5.0) * 0.018 * m_trunk;
+			uv.x += cos(t * 2.2 * act) * 0.011 * m_trunk;
+			float m_ear = smoothstep(0.24, 0.56, uv.y) * (1.0 - smoothstep(0.22, 0.42, uv.x)) * edge_safe;
+			uv.x += sin(t * 2.4 * act + uv.y * 5.0) * 0.014 * m_ear;
+			float fur_rim = smoothstep(0.62, 0.84, uv.y) * edge_safe;
+			uv.y += sin(t * 3.0 * act + uv.x * 10.0) * 0.005 * fur_rim;
 		}
 	}
 
@@ -250,7 +274,7 @@ void fragment() {
 			float sun_hi = smoothstep(0.68, 0.96, rgb.r) * smoothstep(0.55, 0.90, rgb.g);
 			float pulse = 0.5 + 0.5 * sin(t * 2.0 + uv.x * 5.0);
 			rgb += vec3(1.0, 0.88, 0.45) * sun_hi * (0.07 + 0.11 * pulse + reaction_amt * 0.20);
-		} else if (species_id >= 14 && species_id <= 18) {
+		} else if (species_id >= 14 && species_id <= 21) {
 			// Ice Kingdom animals: crisp icy crystal frost sheen & reaction aurora glow
 			float frost_pulse = 0.5 + 0.5 * sin(t * 1.9 + uv.y * 5.0);
 			float rim = smoothstep(0.72, 0.98, dot(rgb, vec3(0.3, 0.5, 0.2)));

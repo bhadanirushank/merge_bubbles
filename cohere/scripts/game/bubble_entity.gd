@@ -317,7 +317,7 @@ func play_merge_punch() -> void:
 
 
 func play_merge_surge() -> void:
-	if _mat == null or _appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE:
+	if _mat == null or (_appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE and _appearance_profile != WordObjectProfile.PROFILE_OCEAN_PEARL):
 		return
 	_kill_tween(_merge_surge_tween)
 	_mat.set_shader_parameter("merge_surge", 1.0)
@@ -354,7 +354,7 @@ func play_category_transform(title_text: String) -> void:
 	if _mat != null:
 		_cat_mat_tween = create_tween().set_parallel(true)
 		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
-		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE:
+		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL:
 			_cat_mat_tween.tween_method(_set_shader_float.bind("shatter_progress"), 0.0, 0.55, 0.35)
 
 	_kill_tween(_cat_tween)
@@ -416,7 +416,7 @@ func play_pop_shrink() -> Tween:
 	_kill_tween(_cat_title_tween)
 	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
-	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE:
+	if _mat != null and (_appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL):
 		tw.tween_method(_set_shader_float.bind("shatter_progress"), _get_shader_float("shatter_progress", 0.4), 1.0, AnimationConfig.CAT_POP_SHRINK_TIME * 0.75)
 	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "modulate:a", 0.0, AnimationConfig.CAT_POP_SHRINK_TIME)
@@ -880,7 +880,9 @@ func _apply_category_title_immediate(title_text: String) -> void:
 func apply_appearance_profile(profile_id: String) -> void:
 	if _mat == null:
 		return
-	var target_pid := profile_id if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE else WordObjectProfile.PROFILE_GLASS_ORB
+	var target_pid := WordObjectProfile.PROFILE_GLASS_ORB
+	if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE or profile_id == WordObjectProfile.PROFILE_OCEAN_PEARL:
+		target_pid = profile_id
 	if _appearance_profile != target_pid:
 		_appearance_profile = target_pid
 		var sh: Shader = WordObjectProfile.get_shader_for_profile(target_pid)
@@ -888,6 +890,12 @@ func apply_appearance_profile(profile_id: String) -> void:
 		if target_pid == WordObjectProfile.PROFILE_MOLTEN_STONE:
 			_mat.set_shader_parameter("basalt_albedo", WordObjectProfile.get_albedo_texture())
 			_mat.set_shader_parameter("basalt_relief", WordObjectProfile.get_relief_texture())
+			_mat.set_shader_parameter("merge_surge", 0.0)
+			_mat.set_shader_parameter("shatter_progress", 0.0)
+		elif target_pid == WordObjectProfile.PROFILE_OCEAN_PEARL:
+			_mat.set_shader_parameter("pearl_albedo", WordObjectProfile.get_pearl_albedo_texture())
+			_mat.set_shader_parameter("royal_pearl_albedo", WordObjectProfile.get_royal_pearl_albedo_texture())
+			_mat.set_shader_parameter("pearl_relief", WordObjectProfile.get_pearl_relief_texture())
 			_mat.set_shader_parameter("merge_surge", 0.0)
 			_mat.set_shader_parameter("shatter_progress", 0.0)
 		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)

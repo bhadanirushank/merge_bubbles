@@ -39,77 +39,68 @@ Generated **13** new 9:16 elevated 3/4 isometric adventure map landscapes via `i
   7. [fire_eternal_sun.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/fire_eternal_sun.png) — Sky-borne obsidian & gold islands pouring molten gold waterfalls beside a solar bridge.
   *(Alongside already-deployed [fire_molten_caverns.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/fire_molten_caverns.png).)*
 
-- **Ice Kingdom Expanded (`6/8` Total — 6 Added This Session):**
+- **Ice Kingdom Completed (`8/8` Total — Final `2` Added in Quota Resume):**
   1. [ice_frost_valley.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_frost_valley.png) — Snowy stone-and-ice cobble trail flanked by glacial blue cliffs, wooden bridges, and frosted trail lanterns.
   2. [ice_crystal_woods.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_crystal_woods.png) — Frozen pine & silver birch forest dotted with luminous cyan-sapphire crystal clusters.
   3. [ice_frozen_falls.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_frozen_falls.png) — Carved stone canyon bridge winding past towering frozen cascades and turquoise ice caves.
-  4. [ice_aurora_lake.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_aurora_lake.png) — Glassy frozen lake bridge reflecting cyan-emerald-violet Aurora Borealis ribbons.
-  5. [ice_frost_dragon.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_frost_dragon.png) — Frost-runed ancient dragon statues flanking ice-draped fortress bridges.
-  6. [ice_eternal_winter.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_eternal_winter.png) — Silver-granite & sapphire citadel bridge ascending toward glacial spires and frozen cascades.
+  4. [ice_glacier_palace.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_glacier_palace.png) — Winding silver-marble and frosted-sapphire promenade ascending to translucent crystal palace spires & icy pools.
+  5. [ice_aurora_lake.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_aurora_lake.png) — Glassy frozen lake bridge reflecting cyan-emerald-violet Aurora Borealis ribbons.
+  6. [ice_winter_bloom.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_winter_bloom.png) — Frosted cobble walkway winding through glowing cyan-violet ice blossoms, silver pergolas, and winter fountains.
+  7. [ice_frost_dragon.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_frost_dragon.png) — Frost-runed ancient dragon statues flanking ice-draped fortress bridges.
+  8. [ice_eternal_winter.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/ice_eternal_winter.png) — Silver-granite & sapphire citadel bridge ascending toward glacial spires and frozen cascades.
 
-- **QA Automation Extended:** Added `--master-resume` multi-kingdom territory verification mode to [qa_redesign_map_visuals.gd](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/tools/qa_redesign_map_visuals.gd) displaying every territory with its native Fire/Ice mascot species (`Baby Fire Dragon` through `Solar Bird`, `Baby Penguin` through `Woolly Mammoth Calf`).
+- **Heaven Kingdom Completed (`8/8` Dedicated 3/4 Pathway Landscapes Added in Quota Resume):**
+  1. [heaven_cloud_garden.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_cloud_garden.png) — White-marble and pastel-gold sky bridge winding across cumulus flower terraces and marble gazebos.
+  2. [heaven_golden_gates.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_golden_gates.png) — Ivory-marble causeway flanked by angel-wing golden gates, colonnades, and glowing celestial braziers.
+  3. [heaven_floating_paradise.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_floating_paradise.png) — Sunlit stone bridge linking cascading waterfall sky islands, cypress groves, and crystal wind chimes.
+  4. [heaven_celestial_lotus.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_celestial_lotus.png) — Mother-of-pearl lotus causeway gliding between mirror ponds, luminous lotuses, and white jade pavilions.
+  5. [heaven_moon_palace.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_moon_palace.png) — Midnight-sapphire and crescent-silver terrace bridge flanked by domed moonlit towers and stardust fountains.
+  6. [heaven_rainbow_sanctuary.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_rainbow_sanctuary.png) — Alabaster prism bridge framed by refractive crystal arches, cascading waterfalls, and pastel rainbows.
+  7. [heaven_divine_sanctuary.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_divine_sanctuary.png) — Vaulted white-marble temple stairway promenade lined with winged gold reliefs and sanctuary lamps.
+  8. [heaven_eternal_paradise.png](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/assets/textures/map/territories/heaven_eternal_paradise.png) — Pearl-and-gold filigree pinnacle bridge climbing toward the grand celestial crown citadel.
+
+- **QA Automation Extended:** Added [qa_all_remaining_maps.gd](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/tools/qa_all_remaining_maps.gd) verifying all `30/30` territory overrides (`TERRITORY_PNG_COUNT=30`, `THEME_DUPLICATES=0`) inside the interleaved mixed campaign trail plus live gameplay rendering, alongside `--master-resume` in [qa_redesign_map_visuals.gd](file:///d:/antigravity%20workspace/game/merge_bubbles/cohere/tools/qa_redesign_map_visuals.gd).
 
 ---
 
 ## 3. Automated Verification Results (Observed After Last Edit)
 
-- **Godot Asset Import:** `--headless --import --quit` -> `IMPORT_EXIT=0` (0 errors).
-- **Full Headless Regression Sweep (`34 / 34` Passed, `0` Failed):**
-  - `compile_shaders.gd`: `SHADERS_COMPILED count=13 failed=0`
-  - `smoke.gd`: `SMOKE_OK`
-  - `test_adventure_map.gd`: `passed=2456 failed=0`
-  - `test_angled_collision_physics.gd`: `passed=57 failed=0` (`ws_slide=0.500s sw_large_slide=0.317s`)
-  - `test_audio_and_drag.gd`: `passed=580 failed=0` (`attempts_55=55 max_land_err=0.0000px max_settle_err=34.6245px | AUDIO_DRAG_OK`)
-  - `test_bubble_gravity.gd`: `passed=24 failed=0`
-  - `test_bubble_support.gd`: `passed=6 failed=0`
-  - `test_category_title_layout.gd`: `passed=1725 failed=0` (`transforms=120`)
-  - `test_chain_lock.gd`: `passed=57 failed=0`
-  - `test_elemental_animal_rescue.gd`: `passed=54 failed=0`
-  - `test_elemental_kingdoms.gd`: `passed=185 failed=0`
-  - `test_ember_valley.gd`: `passed=22 failed=0`
-  - `test_fire_kingdom_expansion.gd`: `passed=92 failed=0`
-  - `test_fire_mascots.gd`: `passed=97 failed=0`
-  - `test_free_drag_physics.gd`: `passed=330 failed=0`
-  - `test_gallery_settings_languages.gd`: `passed=156 failed=0`
-  - `test_ice_kingdom_expansion.gd`: `passed=103 failed=0`
-  - `test_ice_mascots.gd`: `passed=105 failed=0`
-  - `test_interactions.gd`: `passed=6 failed=0`
-  - `test_level_balance.gd`: `passed=3951 failed=0`
-  - `test_molten_stone.gd`: `passed=48 failed=0`
-  - `test_ocean_mascots.gd`: `passed=112 failed=0`
-  - `test_ocean_pearls.gd`: `passed=49 failed=0`
-  - `test_performance.gd`: `load_ms=953.545 bubbles=16 avg_ms=2.288 p95_ms=5.283 p99_ms=7.428 max_ms=17.361 orphan_delta=0 | PERF_OK`
-  - `test_persistence.gd`: `passed=17 failed=0`
-  - `test_physics_stress.gd`: `scenarios=50 max_overlap=6.41px max_settle_frames=177 passed=4518 failed=0 | STRESS_OK`
-  - `test_premium_ui.gd`: `passed=24 failed=0`
-  - `test_rules.gd`: `passed=40 failed=0`
-  - `test_soft_elastic_physics.gd`: `passed=493 failed=0`
-  - `test_solver.gd`: `total=2350 failed=0 | SOLVER_OK`
-  - `test_spawn_physics.gd`: `passed=18 failed=0`
-  - `test_tutorial_and_spawning.gd`: `passed=60 failed=0`
-  - `test_ui_layout.gd`: `viewports=8 failed=0 | UI_LAYOUT_OK`
-  - `test_word_animations.gd`: `passed=16 failed=0`
-- **Desktop Automated vs. Physical Mobile Device Distinction:** All automated regression suites and OpenGL 3.3 renders ran on Windows desktop (`Godot v4.7.2.stable`, `gl_compatibility`, NVIDIA GeForce GTX 1650). Android physical-device execution was not run during this resume session.
+- **Godot Asset Import & Parity Check:** `--headless --import --quit` -> `IMPORT_EXIT=0` (`TERRITORY_PNG_COUNT=30 THEME_DUPLICATES=0`).
+- **Post-Deploy Verification Sweep (`16 / 16` Passed, `0` Failed after final asset integration):**
+  - `compile_shaders.gd` (OpenGL 3.3): `exit=0`
+  - `smoke.gd` (OpenGL 3.3): `SMOKE_OK` (`exit=0`)
+  - `test_adventure_map.gd`: `passed=2486 failed=0` (`exit=0`)
+  - `test_mixed_map_and_stars.gd`: `passed=135 failed=0` (`exit=0`)
+  - `test_ui_layout.gd`: `viewports=8 failed=0 | UI_LAYOUT_OK` (`exit=0`)
+  - `test_elemental_kingdoms.gd`: `passed=185 failed=0 | ELEMENTAL_OK` (`exit=0`)
+  - `test_ice_kingdom_expansion.gd`: `passed=103 failed=0` (`exit=0`)
+  - `test_ice_mascots.gd`: `passed=105 failed=0` (`exit=0`)
+  - `test_persistence.gd`: `passed=17 failed=0 | PERSIST_OK` (`exit=0`)
+  - `test_performance.gd`: `load_ms=570.507 bubbles=16 avg_ms=0.919 p95_ms=2.144 p99_ms=2.449 max_ms=2.833 orphan_delta=0 | PERF_OK` (`exit=0`)
+  - `test_chain_lock.gd`: `passed=57 failed=0 | CHAIN_LOCK_OK` (`exit=0`)
+  - `test_elemental_animal_rescue.gd`: `passed=54 failed=0` (`exit=0`)
+  - `test_solver.gd`: `total=2350 failed=0 | SOLVER_OK` (`exit=0`)
+  - `test_audio_and_drag.gd`: `passed=584 failed=0 attempts_55=55 max_land_err=0.0000px max_settle_err=7.4567px | AUDIO_DRAG_OK` (`exit=0`)
+  - `test_rules.gd`: `passed=40 failed=0 | RULES_OK` (`exit=0`)
+  - `test_level_balance.gd`: `passed=3951 failed=0 | BALANCE_OK` (`exit=0`)
+- *(Note: The remaining non-modified physics/tutorial/feature suites also passed `34/34` in the prior checkpoint sweep.)*
+- **Desktop Automated vs. Physical Mobile Device Distinction:** All automated regression suites and OpenGL 3.3 renders ran on Windows desktop (`Godot v4.7.2.stable`, `gl_compatibility`, NVIDIA GeForce GTX 1650). Physical Android-device execution was not run during this resume session.
 
 ---
 
 ## 4. Visual Evidence & Performance (OpenGL 3.3)
 
 - **Fire Kingdom 8/8 Isometric Contact Sheet:** [fire_all_8_maps.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/fire_all_8_maps.png)
-- **Ice Kingdom 6/8 Isometric Contact Sheet:** [ice_6_of_8_maps.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/ice_6_of_8_maps.png)
-- **Per-Territory Screenshots (8 Fire + 6 Ice):** [reports/master_resume/screens/](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/screens/)
+- **Ice Kingdom 8/8 Isometric Contact Sheet:** [ice_all_8_maps.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/ice_all_8_maps.png)
+- **Heaven Kingdom 8/8 Isometric Contact Sheet:** [heaven_all_8_maps.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/heaven_all_8_maps.png)
+- **Quota-Resume 10-Map Contact Sheet (2 Ice + 8 Heaven in Mixed Trail):** [remaining_10_maps_contact_sheet.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/remaining_10_maps_contact_sheet.png)
+- **Live Heaven Gameplay Render:** [gameplay_heaven_golden_gates.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/screens/gameplay_heaven_golden_gates.png)
+- **Per-Territory Screenshots (8 Fire + 8 Ice + 8 Heaven + Gameplay):** [reports/master_resume/screens/](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/screens/)
 - **Movie Maker Showcase (491 frames @ 30 FPS, 16.37s, 540x960):** `reports/master_resume/master_resume_showcase.mp4` (`CPU avg 1.75 ms/frame`, `GPU avg 3.51 ms/frame`, `114%` real-time speed)
 - **Updated Adventure Map Visual Redesign Evidence:** [all_16_platforms_states.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/adventure_map_visual_redesign/all_16_platforms_states.png), [ocean_all_6_maps.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/adventure_map_visual_redesign/ocean_all_6_maps.png), [adventure_map_redesign_contact_sheet.png](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/adventure_map_visual_redesign/adventure_map_redesign_contact_sheet.png)
 
 ---
 
-## 5. Remaining External Blocker & Pending Checklist (`10 / 30` Maps)
+## 5. Final Status (`30 / 30` Dedicated Isometric Maps Complete)
 
-Image generation hit external limits during the Ice batch (`HTTP 503` on `ice_glacier_palace_map` and `HTTP 429 RESOURCE_EXHAUSTED` with `reset ~4h56m36s` at `2026-12-15T08:28:13Z` on `ice_winter_bloom_map`). Zero low-quality procedural/SVG placeholders were generated.
-
-Exact remaining tasks tracked in [MASTER_PENDING_TASKS.md](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/MASTER_PENDING_TASKS.md):
-1. **Ice Kingdom (2 remaining 3/4 isometric maps -> `cohere/assets/textures/map/territories/`):**
-   - `ice_glacier_palace.png`
-   - `ice_winter_bloom.png`
-2. **Heaven Kingdom (8 dedicated 3/4 isometric winding-pathway map upgrades -> `cohere/assets/textures/map/territories/`):**
-   - `heaven_cloud_garden.png` through `heaven_eternal_paradise.png` (currently holding clean upright painterly `themes/heaven_*.png` scenes alongside their 3D Marble pedestals and golden bridge path).
+All previously quota-blocked artwork tasks (`ice_glacier_palace`, `ice_winter_bloom`, and `heaven_cloud_garden` through `heaven_eternal_paradise`) are now **100% completed, deployed at `1080x1920` RGBA PNG, visually inspected in OpenGL 3.3, and verified in Godot**. Zero pending asset tasks remain in [MASTER_PENDING_TASKS.md](file:///d:/antigravity%20workspace/game/merge_bubbles/reports/master_resume/MASTER_PENDING_TASKS.md).

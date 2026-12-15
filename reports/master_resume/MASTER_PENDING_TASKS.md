@@ -1,8 +1,8 @@
 # Merge Bubbles (`cohere`) — Master Pending Tasks Checklist
 
-**Audit Date:** 2026-12-15 (Live Quota Check: `15:10:26+05:30` / `09:40:26Z`)  
+**Audit Date:** 2026-12-15 (`30/30` Isometric Map Territories Complete)  
 **Repository:** `D:\antigravity workspace\game\merge_bubbles\cohere`  
-**Audit Baseline Commit:** `0dcc658`  
+**Audit Baseline Commit:** `0dcc658` / `21aac21`  
 
 ---
 
@@ -19,26 +19,26 @@
 | **F+** | **Three-Star Rating & Victory Progression** | **COMPLETED** | `StarRating` (`>=60%` 3★ / `>=25%` 2★ / `<25%` 1★ on spare move allowance, revive safety), OpenGL-baked 3D `icon_star_gold.png` / `icon_star_empty.png`, `SaveManager.level_stars` + `pending_celebration`, Victory & pedestal star displays. |
 | **F** | **Adventure Map: Ocean 3/4 Terrains (6/6)** | **COMPLETED** | `ocean_coral_lagoon`, `ocean_lost_atlantis`, `ocean_jellyfish_forest`, `ocean_treasure_bay`, `ocean_pearl_cavern`, `ocean_midnight`. |
 | **F** | **Adventure Map: Fire 3/4 Terrains (8/8)** | **COMPLETED** (Updated This Session) | Added remaining 7 (`fire_ember_valley`, `fire_crimson_dunes`, `fire_phoenix_temple`, `fire_obsidian_fortress`, `fire_blazing_forest`, `fire_dragon_summit`, `fire_eternal_sun`) alongside `fire_molten_caverns`. |
-| **F** | **Adventure Map: Ice 3/4 Terrains (6/8)** | **PARTIALLY COMPLETED** (6 Done, 2 Quota-Blocked) | Completed: `ice_frost_valley`, `ice_crystal_woods`, `ice_frozen_falls`, `ice_aurora_lake`, `ice_frost_dragon`, `ice_eternal_winter`. Remaining blocked (`HTTP 429` verified `09:40:26Z`, reset `3h44m24s`): `ice_glacier_palace`, `ice_winter_bloom`. |
-| **F** | **Adventure Map: Heaven 3/4 Pathway Terrains (0/8 Dedicated)** | **BLOCKED (HTTP 429)** | Currently `map/territories/heaven_*.png` contain MD5-identical copies of `themes/heaven_*.png` (upright painterly sky artwork works cleanly with `map_section_bg.gdshader`, but lacks dedicated elevated 3/4 isometric central pathway art). |
+| **F** | **Adventure Map: Ice 3/4 Terrains (8/8)** | **COMPLETED** | Completed all 8 elevated 3/4 Ice terrains (`ice_glacier_palace`, `ice_winter_bloom` added alongside `ice_frost_valley`, `ice_crystal_woods`, `ice_frozen_falls`, `ice_aurora_lake`, `ice_frost_dragon`, `ice_eternal_winter`). |
+| **F** | **Adventure Map: Heaven 3/4 Pathway Terrains (8/8 Dedicated)** | **COMPLETED** | Completed all 8 elevated 3/4 celestial pathway terrains (`heaven_cloud_garden` through `heaven_eternal_paradise`, zero MD5 duplicates with gameplay `themes/heaven_*.png`). |
 | **G** | **Level Balancing & Vocabulary (2,350 Levels)** | **COMPLETED** | `611`-category / `3,099+`-word database, tiered Easy/Medium progression, solver-verified `2,350/2,350`. |
 | **H** | **Core Gameplay, Physics, Typography, UI, Audio** | **COMPLETED** | Soft-elastic bubble physics, angled slide fix, free drag-and-drop, synchronized word/title layout, Gallery/Settings/Languages UI, background music (`audio_manager.gd` preserved). |
 
 ---
 
-## Remaining Pending Asset Checklist (`10 / 30` Dedicated Isometric Maps)
+## Remaining Pending Asset Checklist (`0 / 30` Remaining — All Complete)
 
-All remaining `10 / 30` landscapes remain strictly blocked by `image-generator` capacity/quota — re-verified live on `ice_glacier_palace_map` at `2026-12-15T15:10:26+05:30` (`09:40:26Z`): `HTTP 429 RESOURCE_EXHAUSTED` (`You have exhausted your capacity on this model. Your quota will reset after 3h44m24s.` -> expected reset `~18:54:50+05:30`). Per Quality Override, **zero** crude SVG or placeholder replacements were generated:
+All `30 / 30` dedicated `1080x1920` elevated 3/4 isometric Adventure Map landscapes (`Ocean 6/6`, `Fire 8/8`, `Ice 8/8`, `Heaven 8/8`) are generated, visually inspected, imported cleanly into Godot (`IMPORT_EXIT=0`, `TERRITORY_PNG_COUNT=30`, `THEME_DUPLICATES=0`), and verified across mixed kingdom progression:
 
-1. **Ice Kingdom (2 remaining isometric maps -> `cohere/assets/textures/map/territories/` @ `1080x1920`):**
-   - [ ] `ice_glacier_palace.png` — Elevated 3/4 crystal palace spires, silver-marble promenade, sapphire palace windows.
-   - [ ] `ice_winter_bloom.png` — Elevated 3/4 frozen garden walkway, glowing ice blossoms, frosted pergolas.
-2. **Heaven Kingdom (8 dedicated 3/4 winding-pathway isometric map upgrades -> `cohere/assets/textures/map/territories/` @ `1080x1920`):**
-   - [ ] `heaven_cloud_garden.png` — Dedicated 3/4 cloud-garden sky bridge & blossom terrace road.
-   - [ ] `heaven_golden_gates.png` — Dedicated 3/4 golden arch bridge & celestial gates.
-   - [ ] `heaven_floating_paradise.png` — Dedicated 3/4 suspended waterfall islands & marble footpath.
-   - [ ] `heaven_celestial_lotus.png` — Dedicated 3/4 giant glowing lotus pond bridges.
-   - [ ] `heaven_moon_palace.png` — Dedicated 3/4 moonlit sapphire palace terrace causeway.
-   - [ ] `heaven_rainbow_sanctuary.png` — Dedicated 3/4 prismatic crystal sky bridge over waterfall cliffs.
-   - [ ] `heaven_divine_sanctuary.png` — Dedicated 3/4 radiant white-marble temple stairway.
-   - [ ] `heaven_eternal_paradise.png` — Dedicated 3/4 grand pinnacle crown sanctuary bridge.
+1. **Ice Kingdom (`8/8` Complete):**
+   - [x] `ice_glacier_palace.png` — Silver-marble & frosted-sapphire promenade leading up to crystal ice spires and pools.
+   - [x] `ice_winter_bloom.png` — Frosted cobble walkway flanked by silver pergolas, crystal fountains, and glowing ice blossoms.
+2. **Heaven Kingdom (`8/8` Dedicated 3/4 Pathway Terrains Complete):**
+   - [x] `heaven_cloud_garden.png` — Pastel-gold & white-marble sky bridge amid cumulus terraces and blossoms.
+   - [x] `heaven_golden_gates.png` — Burnished gold & ivory causeway with winged sanctuary gates and amber braziers.
+   - [x] `heaven_floating_paradise.png` — White-stone arches bridging cascading waterfall sky islands.
+   - [x] `heaven_celestial_lotus.png` — Mother-of-pearl lotus causeway across luminous celestial ponds and jade pavilions.
+   - [x] `heaven_moon_palace.png` — Midnight-sapphire & crescent-gold terrace bridge amid domed moonlit towers.
+   - [x] `heaven_rainbow_sanctuary.png` — Alabaster prism bridge arched by rainbow crystal waterfalls.
+   - [x] `heaven_divine_sanctuary.png` — Vaulted white-marble temple stairway promenade with winged columns.
+   - [x] `heaven_eternal_paradise.png` — Radiant pearl & star-gold pinnacle bridge ascending toward the crown citadel.

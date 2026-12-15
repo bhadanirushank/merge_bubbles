@@ -21,6 +21,7 @@ var _interactive: bool = false
 var _sparkle_color: Color = Color("#42D9D0")
 
 var _body_holder: Control
+var _fan_sprite: TextureRect
 var _sprite: TextureRect
 var _mat: ShaderMaterial
 var _fx_node: _MascotFxOverlay
@@ -52,6 +53,15 @@ func _ensure_nodes() -> void:
 	_body_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_body_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_body_holder)
+
+	_fan_sprite = TextureRect.new()
+	_fan_sprite.name = "MascotFanLayer"
+	_fan_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fan_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_fan_sprite.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fan_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fan_sprite.visible = false
+	_body_holder.add_child(_fan_sprite)
 
 	_sprite = TextureRect.new()
 	_sprite.name = "MascotSprite"
@@ -165,8 +175,16 @@ func _apply_mascot_data(mascot_id: String, pose: String) -> void:
 	_pose = pose
 	_sparkle_color = m.get("sparkle_color", Color("#42D9D0")) as Color
 
-	var tex := MascotCatalog.load_pose_texture(_mascot_id, _pose)
-	_sprite.texture = tex
+	var fan_p := str(m.get("fan_layer", ""))
+	var body_p := str(m.get("body_layer", ""))
+	if _pose == "idle" and fan_p != "" and body_p != "" and ResourceLoader.exists(fan_p) and ResourceLoader.exists(body_p):
+		_sprite.texture = ResourceLoader.load(body_p, "Texture2D", ResourceLoader.CACHE_MODE_REUSE) as Texture2D
+		_fan_sprite.texture = ResourceLoader.load(fan_p, "Texture2D", ResourceLoader.CACHE_MODE_REUSE) as Texture2D
+		_fan_sprite.visible = true
+	else:
+		_sprite.texture = MascotCatalog.load_pose_texture(_mascot_id, _pose)
+		_fan_sprite.texture = null
+		_fan_sprite.visible = false
 	_last_pose_offset = m.get("display_offset", Vector2.ZERO) as Vector2
 	match _pose:
 		"win":
@@ -196,6 +214,12 @@ func _apply_mascot_data(mascot_id: String, pose: String) -> void:
 		_mat.set_shader_parameter("eye_rad", float(m.get("eye_rad", 0.082)))
 		_mat.set_shader_parameter("lid_color", m.get("lid_color", Color("#42D9D0")))
 		_mat.set_shader_parameter("glow_color", _sparkle_color)
+		var mask_p := str(m.get("part_mask", ""))
+		if mask_p != "" and ResourceLoader.exists(mask_p):
+			_mat.set_shader_parameter("part_mask", ResourceLoader.load(mask_p, "Texture2D", ResourceLoader.CACHE_MODE_REUSE))
+			_mat.set_shader_parameter("has_part_mask", 1.0)
+		else:
+			_mat.set_shader_parameter("has_part_mask", 0.0)
 	if _fx_node != null:
 		_fx_node.configure(_species_index, _sparkle_color)
 
@@ -509,6 +533,34 @@ func _process(delta: float) -> void:
 					rot = sin(_time * 1.45) * 0.048
 					br_x = 1.0 + sin(_time * 2.1) * 0.016
 					br_y = 1.0 - sin(_time * 2.1) * 0.013
+				"moonlight_kitten":
+					# Soft cat stretch breathing + nimble tail flick rhythm + curious head tilt
+					bob_y = -absf(sin(_time * 2.0)) * 3.2 + sin(_time * 1.2) * 1.5
+					bob_x = sin(_time * 1.15) * 2.2
+					rot = sin(_time * 1.65) * 0.038
+					br_x = 1.0 + sin(_time * 2.1) * 0.020
+					br_y = 1.0 - sin(_time * 2.1) * 0.017
+				"rainbow_peacock":
+					# Playful rhythmic strut dance with gentle proud head nod
+					bob_x = sin(_time * 2.1) * 3.8
+					bob_y = -absf(cos(_time * 2.1)) * 3.4
+					rot = sin(_time * 2.1) * 0.036
+					br_x = 1.0 + sin(_time * 2.8) * 0.015
+					br_y = 1.0 - sin(_time * 2.8) * 0.013
+				"golden_deer":
+					# Graceful nimble fawn step & noble gentle head lift
+					bob_y = -absf(sin(_time * 2.15)) * 4.2 + sin(_time * 1.1) * 1.6
+					bob_x = cos(_time * 1.15) * 2.4
+					rot = sin(_time * 1.35) * 0.032
+					br_x = 1.0 + sin(_time * 2.2) * 0.016
+					br_y = 1.0 - sin(_time * 2.2) * 0.014
+				"celestial_griffin":
+					# Majestic aerial wingbeat hover & warm noble cub bounce
+					bob_y = sin(_time * 3.4) * 5.2 + sin(_time * 1.25) * 2.4
+					bob_x = cos(_time * 1.1) * 2.8
+					rot = sin(_time * 1.45) * 0.034
+					br_x = 1.0 + sin(_time * 3.4) * 0.017
+					br_y = 1.0 - sin(_time * 3.4) * 0.014
 				_:
 					# Octopus: bouncy soft tentacle bob
 					bob_y = sin(_time * 1.75 + 0.35) * 6.5
@@ -528,6 +580,12 @@ func _process(delta: float) -> void:
 		_last_pose_scale.x * (br_x - react_sq + wake_bump),
 		_last_pose_scale.y * (br_y + react_sq + wake_bump)
 	)
+
+	if _fan_sprite != null and _fan_sprite.visible:
+		_fan_sprite.pivot_offset = Vector2(size.x * 0.46, size.y * 0.58)
+		var fan_open := 1.0 + sin(_time * 2.2) * 0.042 + react_n * 0.095 + (0.045 if _state == &"Celebrate" or _state == &"Happy" else 0.0)
+		_fan_sprite.scale = Vector2(fan_open, 1.0 + (fan_open - 1.0) * 0.78)
+		_fan_sprite.rotation = sin(_time * 1.75) * 0.028
 
 	if _mat != null:
 		_mat.set_shader_parameter("anim_time", _time)
@@ -584,16 +642,19 @@ class _MascotFxOverlay extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		for m in _motes:
+		var rainbow_pal := [Color("#FF9DD8"), Color("#FFE082"), Color("#8FF2D6"), Color("#8EC8FF"), Color("#C8A8FF")]
+		for idx in _motes.size():
+			var m := _motes[idx]
 			var p := clampf(float(m["life"]) / float(m["max_life"]), 0.0, 1.0)
 			var a := (1.0 - p) * 0.85
 			var pos := m["pos"] as Vector2
 			var rad := float(m["rad"]) * (1.0 - p * 0.4)
-			var col := Color(_color.r, _color.g, _color.b, a)
+			var base_c: Color = rainbow_pal[idx % rainbow_pal.size()] if _species_index == 27 else _color
+			var col := Color(base_c.r, base_c.g, base_c.b, a)
 			draw_circle(pos, rad, col)
 			draw_circle(pos, float(m["rad"]) * 0.45, Color(1, 1, 1, a * 0.9))
 			if _species_index >= 22:
 				var glint := rad * 2.1
-				var gcol := Color(1.0, 0.94, 0.72, a * 0.78)
+				var gcol := Color(base_c.r, base_c.g, base_c.b, a * 0.82) if _species_index == 27 else Color(1.0, 0.94, 0.72, a * 0.78)
 				draw_line(pos - Vector2(glint, 0), pos + Vector2(glint, 0), gcol, 1.2)
 				draw_line(pos - Vector2(0, glint), pos + Vector2(0, glint), gcol, 1.2)

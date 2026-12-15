@@ -59,8 +59,8 @@ func _run() -> void:
 			_check(tex != null and tex.get_width() >= 64 and tex.get_height() >= 64, "%s %s texture valid" % [exp["mid"], pkey])
 	_check(seen_profiles.size() == 8, "All 8 Fire mascots have distinct animation profiles")
 	_check(seen_species.size() == 8, "All 8 Fire mascots are distinct species")
-	_check(ThemeCatalog.get_mascot_id_for_theme("heaven_moon_palace") == MascotCatalog.DEFAULT_MASCOT_ID,
-		"Unassigned Heaven theme still uses default octopus cleanly without errors")
+	_check(ThemeCatalog.get_mascot_id_for_theme("nonexistent_theme") == MascotCatalog.DEFAULT_MASCOT_ID,
+		"Unknown theme falls back safely to default octopus without errors")
 
 	# 2. All 10 states & zero sprite duplication across theme switching in Main
 	var sm := root.get_node_or_null("/root/SaveManager")

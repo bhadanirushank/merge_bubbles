@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14..21 Ice; 22..25 Heaven
+uniform int species_id = 0; // 0..5 Ocean; 6..13 Fire; 14..21 Ice; 22..29 Heaven
 uniform float anim_time = 0.0;
 uniform float energy = 1.0;
 uniform float blink_amt : hint_range(0.0, 1.0) = 0.0;
@@ -11,11 +11,14 @@ uniform vec2 eye_r = vec2(0.55, 0.45);
 uniform float eye_rad = 0.082;
 uniform vec4 lid_color : source_color = vec4(0.45, 0.85, 0.88, 1.0);
 uniform vec4 glow_color : source_color = vec4(0.26, 0.85, 0.82, 1.0);
+uniform sampler2D part_mask : hint_default_black;
+uniform float has_part_mask = 0.0;
 
 void fragment() {
 	vec2 uv = UV;
 	float t = anim_time;
 	float act = clamp(energy + reaction_amt * 0.85, 0.25, 2.2);
+	vec3 pm = (has_part_mask > 0.5) ? texture(part_mask, uv).rgb : vec3(0.0);
 
 	// Soft secondary-motion UV deformations customized per marine species
 	// Zero clipping near sprite edges thanks to edge fade factor.
@@ -230,6 +233,34 @@ void fragment() {
 			uv.y += sin(t * 3.0 * act + abs(uv.x - 0.48) * 4.2) * 0.019 * swing;
 			float head_crest = (1.0 - smoothstep(0.18, 0.32, uv.y)) * edge_safe;
 			uv.x += sin(t * 1.6 * act) * 0.008 * head_crest;
+		} else if (species_id == 26) {
+			// Moonlight Kitten: independent ear flicks + smooth curling fluffy tail wave + playful paw lift
+			float ear_flick = pow(max(0.0, sin(t * 2.2 * act + uv.x * 3.4)), 6.0);
+			uv.y += ear_flick * 0.014 * pm.r * edge_safe;
+			uv.x += sin(t * 2.6 * act + uv.y * 8.0) * 0.018 * pm.b * edge_safe;
+			uv.y += cos(t * 2.2 * act + uv.x * 6.0) * 0.009 * pm.b * edge_safe;
+			uv.y -= abs(sin(t * 2.8 * act + uv.x * 4.0)) * 0.009 * pm.g * edge_safe;
+		} else if (species_id == 27) {
+			// Rainbow Peacock: delicate golden crest bob + wing/tuft bounce (fan layer handles broad radial spread!)
+			uv.x += sin(t * 2.8 * act + uv.y * 12.0) * 0.010 * pm.r * edge_safe;
+			uv.y += sin(t * 3.2 * act + uv.x * 8.0) * 0.011 * pm.b * edge_safe;
+			// When rendered as unified texture (win/sad), fan mask ripples gracefully too
+			vec2 from_base = uv - vec2(0.46, 0.58);
+			uv += from_base * sin(t * 2.4 * act + length(from_base) * 8.0) * 0.012 * pm.g * edge_safe;
+		} else if (species_id == 28) {
+			// Golden Deer: graceful ear/antler flick + cute tail wag + subtle hoof step
+			float deer_ear = pow(max(0.0, sin(t * 2.0 * act + uv.x * 3.8)), 7.0);
+			uv.y += deer_ear * 0.012 * pm.r * edge_safe;
+			uv.x += sin(t * 3.8 * act + uv.y * 10.0) * 0.015 * pm.b * edge_safe;
+			uv.y -= max(0.0, sin(t * 2.5 * act + uv.x * 6.0)) * 0.009 * pm.g * edge_safe;
+		} else if (species_id == 29) {
+			// Celestial Griffin: strong wing spread & feather flutter + ear tuft quiver + lion tail sway
+			float g_side = (uv.x < 0.44) ? -1.0 : 1.0;
+			float flap_g = sin(t * 3.4 * act + abs(uv.x - 0.44) * 3.5);
+			uv.y += flap_g * 0.022 * pm.g * edge_safe;
+			uv.x += cos(t * 3.4 * act) * 0.008 * g_side * pm.g * edge_safe;
+			uv.y += sin(t * 2.5 * act) * 0.010 * pm.r * edge_safe;
+			uv.x += sin(t * 2.9 * act + uv.y * 8.0) * 0.018 * pm.b * edge_safe;
 		}
 	}
 
@@ -339,6 +370,31 @@ void fragment() {
 				float tiara_glow = exp(-tiara_d * 15.0) * (0.12 + 0.10 * sin(t * 2.2));
 				rgb += vec3(1.0, 0.76, 0.86) * (lotus_band * (0.08 + 0.10 * sin(t * 2.6)) + reaction_amt * 0.16);
 				rgb += vec3(1.0, 0.85, 0.65) * tiara_glow;
+			}
+		} else if (species_id >= 26 && species_id <= 29) {
+			float c_pulse = 0.5 + 0.5 * sin(t * 2.1 + uv.y * 4.5);
+			rgb += glow_color.rgb * smoothstep(0.75, 0.98, rgb.r) * (0.03 + 0.05 * c_pulse + reaction_amt * 0.12);
+			if (species_id == 26) {
+				// Moonlight Kitten golden crescent forehead gem glow + silver moon rim
+				float moon_d = length(uv - vec2(0.398, 0.218));
+				float moon_gold = smoothstep(0.08, 0.30, rgb.r - rgb.b);
+				rgb += vec3(1.0, 0.90, 0.52) * exp(-moon_d * 15.0) * (0.16 + 0.18 * sin(t * 2.5) + reaction_amt * 0.30 + moon_gold * 0.14);
+			} else if (species_id == 27) {
+				// Rainbow Peacock pastel feather shimmer wave across fan
+				float wave = 0.5 + 0.5 * sin(uv.x * 12.0 - uv.y * 8.0 + t * 2.8);
+				vec3 prism = mix(vec3(1.0, 0.76, 0.92), vec3(0.66, 0.96, 1.0), wave);
+				rgb += prism * pm.g * (0.05 + 0.09 * wave + reaction_amt * 0.16);
+			} else if (species_id == 28) {
+				// Golden Deer antler glow pulse + warm constellation spots shimmer
+				float gold_ant = smoothstep(0.16, 0.46, rgb.r - rgb.b);
+				rgb += vec3(1.0, 0.86, 0.36) * pm.r * gold_ant * (0.12 + 0.16 * sin(t * 2.4) + reaction_amt * 0.26);
+				float const_band = smoothstep(0.46, 0.76, uv.y) * smoothstep(0.46, 0.72, uv.x);
+				float fh_spot = exp(-length(uv - vec2(0.395, 0.285)) * 18.0);
+				rgb += vec3(1.0, 0.90, 0.52) * gold_ant * (const_band * 0.22 + fh_spot * 0.28) * (0.65 + 0.35 * sin(t * 3.0));
+			} else if (species_id == 29) {
+				// Celestial Griffin golden chest plumage & wingtip radiance
+				float gr_gold = smoothstep(0.14, 0.42, rgb.r - rgb.b) * smoothstep(0.58, 0.92, rgb.r);
+				rgb += vec3(1.0, 0.86, 0.42) * gr_gold * (0.08 + 0.12 * sin(t * 2.6) + reaction_amt * 0.25 + pm.g * 0.08);
 			}
 		}
 	}

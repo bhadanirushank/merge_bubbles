@@ -1,6 +1,6 @@
 # Merge Bubbles (`cohere`) — Master Pending Tasks Checklist
 
-**Audit Date:** 2026-12-15 (`30/30` Isometric Map Territories Complete)  
+**Audit Date:** 2026-12-15 (`30/30` Mascots & `30/30` Isometric Map Territories Complete)  
 **Repository:** `D:\antigravity workspace\game\merge_bubbles\cohere`  
 **Audit Baseline Commit:** `0dcc658` / `21aac21`  
 
@@ -11,7 +11,7 @@
 | Area | System / Feature | Status | Notes |
 |---|---|---|---|
 | **A** | **Kingdom Environments (30/30)** | **COMPLETED** | Ocean (`6/6`), Fire (`8/8`), Ice (`8/8`), Heaven (`8/8`) artwork, gallery previews, shaders (`EmberValleyEnv`, `FireKingdomEnv`, `IceKingdomEnv`, `starfield_bg.gdshader`), and runtime integration verified. |
-| **B** | **Animal Mascots (`26/30` Complete)** | **COMPLETED** (Batch 1 Heaven) | Ocean (`6/6`), Fire (`8/8`), Ice (`8/8`), Heaven Batch 1 (`4/8`: Angel Bunny, Baby Pegasus, Celestial Unicorn, Divine Swan) with 5 poses each (`idle`, `win`, `sad`, `sleep`, `portrait`), species animations (`0..25`), Rescue & Trail integration. Remaining 4 Heaven themes (`heaven_moon_palace`..`heaven_eternal_paradise`) use safe same-kingdom Rescue / default fallback until Batch 2 is requested. |
+| **B** | **Animal Mascots (`30/30` Complete)** | **COMPLETED** | Ocean (`6/6`), Fire (`8/8`), Ice (`8/8`), Heaven (`8/8`: Batch 1 Angel Bunny, Baby Pegasus, Celestial Unicorn, Divine Swan + Batch 2 Moonlight Kitten, Rainbow Peacock, Golden Deer, Celestial Griffin) with 5 poses each (`idle`, `win`, `sad`, `sleep`, `portrait`), localized `part_mask` animations (`species_index` `0..29`), dual-layer Peacock fan, Rescue, Gallery & Trail integration. |
 | **C** | **Kingdom Gameplay Objects** | **COMPLETED** (Prototype Boundaries) | `fire_ember_valley` -> `molten_stone` (basalt visuals + 22 volcanic stone SFX WAVs); `ocean_coral_lagoon` -> `ocean_pearl`; `ice_frost_valley` -> `rounded_ice_block` (12 natural 3D ice shapes, balanced seeded distribution, uniform icy-blue Stage 1 -> Turquoise Stage 2 -> Lavender-Purple Stage 3 -> Golden-White Royal Stage 4, dual-shape fusion morph, golden/blue shatter shards, 19 ice SFX WAVs). Remaining 27 themes intentionally keep `glass_orb`. |
 | **D** | **Category Chain Lock** | **COMPLETED** | `chain_lock.gdshader`, `ChainLockOverlay`, 4 kingdom profiles, L21 tutorial, move rules, solver dependency check, save persistence, booster compatibility. |
 | **E** | **Elemental Animal Rescue** | **COMPLETED** | `RescueBubbleEntity`, `rescue_prison.gdshader`, live mascot inside glass prison, Voronoi crack states, HUD `RescueObjectiveBar`, L31 tutorial, `+25` coin achievement, Chain Lock coexistence, persistence. |

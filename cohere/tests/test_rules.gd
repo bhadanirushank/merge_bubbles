@@ -44,25 +44,28 @@ func _check(cond: bool, msg: String) -> void:
 func test_same_category_merges() -> bool:
 	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(0))
 	var moves_before: int = int(board["moves"])
-	var id_a: int = _id_with_word(board, "Spring")
-	var id_b: int = _id_with_word(board, "Summer")
+	var id_a: int = _id_with_word(board, "Apple")
+	var id_b: int = _id_with_word(board, "Mango")
 	var res: Dictionary = MergeRuleEngine.merge(board, id_a, id_b)
 	board = res["board"]
 	_check(int(board["moves"]) == moves_before - 1, "same-category merge should consume 1 move")
 	_check(int(board["streak"]) == 1, "same-category merge should advance streak to 1")
 	_check(_words_of(board, id_a).size() == 2, "merged bubble should hold 2 words")
-	_check(_id_with_word(board, "Summer") == id_a, "Summer should now live inside Spring bubble")
+	_check(_id_with_word(board, "Mango") == id_a, "Mango should now live inside Apple bubble")
 	return true
 
 
 func test_invalid_merge_spends_move_and_resets_streak() -> bool:
-	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(1))
+	var lvl2: Dictionary = LevelRepository.get_level(1)
+	var board: Dictionary = MergeRuleEngine.new_board(lvl2)
+	var s0: Array = lvl2["sets"][0]["words"]
+	var s1: Array = lvl2["sets"][1]["words"]
 	# First make 1 valid merge to build streak=1
-	var res1: Dictionary = MergeRuleEngine.merge(board, _id_with_word(board, "Copper"), _id_with_word(board, "Bronze"))
+	var res1: Dictionary = MergeRuleEngine.merge(board, _id_with_word(board, str(s0[0])), _id_with_word(board, str(s0[1])))
 	board = res1["board"]
 	_check(int(board["streak"]) == 1, "streak should be 1 before invalid move")
 	var moves_before: int = int(board["moves"])
-	var res2: Dictionary = MergeRuleEngine.merge(board, _id_with_word(board, "Copper"), _id_with_word(board, "Lemon"))
+	var res2: Dictionary = MergeRuleEngine.merge(board, _id_with_word(board, str(s0[0])), _id_with_word(board, str(s1[0])))
 	board = res2["board"]
 	_check(_has_event(res2["events"], "rejected"), "mismatched categories should emit rejected")
 	_check(int(board["moves"]) == moves_before - 1, "invalid merge should spend 1 move per Android APK")
@@ -73,7 +76,7 @@ func test_invalid_merge_spends_move_and_resets_streak() -> bool:
 func test_self_merge_is_ignored_without_cost() -> bool:
 	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(0))
 	var moves_before: int = int(board["moves"])
-	var id_a: int = _id_with_word(board, "Spring")
+	var id_a: int = _id_with_word(board, "Apple")
 	var res: Dictionary = MergeRuleEngine.merge(board, id_a, id_a)
 	_check(int(res["board"]["moves"]) == moves_before, "self-drop must not spend a move")
 	_check(_has_event(res["events"], "self_drop"), "self-drop should emit self_drop")
@@ -81,7 +84,18 @@ func test_self_merge_is_ignored_without_cost() -> bool:
 
 
 func test_category_completes_and_auto_pops_releasing_wave() -> bool:
-	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(0))
+	var wave_lvl := {
+		"id": 901,
+		"name": "Wave Release",
+		"moves": 20,
+		"goal": 3,
+		"sets": [
+			{"id": "seasons", "title": "Seasons", "words": ["Spring", "Summer", "Autumn", "Winter"], "wave": 0},
+			{"id": "tools", "title": "Tools", "words": ["Hammer", "Wrench", "Pliers", "Chisel"], "wave": 0},
+			{"id": "ocean", "title": "Ocean Life", "words": ["Whale", "Dolphin", "Octopus", "Turtle"], "wave": 1},
+		],
+	}
+	var board: Dictionary = MergeRuleEngine.new_board(wave_lvl)
 	_check(_id_with_word(board, "Whale") == -1, "wave 1 word Whale should be held until pop 1")
 	var keep: int = _id_with_word(board, "Spring")
 	for w in ["Summer", "Autumn", "Winter"]:
@@ -218,8 +232,8 @@ func test_frozen_locked_hidden_modifiers_unlock_on_pop() -> bool:
 
 func test_displayed_pops_catch_up() -> bool:
 	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(0))
-	var keep: int = _id_with_word(board, "Spring")
-	for w in ["Summer", "Autumn", "Winter"]:
+	var keep: int = _id_with_word(board, "Apple")
+	for w in ["Mango", "Banana", "Orange"]:
 		board = MergeRuleEngine.merge(board, keep, _id_with_word(board, w))["board"]
 	board = MergeRuleEngine.resolve_category_pop(board, keep)["board"]
 	_check(int(board["cleared"]) == 1 and int(board["displayed_pops"]) == 0, "displayed_pops lags cleared until advanced")

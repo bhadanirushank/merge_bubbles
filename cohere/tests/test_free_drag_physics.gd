@@ -124,17 +124,32 @@ func _run() -> void:
 		_check(span.x >= 5.0, "Decorative orb %d horizontal drift range >= 5px (got %.2fpx)" % [i, span.x])
 
 	# =====================================================================
-	# 2. Copper Mandatory Test: Immediate Support Removal While Held (>=2s)
+	# 2. Dense Pile (Level 31): Immediate Support Removal While Held (>=2s)
 	# =====================================================================
-	main.call("start_level", 1) # Level 2
+	main.call("start_level", 30) # Level 31 (16-bubble clean dense pile)
 	var g0 := 0
 	while not bc.is_board_settled() and g0 < 240:
 		await physics_frame
 		g0 += 1
-	_check(bc.is_board_settled(), "Level 2 settles cleanly before Copper test")
+	_check(bc.is_board_settled(), "Level 31 settles cleanly before support-removal test")
 
-	var copper := _find_by_word(bc, "Copper")
-	_check(copper != null, "Located Copper bubble in Level 2")
+	var copper: BubbleEntity = null
+	var best_sup_deps := -1
+	for bid in bc._entities.keys():
+		var cand: BubbleEntity = bc._entities[bid]
+		if cand == null or not cand.is_interactable():
+			continue
+		var deps := 0
+		for obid in bc._entities.keys():
+			if int(obid) == int(bid):
+				continue
+			var oe: BubbleEntity = bc._entities[obid]
+			if oe.position.y < cand.position.y - 10.0 and absf(oe.position.x - cand.position.x) < cand.radius * 2.2:
+				deps += 1
+		if deps > best_sup_deps:
+			best_sup_deps = deps
+			copper = cand
+	_check(copper != null and best_sup_deps >= 1, "Located supported lower bubble in dense pile (deps=%d)" % best_sup_deps)
 	if copper != null:
 		var cop_origin := copper.position
 		# Collect resting bubbles whose vertical position depends on Copper's slot
@@ -176,8 +191,13 @@ func _run() -> void:
 				break
 		_check(slot_occupied, "A neighboring bubble naturally moved into Copper's vacated slot while Copper was held")
 
-		# Now test OUTCOME B while Copper's origin IS occupied! Release onto incompatible bubble "Lemon"
-		var lemon := _find_by_word(bc, "Lemon")
+		# Now test OUTCOME B while origin IS occupied! Release onto incompatible bubble
+		var lemon: BubbleEntity = null
+		for bid in bc._entities.keys():
+			var oe: BubbleEntity = bc._entities[bid]
+			if oe != null and oe.bubble_id != copper.bubble_id and oe.set_id != copper.set_id and oe.is_interactable():
+				lemon = oe
+				break
 		if lemon != null:
 			var occ_moves := int(bc.board["moves"])
 			am.call("reset_play_counts")
@@ -202,10 +222,15 @@ func _run() -> void:
 			await _wait_phys(60)
 
 	# =====================================================================
-	# 3. Bronze Mandatory Test: Free Top-of-Screen Release (left, center, right)
+	# 3. Free Top-of-Screen Release (left, center, right)
 	# =====================================================================
-	var bronze := _find_by_word(bc, "Bronze")
-	_check(bronze != null, "Located Bronze bubble in Level 2")
+	var bronze: BubbleEntity = null
+	for bid in bc._entities.keys():
+		var oe: BubbleEntity = bc._entities[bid]
+		if oe != null and (copper == null or oe.bubble_id != copper.bubble_id) and oe.is_interactable():
+			bronze = oe
+			break
+	_check(bronze != null, "Located free-drop bubble in dense pile")
 	if bronze != null:
 		var x_fracs := [0.22, 0.52, 0.78]
 		for xf in x_fracs:

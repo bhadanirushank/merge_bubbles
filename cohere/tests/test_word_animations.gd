@@ -135,11 +135,12 @@ func _run() -> void:
 			var half_w := (lbl.size.x * lbl.scale.x) * 0.45
 			_check(absf(ctr.y) < safe_r and half_w <= t2.radius * 0.96, "Merged word '%s' stays within circular bounds (y=%.1f, hw=%.1f, r=%.1f)" % [lbl.text, ctr.y, half_w, t2.radius])
 
-	# Wait through category transform -> Seasons title -> pop
+	var expected_title: String = str((bc.board.get("sets", {}) as Dictionary).get(t2.set_id, {}).get("title", "")) if is_instance_valid(t2) else ""
+	# Wait through category transform -> category title -> pop
 	await _wait_frames(55)
 	if is_instance_valid(t2):
 		var cur_lbls := t2.get_word_labels()
-		_check(cur_lbls.size() == 1 and cur_lbls[0].text == "Seasons", "Category transformation cleanly swaps individual words for centered 'Seasons' title (got %d labels)" % cur_lbls.size())
+		_check(cur_lbls.size() == 1 and cur_lbls[0].text == expected_title, "Category transformation cleanly swaps individual words for centered '%s' title (got %d labels)" % [expected_title, cur_lbls.size()])
 	await _wait_frames(75)
 	_check(not is_instance_valid(t2), "Completed bubble frees cleanly after pop with zero orphaned labels")
 
@@ -154,7 +155,7 @@ func _run() -> void:
 	# 6. Level restart clears all word labels cleanly
 	main.call("start_level", 1)
 	await _wait_frames(4)
-	_check(bc._entities.size() >= 16, "Level restart populates clean fresh bubbles")
+	_check(bc._entities.size() >= 8, "Level restart populates clean fresh bubbles")
 
 	main.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

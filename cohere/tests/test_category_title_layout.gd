@@ -66,13 +66,14 @@ func _run() -> void:
 	var bc: BoardController = main.get_node("BoardLayer/BoardController") as BoardController
 
 	# =====================================================================
-	# 1. Reproduce Exact Level 1 'Ocean Life' 30 FPS Pointer Merge Sequence
+	# 1. Reproduce Exact Level 1 30 FPS Pointer Merge Sequence
 	# =====================================================================
 	Engine.physics_ticks_per_second = 30
 	main.call("start_level", 0)
 	for _i in 35:
 		await physics_frame
-	var s_ids := _find_set_ids(bc, "seasons")
+	var s_ids := _find_set_ids(bc, "fruits_l1")
+	_check(s_ids.size() >= 4, "Level 1 spawned 4 Fruits bubbles")
 	if s_ids.size() >= 4:
 		for k in range(1, 4):
 			bc.call("_attempt_merge", s_ids[0], s_ids[k])
@@ -81,8 +82,8 @@ func _run() -> void:
 	for _w in 100:
 		await physics_frame
 
-	var o_ids := _find_set_ids(bc, "ocean")
-	_check(o_ids.size() >= 4, "Wave 1 spawned 4 Ocean Life bubbles")
+	var o_ids := _find_set_ids(bc, "animals_l1")
+	_check(o_ids.size() >= 4, "Level 1 has 4 Animals bubbles")
 	if o_ids.size() >= 4:
 		var keep_id := o_ids[0]
 		for k in range(1, 4):
@@ -102,20 +103,20 @@ func _run() -> void:
 			for _g in 2:
 				await physics_frame
 		var o_ent := bc.get_bubble_entity(keep_id)
-		var saw_ocean_title := false
+		var saw_animals_title := false
 		for f in 55:
 			await physics_frame
 			if not is_instance_valid(o_ent):
 				break
-			if o_ent._display_override == "Ocean Life":
+			if o_ent._display_override == "Animals":
 				var lbls := o_ent.get_word_labels()
 				if not lbls.is_empty():
-					saw_ocean_title = true
-					_check(lbls.size() == 1, "Exact 1 visible label during Ocean Life transform frame %d" % f)
+					saw_animals_title = true
+					_check(lbls.size() == 1, "Exact 1 visible label during Animals transform frame %d" % f)
 					for old_w in o_ent._word_labels:
 						_check(not old_w.visible, "Old word slot hidden cleanly during category title reveal")
-					_verify_label_contained_centered(o_ent, lbls[0], "OceanLife_30fps_f%d" % f)
-		_check(saw_ocean_title, "Observed Ocean Life title frames through 30fps sequence")
+					_verify_label_contained_centered(o_ent, lbls[0], "Animals_30fps_f%d" % f)
+		_check(saw_animals_title, "Observed Animals title frames through 30fps sequence")
 
 	Engine.physics_ticks_per_second = 60
 

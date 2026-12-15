@@ -118,11 +118,17 @@ func _run() -> void:
 	# =====================================================================
 	main.call("start_level", 0)
 	var initial_four := bc._entities.values()
-	var summer := _find_by_word(bc, "Summer")
-	var winter := _find_by_word(bc, "Winter")
-	var autumn := _find_by_word(bc, "Autumn")
-	var spring := _find_by_word(bc, "Spring")
-	_check(summer != null and winter != null and autumn != null and spring != null, "Located Level 1 Seasons bubbles")
+	var summer := _find_by_word(bc, "Apple")
+	var winter := _find_by_word(bc, "Mango")
+	var autumn := _find_by_word(bc, "Banana")
+	var spring := _find_by_word(bc, "Orange")
+	_check(summer != null and winter != null and autumn != null and spring != null, "Located Level 1 Fruits bubbles")
+	for bid in bc._entities.keys():
+		var extra_e: BubbleEntity = bc._entities[bid]
+		if extra_e not in [summer, winter, autumn, spring]:
+			bc._entities.erase(bid)
+			extra_e.queue_free()
+	_step_world(bc, 40)
 
 	# Settle initial 4 bubbles and check vertical floor deformation & calm settle
 	_step_world(bc, 150)
@@ -174,6 +180,10 @@ func _run() -> void:
 			var labels := summer.get_word_labels()
 			if not labels.is_empty():
 				_check(is_zero_approx(labels[0].rotation), "Word label remains upright without rotation during Summer/Winter impact")
+		var gs_sw := 0
+		while not bc.is_board_settled() and gs_sw < 120:
+			_step_world(bc, 1)
+			gs_sw += 1
 		_check(hit_seen, "Summer contacted Winter on height %.0f" % height_offset)
 		_check(saw_rebound, "Summer exhibited natural elastic rebound off Winter/floor on height %.0f" % height_offset)
 		_check(max_strain_sw >= 0.025 and max_strain_win >= 0.015, "Both Summer (%.3f) & Winter (%.3f) visibly deformed at height %.0f" % [max_strain_sw, max_strain_win, height_offset])
@@ -182,10 +192,18 @@ func _run() -> void:
 			"Physical Summer/Winter collision caused zero auto-merge and zero move cost")
 		_check(bc.is_board_settled() and absf(summer.get_impact_strain()) < 0.002, "Summer settled cleanly after rebound (height %.0f)" % height_offset)
 
-	# Mandatory Autumn -> Spring test
+	# Mandatory Autumn -> Spring test (keep Summer/Winter clear on opposite side so floor positions don't obstruct Autumn->Spring contact)
+	summer.position = Vector2(bc.play_bounds.end.x - 18.0 - summer.radius, bc.play_bounds.end.y - 4.0 - summer.radius)
+	winter.position = Vector2(summer.position.x - summer.radius * 2.1, bc.play_bounds.end.y - 4.0 - winter.radius)
+	spring.position = Vector2(bc.play_bounds.position.x + 18.0 + spring.radius * 2.5, bc.play_bounds.end.y - 4.0 - spring.radius)
+	for ce in [summer, winter, spring]:
+		ce.velocity = Vector2.ZERO
+		ce.wake()
+	_step_world(bc, 20)
 	autumn.reset_impact_peak_observed()
 	spring.reset_impact_peak_observed()
-	var as_pt := Vector2(spring.position.x + spring.radius * 0.68, bc.play_bounds.position.y + 82.0)
+	var as_side := -1.0 if spring.position.x > bc.play_bounds.get_center().x else 1.0
+	var as_pt := Vector2(spring.position.x + as_side * spring.radius * 0.68, maxf(bc.play_bounds.position.y + 82.0, spring.position.y - 320.0))
 	bc.call("_begin_pointer", bc.to_global(autumn.position), 0)
 	bc.call("_move_pointer", bc.to_global(as_pt), 0)
 	_step_world(bc, 4)
@@ -234,16 +252,37 @@ func _run() -> void:
 	_check(bc.is_board_settled(), "Post-merge collision settles cleanly (%d ticks)" % gs_m)
 
 	# =====================================================================
-	# 4. Level 2 Copper Support Removal & Bronze Top Free Drop Preservation
+	# 4. Dense Pile (Level 32) Support Removal & Top Free Drop Preservation
 	# =====================================================================
-	main.call("start_level", 1)
+	main.call("start_level", 31)
 	var gl2 := 0
 	while not bc.is_board_settled() and gl2 < 260:
 		_step_world(bc, 1)
 		gl2 += 1
-	var copper := _find_by_word(bc, "Copper")
-	var bronze := _find_by_word(bc, "Bronze")
-	_check(copper != null and bronze != null, "Located Copper and Bronze in Level 2")
+	var copper: BubbleEntity = null
+	var best_deps := -1
+	for bid in bc._entities.keys():
+		var cand: BubbleEntity = bc._entities[bid]
+		if cand == null or not cand.is_interactable():
+			continue
+		var deps := 0
+		for obid in bc._entities.keys():
+			if int(obid) == int(bid):
+				continue
+			var oe: BubbleEntity = bc._entities[obid]
+			if oe.position.y < cand.position.y - 10.0 and absf(oe.position.x - cand.position.x) < cand.radius * 2.2:
+				deps += 1
+		if deps > best_deps:
+			best_deps = deps
+			copper = cand
+	var bronze: BubbleEntity = null
+	for bid in bc._entities.keys():
+		if copper != null and int(bid) != copper.bubble_id:
+			var cand_b: BubbleEntity = bc._entities[bid]
+			if cand_b != null and cand_b.is_interactable():
+				bronze = cand_b
+				break
+	_check(copper != null and bronze != null and best_deps >= 1, "Located supported dense-pile bubble (deps=%d) and drop bubble in Level 32" % best_deps)
 	if copper != null:
 		var cop_y := copper.position.y
 		var above_cop: Array[Dictionary] = []

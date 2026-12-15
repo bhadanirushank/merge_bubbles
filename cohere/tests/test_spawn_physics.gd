@@ -93,42 +93,66 @@ func _run() -> void:
 		await process_frame
 	var bc: BoardController = main.get_node("BoardLayer/BoardController") as BoardController
 
-	# Defect A: Level 1 initial 4 bubbles cohesive fall & rebound
+	# Defect A: Level 1 initial 8 bubbles cohesive fall & rebound
 	main.call("start_level", 0)
-	var r0 := await _scan_board(bc, 125, "L1_Init4")
+	var r0 := await _scan_board(bc, 150, "L1_Init8")
 	_check(bool(r0["ok"]), "Defect A check: cohesive initial fall with zero suspended bubbles")
 	_check(bool(r0["rebound"]), "Defect G check: measurable upward rebound after impact")
-	_check(int(r0["settle_frame"]) > 0 and int(r0["settle_frame"]) <= 120, "L1 initial 4 bubbles settle cohesively in %d frames (<= 2.0s)" % int(r0["settle_frame"]))
+	_check(int(r0["settle_frame"]) > 0 and int(r0["settle_frame"]) <= 145, "L1 initial bubbles settle cohesively in %d frames (<= 2.4s)" % int(r0["settle_frame"]))
 
-	# Defect B: Pop Seasons -> Wave 1 spawns (Cloud, Bread, Whale, Dolphin...) -> zero Cloud/Bread suspension
-	await _complete_set_on_board(bc, "seasons")
-	var r1 := await _scan_board(bc, 160, "L1_Wave1_CloudBread")
-	_check(bool(r1["ok"]), "Defect B check: Cloud & Bread obey gravity with zero suspension")
-	_check(bc.is_board_settled(), "Wave 1 settles completely")
+	# Find a clean multi-wave campaign level (waves >= 3, no chain_locks/rescues/capsules) to test Defect B-E
+	var multi_idx := -1
+	var orig_mods := {}
+	var all_lvls := LevelRepository.get_all_levels()
+	for idx in all_lvls.size():
+		var lv: Dictionary = all_lvls[idx]
+		if not (lv.get("chain_locks", []) as Array).is_empty():
+			continue
+		if not (lv.get("rescues", []) as Array).is_empty():
+			continue
+		if not (lv.get("capsules", []) as Array).is_empty():
+			continue
+		var max_w := 0
+		for s in (lv.get("sets", []) as Array):
+			max_w = maxi(max_w, int((s as Dictionary).get("wave", 0)))
+		if max_w >= 2:
+			multi_idx = idx
+			orig_mods = lv.get("modifiers", {})
+			lv["modifiers"] = {}
+			break
+	_check(multi_idx >= 0, "Found 3-wave campaign level (index=%d)" % multi_idx)
+	if multi_idx >= 0:
+		main.call("start_level", multi_idx)
+		var r_init := await _scan_board(bc, 280, "MultiWave_Init")
+		all_lvls[multi_idx]["modifiers"] = orig_mods
+		_check(bool(r_init["ok"]) and bc.is_board_settled(), "Multi-wave initial wave settles cleanly")
+		var wave0_ids: Array[String] = []
+		for sid in bc.board.get("sets", {}).keys():
+			if int(bc.board["sets"][sid].get("wave", 0)) == 0:
+				wave0_ids.append(str(sid))
+		if wave0_ids.size() >= 2:
+			# Defect B: Pop wave-0 set 0 -> Wave 1 spawns -> zero suspension
+			await _complete_set_on_board(bc, wave0_ids[0])
+			var r1 := await _scan_board(bc, 220, "MultiWave_Wave1")
+			_check(bool(r1["ok"]), "Defect B check: Wave 1 obeys gravity with zero suspension")
+			_check(bc.is_board_settled(), "Wave 1 settles completely")
+			# Defect C/D/E: Pop wave-0 set 1 -> Wave 2 spawns -> zero suspension
+			await _complete_set_on_board(bc, wave0_ids[1])
+			var r2 := await _scan_board(bc, 220, "MultiWave_Wave2")
+			_check(bool(r2["ok"]), "Defect C/D check: Wave 2 settles with zero midair suspension")
+			for _extra in range(2, mini(wave0_ids.size(), 4)):
+				await _complete_set_on_board(bc, wave0_ids[_extra])
+				var r_post := await _scan_board(bc, 160, "MultiWave_PostPop")
+				_check(bool(r_post["ok"]), "Defect E check: remaining pile rearranges cleanly after pop")
+		for id in bc._entities.keys():
+			var e: BubbleEntity = bc._entities[id]
+			_check(e.is_supported and e.is_sleeping, "Post-pop bubble %s rests floor-supported & sleeping (y=%.1f)" % [",".join(e.words), e.position.y])
 
-	# Defect C/D/E: Pop Bakery -> Wave 2 (Hammer, Wrench, Pliers, Saw, Beetle, Firefly, Cricket, Moth)
-	await _complete_set_on_board(bc, "bakery")
-	var r2 := await _scan_board(bc, 170, "L1_Wave2_MothCricket")
-	_check(bool(r2["ok"]), "Defect C/D check: Moth & Cricket settle with zero midair suspension")
-
-	# Pop Workshop + Ocean Life + Night Sky -> remaining Insect bubbles MUST fall cleanly onto floor
-	await _complete_set_on_board(bc, "tools")
-	var r3 := await _scan_board(bc, 120, "L1_AfterWorkshopPop")
-	_check(bool(r3["ok"]), "Defect E check (post-Workshop pop): Cricket falls cleanly without freezing")
-	await _complete_set_on_board(bc, "ocean")
-	var r4 := await _scan_board(bc, 120, "L1_AfterOceanPop")
-	_check(bool(r4["ok"]), "Defect E check (post-Ocean pop): remaining pile rearranges cleanly")
-
-	# Check Moth & Cricket positions directly on supported pile/floor
-	for id in bc._entities.keys():
-		var e: BubbleEntity = bc._entities[id]
-		_check(e.is_supported and e.is_sleeping, "Post-pop bubble %s rests floor-supported & sleeping (y=%.1f)" % [",".join(e.words), e.position.y])
-
-	# Defect F: Level 2 (Ruby, Tent, Trail, Compass) 20-bubble cascade
-	main.call("start_level", 1)
-	var r_l2 := await _scan_board(bc, 200, "L2_CompassTentRuby")
-	_check(bool(r_l2["ok"]), "Defect F check: Level 2 Compass/Ruby/Tent/Trail have zero suspended clusters")
-	_check(bc.is_board_settled(), "Level 2 20-bubble cascade settles stably (%d frames)" % int(r_l2["settle_frame"]))
+	# Defect F: Level 32 (16-bubble dense cascade) settles cleanly with zero suspended clusters
+	main.call("start_level", 31)
+	var r_dense := await _scan_board(bc, 280, "L32_DenseCascade")
+	_check(bool(r_dense["ok"]), "Defect F check: Level 32 dense cascade has zero suspended clusters")
+	_check(bc.is_board_settled(), "Level 32 16-bubble cascade settles stably (%d frames)" % int(r_dense["settle_frame"]))
 
 	main.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

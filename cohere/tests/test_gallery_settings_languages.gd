@@ -205,7 +205,7 @@ func _run() -> void:
 	# Puzzle words untouched by localization (Level 1 still has English gameplay words)
 	var lvl1 := LevelRepository.get_level(0)
 	var sets1: Array = lvl1.get("sets", [])
-	_check(not sets1.is_empty() and str(sets1[0].get("words", [])[0]) in ["One", "Spring"], "Gameplay word sets remain untouched by UI localization")
+	_check(not sets1.is_empty() and str(sets1[0].get("words", [])[0]) in ["One", "Spring", "Apple"], "Gameplay word sets remain untouched by UI localization")
 
 	# Restore English cleanly and close Settings back to Home
 	gm.call("set_setting", "language", "English")

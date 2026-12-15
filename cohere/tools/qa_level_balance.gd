@@ -3,7 +3,7 @@ extends SceneTree
 ## Renders representative rebalanced levels into PNG screenshots and a clean 3x3 contact sheet
 ## under reports/level_difficulty_rebalance/ using an isolated temporary QA save.
 
-const TARGET_LEVELS := [1, 2, 5, 11, 25, 100, 500, 1500, 2350]
+const TARGET_LEVELS := [1, 2, 6, 21, 31, 60, 250, 1000, 2350]
 const SAVE_PATH := "user://qa_level_balance_save.json"
 
 
@@ -33,7 +33,7 @@ func _run() -> void:
 		win.size = Vector2i(540, 960)
 		win.content_scale_size = Vector2i(540, 960)
 
-	var rep_dir := ProjectSettings.globalize_path("res://../reports/level_difficulty_rebalance")
+	var rep_dir := ProjectSettings.globalize_path("res://../reports/campaign_rebalance_2350")
 	var screens_dir := rep_dir.path_join("screens")
 	DirAccess.make_dir_recursive_absolute(rep_dir)
 	DirAccess.make_dir_recursive_absolute(screens_dir)
@@ -84,7 +84,7 @@ func _run() -> void:
 			var r := idx / cols
 			var dst := Vector2i(pad + c * (tw + pad), pad + r * (th + pad))
 			sheet.blit_rect(thumb, Rect2i(0, 0, tw, th), dst)
-		sheet.save_png(rep_dir.path_join("representative_levels_contact_sheet.png"))
+		sheet.save_png(rep_dir.path_join("campaign_milestones_sheet.png"))
 
 	main.queue_free()
 	await _wait_rendered(3)

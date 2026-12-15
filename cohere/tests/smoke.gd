@@ -59,23 +59,26 @@ func _run() -> void:
 
 	# Perform first tutorial drag-and-drop merge using matching pair
 	var moves_before := int(bc.board.get("moves", 0))
-	var pts: Array[Vector2] = bc.get_first_matching_pair_positions()
-	if pts.size() < 2:
+	var pair: Dictionary = bc.select_best_tutorial_pair()
+	if pair.is_empty():
 		push_error("Could not find matching pair positions on Level 1")
 		quit(1)
 		return
 
-	bc.call("_begin_pointer", pts[0])
+	var src_pos: Vector2 = pair["source_pos"]
+	var dst_id: int = int(pair["target_id"])
+	var dst_ent: BubbleEntity = bc.get_bubble_entity(dst_id)
+	var fallback_dst: Vector2 = pair["target_pos"]
+	bc.call("_begin_pointer", src_pos)
 	for step in 16:
-		var cur_pts: Array[Vector2] = bc.get_first_matching_pair_positions()
-		var target_pos: Vector2 = cur_pts[1] if cur_pts.size() >= 2 else pts[1]
+		var target_pos: Vector2 = dst_ent.global_position if is_instance_valid(dst_ent) else fallback_dst
 		var t: float = float(step + 1) / 16.0
-		bc.call("_move_pointer", pts[0].lerp(target_pos, t))
+		bc.call("_move_pointer", src_pos.lerp(target_pos, t))
 		await physics_frame
 	for _hold in 6:
 		await physics_frame
-	var final_pts: Array[Vector2] = bc.get_first_matching_pair_positions()
-	bc.call("_end_pointer", final_pts[1] if final_pts.size() >= 2 else pts[1])
+	var final_dst: Vector2 = dst_ent.global_position if is_instance_valid(dst_ent) else fallback_dst
+	bc.call("_end_pointer", final_dst)
 	for _i in 10:
 		await process_frame
 

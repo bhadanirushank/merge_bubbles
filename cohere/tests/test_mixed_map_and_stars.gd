@@ -93,7 +93,7 @@ func _run() -> void:
 	var b1: Dictionary = MergeRuleEngine.new_board(raw_lvl1)
 	var init_m1 := int(b1["initial_moves"])
 	var min_m1 := int(b1["min_required_moves"])
-	_check(init_m1 == int(raw_lvl1["moves"]) and min_m1 == 18, "Level 1 tracks initial_moves=%d and solver min_required_moves=%d" % [init_m1, min_m1])
+	_check(init_m1 == int(raw_lvl1["moves"]) and min_m1 == 6, "Level 1 tracks initial_moves=%d and solver min_required_moves=%d" % [init_m1, min_m1])
 	# Using Link booster consumes 0 charged moves, so won board keeps full efficiency!
 	var b_boost := b1.duplicate(true)
 	var link_res := MergeRuleEngine.apply_booster_link(b_boost)

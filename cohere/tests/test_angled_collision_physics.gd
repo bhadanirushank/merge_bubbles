@@ -68,11 +68,16 @@ func _run() -> void:
 	# =====================================================================
 	main.call("start_level", 0)
 	_step(bc, 150)
-	var spring := _find_by_word(bc, "Spring")
-	var autumn := _find_by_word(bc, "Autumn")
-	var summer := _find_by_word(bc, "Summer")
-	var winter := _find_by_word(bc, "Winter")
-	_check(spring != null and autumn != null and summer != null and winter != null, "Located all 4 Seasons bubbles")
+	var spring := _find_by_word(bc, "Apple")
+	var autumn := _find_by_word(bc, "Mango")
+	var summer := _find_by_word(bc, "Banana")
+	var winter := _find_by_word(bc, "Orange")
+	_check(spring != null and autumn != null and summer != null and winter != null, "Located all 4 Fruits bubbles")
+	for bid in bc._entities.keys():
+		var ent_other: BubbleEntity = bc._entities[bid]
+		if ent_other not in [spring, autumn, summer, winter]:
+			bc._entities.erase(bid)
+			ent_other.queue_free()
 
 	var floor_y := bc.play_bounds.end.y - 4.0
 	var moves_0 := int(bc.board["moves"])
@@ -198,10 +203,15 @@ func _run() -> void:
 	# =====================================================================
 	main.call("start_level", 0)
 	_step(bc, 120)
-	var sp := _find_by_word(bc, "Spring")
-	var au := _find_by_word(bc, "Autumn")
-	var su := _find_by_word(bc, "Summer")
-	var wi := _find_by_word(bc, "Winter")
+	var sp := _find_by_word(bc, "Apple")
+	var au := _find_by_word(bc, "Mango")
+	var su := _find_by_word(bc, "Banana")
+	var wi := _find_by_word(bc, "Orange")
+	for bid in bc._entities.keys():
+		var ent_other2: BubbleEntity = bc._entities[bid]
+		if ent_other2 not in [sp, au, su, wi]:
+			bc._entities.erase(bid)
+			ent_other2.queue_free()
 	var m1: Dictionary = MergeRuleEngine.merge(bc.board, sp.bubble_id, au.bubble_id)
 	bc.call("_commit_valid_merge", sp.bubble_id, au.bubble_id, m1)
 	var m2: Dictionary = MergeRuleEngine.merge(bc.board, sp.bubble_id, su.bubble_id)
@@ -224,14 +234,14 @@ func _run() -> void:
 	var sw_dur := (sw_fl - sw_imp) if (sw_imp > 0.0 and sw_fl > 0.0) else 99.0
 	_check(sw_dur <= 0.90, "Small bubble deflects cleanly off larger merged bubble without sticking (%.3fs)" % sw_dur)
 
-	# Verify Level 2 pile settles cleanly with zero floating/stuck bubbles
-	main.call("start_level", 1)
-	_step(bc, 200)
-	_check(bc.is_board_settled(), "Level 2 20-bubble dense pile settles cleanly with time-consistent tangential slip")
+	# Verify 16-bubble dense pile (Level 32) settles cleanly with zero floating/stuck bubbles
+	main.call("start_level", 31)
+	_step(bc, 280)
+	_check(bc.is_board_settled(), "Dense 16-bubble pile settles cleanly with time-consistent tangential slip")
 	for id in bc._entities.keys():
 		var ent: BubbleEntity = bc._entities[id]
 		_check(ent.is_supported and ent.is_sleeping and absf(ent.get_impact_strain()) < 0.002,
-			"Level 2 bubble %d resting cleanly without micro-slide or vibration" % int(id))
+			"Dense pile bubble %d resting cleanly without micro-slide or vibration" % int(id))
 
 	print("ANGLED_TESTS passed=%d failed=%d ws_slide=%.3fs sw_large_slide=%.3fs" % [_passed, _failed, ws_slide, sw_dur])
 	main.queue_free()

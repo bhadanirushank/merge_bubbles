@@ -162,28 +162,92 @@ func _run() -> void:
 		bc.call("_end_pointer", bc.to_global(sb.position), 0)
 		await _wait_seconds(0.10)
 
-	# Wait for category pop + Wave 1 spawn
+	# Wait for category pop + Stage 1 transition on Level 1 (2 categories, 8 words -> 4 remaining)
 	await _wait_seconds(AnimationConfig.CAT_WORDS_FADE_TIME + AnimationConfig.CAT_HOLD_TIME + AnimationConfig.CAT_POP_SHRINK_TIME + 0.25)
 	_check(int(bc.board.get("displayed_pops", 0)) == 1, "First Level 1 category popped cleanly (displayed_pops=1)")
-	_check(bc._entities.size() >= 8, "Wave 1 spawned multiple bubbles after pop")
+	_check(bc._entities.size() >= 4, "Remaining category bubbles stay cleanly on board after pop 1")
 
-	var saw_wave1_top := false
-	for id in bc._entities.keys():
-		if (bc._entities[id] as BubbleEntity).position.y < bc.play_bounds.position.y:
-			saw_wave1_top = true
-	_check(saw_wave1_top, "Wave 1 enters from above play_bounds behind top HUD")
-
-	# Wait for Wave 1 settle and Stage 1 transition
+	# Wait for Level 1 Stage 1 settle & transition
 	var g2 := 0
 	while not bc.is_board_settled() and g2 < 280:
 		await physics_frame
 		g2 += 1
-	_check(bc.is_board_settled(), "Wave 1 (12 bubbles) settles smoothly without oscillation (%d frames)" % g2)
+	_check(bc.is_board_settled(), "Level 1 remaining bubbles settle smoothly without oscillation (%d frames)" % g2)
 	await _wait_seconds(0.4)
 	_check(bg_dim.color.a < 0.05, "Focus dimming smoothly lifted after Stage 0 category pop (alpha=%.3f)" % bg_dim.color.a)
 
 	var heading_lbl: Label = hud.find_child("TutorialHeading", true, false) as Label
 	_check(heading_lbl != null and heading_lbl.text == "Keep merging", "Banner updates to Stage 1 heading 'Keep merging'")
+
+	# 4b. Multi-wave spawn check: pop 1st category on a multi-wave level -> Wave 1 pours from top behind HUD
+	var wave_idx := -1
+	for idx in LevelRepository.get_all_levels().size():
+		var lv: Dictionary = LevelRepository.get_all_levels()[idx]
+		if not (lv.get("chain_locks", []) as Array).is_empty() or not (lv.get("rescues", []) as Array).is_empty() or not (lv.get("capsules", []) as Array).is_empty():
+			continue
+		for s in (lv.get("sets", []) as Array):
+			if int((s as Dictionary).get("wave", 0)) >= 1:
+				wave_idx = idx
+				break
+		if wave_idx >= 0:
+			break
+	_check(wave_idx >= 0, "Found clean multi-wave campaign level (index=%d)" % wave_idx)
+	if wave_idx >= 0:
+		main.call("start_level", wave_idx)
+		(main.get_node("UILayer/Modals") as Modals).close_all()
+		var gw := 0
+		while not bc.is_board_settled() and gw < 280:
+			await physics_frame
+			gw += 1
+		var trig_pops := 1
+		for wraw in bc.board.get("waves", []):
+			var wd: Dictionary = wraw
+			if not bool(wd.get("released", false)):
+				trig_pops = maxi(1, int(wd.get("trigger_pops", 1)))
+				break
+		var w0_sids: Array[String] = []
+		for sid in bc.board.get("sets", {}).keys():
+			if int(bc.board["sets"][sid].get("wave", 0)) != 0:
+				continue
+			var clean_cnt := 0
+			for b in bc.board.get("bubbles", []):
+				if str((b as Dictionary).get("set_id", "")) == str(sid):
+					var be := bc.get_bubble_entity(int(b["id"]))
+					if be != null and be.is_interactable():
+						clean_cnt += 1
+			if clean_cnt == 4:
+				w0_sids.append(str(sid))
+				if w0_sids.size() >= trig_pops:
+					break
+		_check(w0_sids.size() >= trig_pops, "Found enough interactable Wave-0 sets (%d/%d) to trigger Wave 1" % [w0_sids.size(), trig_pops])
+		var saw_wave1_top := false
+		var pop_wait_frames := int(ceil((AnimationConfig.CAT_WORDS_FADE_TIME + AnimationConfig.CAT_HOLD_TIME + AnimationConfig.CAT_POP_SHRINK_TIME + 0.35) * 60.0))
+		for w0_sid in w0_sids:
+			for _step in 3:
+				var wpair: Array[int] = []
+				for b in bc.board.get("bubbles", []):
+					if str((b as Dictionary).get("set_id", "")) == w0_sid:
+						var bid := int(b["id"])
+						if bc.get_bubble_entity(bid) != null and bc.get_bubble_entity(bid).is_interactable():
+							wpair.append(bid)
+							if wpair.size() == 2:
+								break
+				if wpair.size() < 2:
+					break
+				bc.call("_attempt_merge", wpair[0], wpair[1])
+				await _wait_seconds(0.05)
+			for _pf in pop_wait_frames:
+				await physics_frame
+				for id in bc._entities.keys():
+					if (bc._entities[id] as BubbleEntity).position.y < bc.play_bounds.position.y:
+						saw_wave1_top = true
+		_check(bc._entities.size() >= 8, "Wave 1 spawned multiple bubbles after pop")
+		_check(saw_wave1_top, "Wave 1 enters from above play_bounds behind top HUD")
+		var gw2 := 0
+		while not bc.is_board_settled() and gw2 < 280:
+			await physics_frame
+			gw2 += 1
+		_check(bc.is_board_settled(), "Wave 1 settles smoothly without oscillation (%d frames)" % gw2)
 
 	# 5. Restart / Modal / Completion clean cancellation & single-hand guarantee
 	var modal_mgr: Modals = main.get_node("UILayer/Modals") as Modals
@@ -201,7 +265,7 @@ func _run() -> void:
 	while not bc.is_board_settled() and g3 < 300:
 		await physics_frame
 		g3 += 1
-	_check(bc.is_board_settled(), "Level 2 initial 20-bubble wave settles cleanly (%d frames)" % g3)
+	_check(bc.is_board_settled(), "Level 2 initial wave settles cleanly (%d frames)" % g3)
 	await _wait_seconds(0.6)
 	var banner := hud.find_child("TutorialBanner", true, false) as Control
 	_check(banner == null or not banner.visible or banner.modulate.a < 0.05, "Level 2 must not show Level 1 tutorial banner")

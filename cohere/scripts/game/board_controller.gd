@@ -53,6 +53,10 @@ var _drag_pointer_pos := Vector2.ZERO
 var _hover_target_id: int = -1
 var _tap_selected_id: int = -1
 var _active_touch_index: int = -1
+var _ice_shape_map: Dictionary = {} # bubble_id -> shape_id 0..11
+var _ice_shape_bag: Array[int] = []
+var _ice_shape_bag_idx: int = 0
+var _ice_shape_rng := RandomNumberGenerator.new()
 var _rng := RandomNumberGenerator.new()
 var _base_bubble_radius: float = 48.0
 var _pop_queue: Array[int] = []
@@ -122,6 +126,7 @@ func start_level(index: int) -> void:
 
 	var level: Dictionary = LevelRepository.get_level(index)
 	_rng.seed = int(level.get("seed", index * 97 + 13))
+	_reset_ice_shape_bag(int(_rng.seed), index)
 	board = MergeRuleEngine.new_board(level)
 	_base_radius_from_width()
 
@@ -1273,6 +1278,9 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 	_clear_hints()
 	var keep_node: BubbleEntity = _entities.get(keep_id)
 	var drop_node: BubbleEntity = _entities.get(drop_id)
+	var prev_stage_f: float = clampf(float(maxi(keep_node.words.size(), 1)), 1.0, 4.0) if keep_node != null else 1.0
+	var drop_shape: int = drop_node.get_ice_shape() if drop_node != null else int(_ice_shape_map.get(drop_id, 0))
+	var fusion_dir: Vector2 = (drop_node.position - keep_node.position).normalized() if (drop_node != null and keep_node != null and drop_node.position.distance_squared_to(keep_node.position) > 1.0) else Vector2.RIGHT
 	var handoffs: Array[Dictionary] = []
 	if drop_node != null and keep_node != null:
 		handoffs = drop_node.capture_word_handoffs_into(keep_node)
@@ -1297,6 +1305,9 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 	var is_green_partial := false
 	if keep_node != null:
 		keep_node.play_merge_punch()
+		if WordObjectProfile.is_rounded_ice_block_active():
+			var next_stage_f := 4.0 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else clampf(float(maxi(keep_node.words.size(), 1)), 1.0, 4.0)
+			keep_node.play_ice_shape_fusion(drop_shape, fusion_dir, prev_stage_f, next_stage_f)
 		is_green_partial = keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
 		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
 		_play_object_merge_fx(keep_node, spark_col)
@@ -2072,10 +2083,43 @@ func _find_phys_node(bid: int) -> Node2D:
 	return null
 
 
+func _reset_ice_shape_bag(seed_val: int, lvl_idx: int) -> void:
+	_ice_shape_map.clear()
+	_ice_shape_bag.clear()
+	_ice_shape_bag_idx = 0
+	_ice_shape_rng.seed = seed_val * 919 + lvl_idx * 37 + 17
+
+
+func _assign_ice_shape_for_id(bid: int) -> int:
+	if _ice_shape_map.has(bid):
+		return int(_ice_shape_map[bid])
+	if _ice_shape_bag_idx >= _ice_shape_bag.size():
+		var last_s: int = _ice_shape_bag[-1] if not _ice_shape_bag.is_empty() else -1
+		_ice_shape_bag.clear()
+		for s in BubbleEntity.ICE_SHAPE_COUNT:
+			_ice_shape_bag.append(s)
+		for i in range(_ice_shape_bag.size() - 1, 0, -1):
+			var j: int = _ice_shape_rng.randi_range(0, i)
+			var tmp: int = _ice_shape_bag[i]
+			_ice_shape_bag[i] = _ice_shape_bag[j]
+			_ice_shape_bag[j] = tmp
+		# Avoid boundary consecutive duplicate across bag refill
+		if last_s >= 0 and _ice_shape_bag.size() >= 2 and _ice_shape_bag[0] == last_s:
+			var t0: int = _ice_shape_bag[0]
+			_ice_shape_bag[0] = _ice_shape_bag[1]
+			_ice_shape_bag[1] = t0
+		_ice_shape_bag_idx = 0
+	var picked: int = _ice_shape_bag[_ice_shape_bag_idx]
+	_ice_shape_bag_idx += 1
+	_ice_shape_map[bid] = picked
+	return picked
+
+
 func _spawn_entity(data: Dictionary, at: Vector2) -> void:
 	var bid: int = int(data["id"])
 	var spec: Dictionary = board["sets"].get(str(data["set_id"]), {})
 	var ent := BubbleEntity.new()
+	ent.set_ice_shape(_assign_ice_shape_for_id(bid))
 	ent.position = at
 	ent.velocity = Vector2(_rng.randf_range(-34.0, 34.0), _rng.randf_range(90.0, 155.0))
 	ent.has_entered_board = at.y >= play_bounds.position.y + _base_bubble_radius * 0.72
@@ -2468,6 +2512,10 @@ func export_board_snapshot() -> Dictionary:
 		if is_instance_valid(cent) and not cent.opened:
 			capsule_pos_map[str(cid)] = {"x": cent.position.x, "y": cent.position.y}
 	snap["capsule_positions"] = capsule_pos_map
+	var shapes_save := {}
+	for k in _ice_shape_map.keys():
+		shapes_save[str(k)] = int(_ice_shape_map[k])
+	snap["ice_shapes"] = shapes_save
 	return snap
 
 
@@ -2498,6 +2546,11 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 
 	level_index = int(snap.get("level_index", maxi(int(snap.get("level_id", 1)) - 1, 0)))
 	_rng.seed = int(snap.get("seed", level_index * 97 + 13))
+	_reset_ice_shape_bag(int(_rng.seed), level_index)
+	var saved_shapes: Variant = snap.get("ice_shapes", {})
+	if saved_shapes is Dictionary:
+		for sk in (saved_shapes as Dictionary).keys():
+			_ice_shape_map[int(sk)] = int((saved_shapes as Dictionary)[sk])
 	board = MergeRuleEngine.deserialize_board(snap)
 	_base_radius_from_width()
 	var pos_map: Dictionary = snap.get("positions", {})
@@ -2529,7 +2582,8 @@ func _play_object_merge_fx(keep_node: BubbleEntity, spark_col: Color) -> void:
 	elif WordObjectProfile.is_rounded_ice_block_active():
 		keep_node.play_merge_surge()
 		var is_charged := keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
-		particles.spawn_ice_fusion(keep_node.position, spark_col, is_charged)
+		var merged_wc := 4 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else maxi(keep_node.words.size(), 2)
+		particles.spawn_ice_fusion(keep_node.position, spark_col, is_charged, merged_wc)
 	else:
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 

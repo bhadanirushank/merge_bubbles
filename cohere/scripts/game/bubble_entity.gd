@@ -9,6 +9,7 @@ extends Node2D
 const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 const LOCK_TEX := preload("res://assets/textures/icon_lock.png")
 const BASE_WORD_FONT_PX := 28
+const ICE_SHAPE_COUNT := 12
 
 static var active_kingdom_id: int = 0
 static var active_ember_boost: float = 0.0
@@ -60,8 +61,11 @@ var _cat_absorb_tween: Tween
 var _cat_title_tween: Tween
 var _cat_mat_tween: Tween
 var _merge_surge_tween: Tween
+var _ice_fuse_tween: Tween
 var _appearance_profile: String = ""
 var _ice_variant_override: int = -1
+var _ice_shape: int = -1
+var _ice_stage_val: float = 1.0
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
@@ -357,6 +361,11 @@ func play_category_transform(title_text: String) -> void:
 		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
 		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
 			_cat_mat_tween.tween_method(_set_shader_float.bind("shatter_progress"), 0.0, 0.55, 0.35)
+		if _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+			var from_st: float = clampf(_get_shader_float("stage_blend", _ice_stage_val), 1.0, 4.0)
+			_ice_stage_val = 4.0
+			_mat.set_shader_parameter("prev_stage_blend", from_st)
+			_cat_mat_tween.tween_method(_set_shader_float.bind("stage_blend"), from_st, 4.0, 0.34)
 
 	_kill_tween(_cat_tween)
 	_kill_tween(_cat_absorb_tween)
@@ -628,12 +637,13 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 		return []
 
 	var font: Font = UITheme.get_rounded_font(700)
-	var safe_r: float = radius * 0.84
+	var is_ice_prof := _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK
+	var safe_r: float = radius * (0.74 if (is_ice_prof and get_ice_shape() == 9 and n >= 3) else (0.80 if is_ice_prof else 0.84))
 	var desired_h: float = radius * (0.44 if n == 1 else (0.35 if n == 2 else (0.29 if n == 3 else 0.25)))
 	var max_vertical_span: float = safe_r * (0.0 if n == 1 else (0.72 if n == 2 else (1.12 if n == 3 else 1.38)))
 	var dy: float = 0.0 if n <= 1 else max_vertical_span / float(n - 1)
 
-	# Determine uniform visual scale fitting ALL lines cleanly within the circular chord at each y
+	# Determine uniform visual scale fitting ALL lines cleanly within the shape/circle chord at each y
 	var target_scale_f: float = desired_h / float(BASE_WORD_FONT_PX)
 	var widths: Array[float] = []
 	var ys: Array[float] = []
@@ -643,6 +653,8 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 		var str_sz: Vector2 = font.get_string_size(str(entries[i]["text"]), HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
 		widths.append(str_sz.x)
 		var chord_w: float = 2.0 * sqrt(maxf(safe_r * safe_r - y_i * y_i, 144.0))
+		if is_ice_prof:
+			chord_w *= _ice_shape_safe_width_scale(y_i / maxf(radius, 1.0))
 		if str_sz.x > 1.0:
 			var fit_s: float = (chord_w * 0.90) / str_sz.x
 			target_scale_f = minf(target_scale_f, fit_s)
@@ -807,7 +819,7 @@ func _compute_category_title_spec(title_text: String) -> Dictionary:
 	var clean_title := title_text.strip_edges()
 	var font: Font = UITheme.get_rounded_font(700)
 	# Reserve 15-17% radial margin for rim, outline/shadow ink, and pop-overshoot safety
-	var safe_r: float = maxf(radius * 0.83, 18.0)
+	var safe_r: float = maxf(radius * (0.78 if _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK else 0.83), 18.0)
 
 	var sz_1: Vector2 = font.get_string_size(clean_title, HORIZONTAL_ALIGNMENT_CENTER, -1, BASE_WORD_FONT_PX)
 	var half_1 := Vector2(sz_1.x * 0.5 + 7.0, sz_1.y * 0.5 + 4.0)
@@ -903,7 +915,10 @@ func apply_appearance_profile(profile_id: String) -> void:
 			_mat.set_shader_parameter("ice_albedo", WordObjectProfile.get_ice_albedo_texture())
 			_mat.set_shader_parameter("ice_royal_albedo", WordObjectProfile.get_ice_royal_albedo_texture())
 			_mat.set_shader_parameter("ice_relief", WordObjectProfile.get_ice_relief_texture())
-			_mat.set_shader_parameter("ice_variant", get_ice_variant())
+			_mat.set_shader_parameter("ice_shape", get_ice_shape())
+			_mat.set_shader_parameter("fuse_from_shape", get_ice_shape())
+			_mat.set_shader_parameter("fuse_progress", 1.0)
+			_mat.set_shader_parameter("fuse_dir", Vector2.RIGHT)
 			_mat.set_shader_parameter("merge_surge", 0.0)
 			_mat.set_shader_parameter("shatter_progress", 0.0)
 		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
@@ -911,16 +926,62 @@ func apply_appearance_profile(profile_id: String) -> void:
 		_refresh_shader_state()
 
 
+func set_ice_shape(sid: int) -> void:
+	_ice_shape = posmod(sid, ICE_SHAPE_COUNT)
+	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+		_mat.set_shader_parameter("ice_shape", _ice_shape)
+	if _word_container != null and _display_override == "":
+		_apply_word_layout_immediate()
+
+
+func get_ice_shape() -> int:
+	if _ice_shape >= 0:
+		return _ice_shape
+	return posmod(bubble_id * 7 + 3, ICE_SHAPE_COUNT)
+
+
+func _ice_shape_safe_width_scale(y_norm: float) -> float:
+	var sid := get_ice_shape()
+	match sid:
+		1, 8:
+			return 0.96
+		2:
+			# Rounded Triangle narrows smoothly toward apex (-y)
+			return lerpf(0.92, 0.72, clampf(-y_norm * 1.45 + 0.35, 0.0, 1.0))
+		5:
+			return clampf(0.95 - absf(y_norm) * 0.28, 0.74, 0.95)
+		6, 9, 11:
+			return 0.87
+		7:
+			# Rounded Trapezoid wider at base (+y), narrower at crown (-y)
+			return lerpf(0.93, 0.79, clampf(-y_norm * 0.8 + 0.45, 0.0, 1.0))
+		_:
+			return 0.91
+
+
+func play_ice_shape_fusion(from_shape: int, contact_dir: Vector2, prev_stage: float, target_stage: float) -> void:
+	if _mat == null or _appearance_profile != WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+		return
+	_kill_tween(_ice_fuse_tween)
+	var fdir := contact_dir.normalized() if contact_dir.length_squared() > 0.0001 else Vector2.RIGHT
+	_ice_stage_val = clampf(target_stage, 1.0, 4.0)
+	_mat.set_shader_parameter("fuse_from_shape", posmod(from_shape, ICE_SHAPE_COUNT))
+	_mat.set_shader_parameter("fuse_dir", fdir)
+	_mat.set_shader_parameter("prev_stage_blend", clampf(prev_stage, 1.0, 4.0))
+	_mat.set_shader_parameter("stage_blend", _ice_stage_val)
+	_mat.set_shader_parameter("fuse_progress", 0.0)
+	_ice_fuse_tween = create_tween()
+	_ice_fuse_tween.tween_method(_set_shader_float.bind("fuse_progress"), 0.0, 1.0, 0.44).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
 func set_ice_variant(vid: int) -> void:
 	_ice_variant_override = posmod(vid, 8)
-	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
-		_mat.set_shader_parameter("ice_variant", _ice_variant_override)
 
 
 func get_ice_variant() -> int:
 	if _ice_variant_override >= 0:
 		return _ice_variant_override
-	return posmod(bubble_id, 8)
+	return 0
 
 
 func get_appearance_profile() -> String:
@@ -984,7 +1045,13 @@ func _refresh_shader_state() -> void:
 	_mat.set_shader_parameter("frozen_amount", 1.0 if frozen_layers > 0 else 0.0)
 	_mat.set_shader_parameter("locked_amount", 1.0 if (is_locked and chain_lock_count <= 0) else 0.0)
 	if _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
-		_mat.set_shader_parameter("ice_variant", get_ice_variant())
+		_mat.set_shader_parameter("ice_shape", get_ice_shape())
+		var st_target := 4.0 if (form == "category_pop" or form == "subcat_transform") else clampf(float(maxi(words.size(), 1)), 1.0, 4.0)
+		_ice_stage_val = st_target
+		if _ice_fuse_tween == null or not _ice_fuse_tween.is_valid():
+			_mat.set_shader_parameter("stage_blend", st_target)
+			_mat.set_shader_parameter("prev_stage_blend", st_target)
+			_mat.set_shader_parameter("fuse_progress", 1.0)
 	if _chain_overlay != null and is_instance_valid(_chain_overlay):
 		_chain_overlay.set_kingdom(active_kingdom_id)
 

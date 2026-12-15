@@ -155,27 +155,50 @@ func _run() -> void:
 	var bc: BoardController = main.get_node("BoardLayer/BoardController") as BoardController
 	_check(bc != null, "BoardController instantiated")
 
-	# 4. Verify all active word objects switched to rounded_ice_block + uniform textures + 8 color variations supported + upright text
+	# 4. Verify all active word objects switched to rounded_ice_block + uniform icy blue + balanced 12 random shapes + upright text
 	var ents: Array[BubbleEntity] = []
 	for ch in bc.get_children():
 		if ch is BubbleEntity:
 			ents.append(ch as BubbleEntity)
 	_check(ents.size() >= 6, "Board spawned active rounded ice word blocks (%d)" % ents.size())
-	var seen_variants: Dictionary = {}
+	var seen_shapes: Dictionary = {}
+	var shape_counts: Dictionary = {}
+	var orig_shapes_by_id: Dictionary = {}
 	for e in ents:
 		_check(e.get_appearance_profile() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Block %d uses rounded_ice_block profile" % e.bubble_id)
 		_check(absf(e.rotation) < 0.001, "Block %d word labels stay strictly upright" % e.bubble_id)
 		var lbls := e.get_word_labels()
 		_check(lbls.size() >= 1 and lbls[0].visible and lbls[0].modulate.a > 0.9, "Block %d has readable visible word label" % e.bubble_id)
-		seen_variants[e.get_ice_variant()] = true
-	_check(seen_variants.size() >= 4, "Board displays distinct natural ice color variations (%d variants seen)" % seen_variants.size())
+		_check(is_equal_approx(float(e.call("_get_shader_float", "stage_blend", -1.0)), 1.0), "Stage 1 unmerged block %d uses uniform initial icy blue stage_blend=1.0" % e.bubble_id)
+		var sid := e.get_ice_shape()
+		_check(sid >= 0 and sid < BubbleEntity.ICE_SHAPE_COUNT, "Block %d assigned valid ice shape %d in 0..11" % [e.bubble_id, sid])
+		seen_shapes[sid] = true
+		shape_counts[sid] = int(shape_counts.get(sid, 0)) + 1
+		orig_shapes_by_id[e.bubble_id] = sid
+	_check(seen_shapes.size() >= 8, "Balanced random distribution spans >=8 shapes on 16-block board (%d unique)" % seen_shapes.size())
+	var max_rep := 0
+	for k_sh in shape_counts.keys():
+		max_rep = maxi(max_rep, int(shape_counts[k_sh]))
+	_check(max_rep <= 2, "Avoid excessive repetition of any ice shape on board (max=%d)" % max_rep)
 
-	# Test explicit setting of all 8 ice color variants 0..7
+	# Test explicit setting of all 12 natural ice shapes 0..11 & word label fitting
 	var probe := ents[0]
-	for vid in range(8):
-		probe.set_ice_variant(vid)
-		_check(probe.get_ice_variant() == vid, "Ice variant %d assignable cleanly" % vid)
-		_check(int(probe._mat.get_shader_parameter("ice_variant")) == vid, "Shader parameter ice_variant=%d synced" % vid)
+	var prev_probe_shape := probe.get_ice_shape()
+	for sid_t in range(BubbleEntity.ICE_SHAPE_COUNT):
+		probe.set_ice_shape(sid_t)
+		_check(probe.get_ice_shape() == sid_t, "Ice shape %d assignable cleanly" % sid_t)
+		_check(int(probe._mat.get_shader_parameter("ice_shape")) == sid_t, "Shader parameter ice_shape=%d synced" % sid_t)
+		var plbls := probe.get_word_labels()
+		_check(plbls.size() >= 1 and plbls[0].visible, "Shape %d keeps word label visible & fitted" % sid_t)
+	probe.set_ice_shape(prev_probe_shape)
+
+	# Verify restart determinism preserves the seeded balanced shape map cleanly
+	main.call("start_level", 1)
+	await _wait_seconds(1.05)
+	for bid_orig in orig_shapes_by_id.keys():
+		var e_re := bc.get_bubble_entity(int(bid_orig))
+		if e_re != null:
+			_check(e_re.get_ice_shape() == int(orig_shapes_by_id[bid_orig]), "Deterministic seeded restart reproduces shape %d for block %d" % [int(orig_shapes_by_id[bid_orig]), int(bid_orig)])
 
 	# 5. Velocity thresholds, priority, cooldowns & mute toggle
 	am.call("reset_transient_sfx_state")
@@ -207,44 +230,51 @@ func _run() -> void:
 	_check(float(diff_pair[0].call("_get_shader_float", "error_flash", 0.0)) > 0.1, "Invalid merge illuminates red ice edge flash")
 	_check(bc.get_bubble_entity(diff_pair[0].bubble_id) != null, "Invalid merge never destroys/shatters ice block")
 	await _wait_seconds(0.45)
+	_check(is_equal_approx(float(diff_pair[0].call("_get_shader_float", "stage_blend", -1.0)), 1.0), "Invalid merge restores previous Stage 1 icy blue color")
 
-	# 7. All 4 merge stages (Stage 1 -> Stage 2 -> Stage 3 -> Stage 4 Royal Shatter)
+	# 7. Progressive merge color transformations (Stage 1 Icy Blue -> Stage 2 Turquoise -> Stage 3 Purple -> Stage 4 Golden-White Royal)
 	var first_pair := _find_match_pair(bc)
-	_check(first_pair.size() == 2, "Found matching pair for Stage 2 Fused Ice")
+	_check(first_pair.size() == 2, "Found matching pair for Stage 2 Awakened Turquoise Ice")
 	var keep_set := first_pair[1].set_id
 	var keep_id := first_pair[1].bubble_id
+	var drop_shape_exp := first_pair[0].get_ice_shape()
 	am.call("reset_play_counts")
 	await _drag_entity_onto(bc, first_pair[0], first_pair[1])
-	await _wait_seconds(0.18)
+	await _wait_seconds(0.08)
 	var st2_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
-	_check(st2_ent != null and st2_ent.words.size() == 2, "Stage 2 Fused Ice Block holds 2 words")
-	_check(float(st2_ent.call("_get_shader_float", "stack_pink", 0.0)) > 0.5, "Stage 2 Fused Ice shader active (stack_pink=1)")
+	_check(st2_ent != null and int(st2_ent._mat.get_shader_parameter("fuse_from_shape")) == drop_shape_exp, "Shape fusion records incoming shape %d cleanly" % drop_shape_exp)
+	_check(st2_ent != null and is_equal_approx(float(st2_ent.call("_get_shader_float", "stage_blend", -1.0)), 2.0), "Stage 2 transforms to Awakened Turquoise (stage_blend=2.0)")
+	await _wait_seconds(0.42)
+	_check(st2_ent != null and st2_ent.words.size() == 2, "Stage 2 Awakened Ice Block holds 2 words")
+	_check(float(st2_ent.call("_get_shader_float", "stack_pink", 0.0)) > 0.5, "Stage 2 Awakened Ice shader active (stack_pink=1)")
+	_check(is_equal_approx(float(st2_ent.call("_get_shader_float", "fuse_progress", 0.0)), 1.0), "Shape fusion completes smoothly to 1.0")
 	_check(int(am.call("get_play_count", "ice_merge_1")) == 1, "Stage 2 merge plays ice_merge_1 once without duplicate")
 
-	# Merge 3rd word -> Stage 3 Charged Ice Block
+	# Merge 3rd word -> Stage 3 Enchanted Lavender-Purple Ice
 	var third_ent: BubbleEntity = null
 	for b in bc.board["bubbles"]:
 		var bd := b as Dictionary
 		if int(bd["id"]) != keep_id and str(bd["set_id"]) == keep_set:
 			third_ent = bc.get_bubble_entity(int(bd["id"]))
 			break
-	_check(third_ent != null, "Found 3rd word for Stage 3 Charged Ice")
+	_check(third_ent != null, "Found 3rd word for Stage 3 Enchanted Purple Ice")
 	am.call("reset_play_counts")
 	await _drag_entity_onto(bc, third_ent, st2_ent)
-	await _wait_seconds(0.18)
+	await _wait_seconds(0.45)
 	var st3_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
-	_check(st3_ent != null and st3_ent.words.size() == 3, "Stage 3 Charged Ice Block holds 3 words")
-	_check(float(st3_ent.call("_get_shader_float", "stack_green", 0.0)) > 0.5, "Stage 3 Charged Ice shader active (stack_green=1)")
+	_check(st3_ent != null and st3_ent.words.size() == 3, "Stage 3 Enchanted Ice Block holds 3 words")
+	_check(is_equal_approx(float(st3_ent.call("_get_shader_float", "stage_blend", -1.0)), 3.0), "Stage 3 transforms to Enchanted Lavender-Purple (stage_blend=3.0)")
+	_check(float(st3_ent.call("_get_shader_float", "stack_green", 0.0)) > 0.5, "Stage 3 Enchanted Ice shader active (stack_green=1)")
 	_check(int(am.call("get_play_count", "ice_merge_2")) == 1, "Stage 3 merge plays deeper ice_merge_2 sound once")
 
-	# Merge 4th word -> Stage 4 Royal Ice Block -> crack -> full shatter!
+	# Merge 4th word -> Stage 4 Royal Golden-White Ice -> crack -> golden+blue shatter!
 	var fourth_ent: BubbleEntity = null
 	for b in bc.board["bubbles"]:
 		var bd := b as Dictionary
 		if int(bd["id"]) != keep_id and str(bd["set_id"]) == keep_set:
 			fourth_ent = bc.get_bubble_entity(int(bd["id"]))
 			break
-	_check(fourth_ent != null, "Found 4th word for Stage 4 Royal Ice Block")
+	_check(fourth_ent != null, "Found 4th word for Stage 4 Royal Golden-White Ice")
 	am.call("reset_play_counts")
 	await _drag_entity_onto(bc, fourth_ent, st3_ent)
 	await _wait_seconds(0.25)
@@ -252,6 +282,7 @@ func _run() -> void:
 	var st4_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
 	if st4_ent != null:
 		_check(float(st4_ent.call("_get_shader_float", "category_cyan", 0.0)) > 0.5, "Stage 4 Royal Ice shader active (category_cyan=1)")
+		_check(float(st4_ent.call("_get_shader_float", "stage_blend", 0.0)) >= 3.5, "Stage 4 Royal Ice transforms toward Golden-White (stage_blend->4.0)")
 	await _wait_seconds(1.55)
 	_check(bc.get_bubble_entity(keep_id) == null, "Stage 4 Royal Ice Block shattered and removed after completion")
 	_check(int(am.call("get_play_count", "ice_crack")) >= 1, "Progressive ice_crack played before shatter")

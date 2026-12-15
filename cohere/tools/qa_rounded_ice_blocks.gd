@@ -81,20 +81,20 @@ func _run() -> void:
 
 
 func _run_screenshots_and_perf() -> void:
-	var out_dir := ProjectSettings.globalize_path("res://../reports/rounded_ice_block_prototype")
+	var out_dir := ProjectSettings.globalize_path("res://../reports/ice_shapes_and_progressive_colors")
 	root.size = Vector2i(540, 960)
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	var main := packed.instantiate()
 	root.add_child(main)
 	await _wait_frames(8)
 
-	# Shot 1: Frost Valley gameplay board (natural multi-variant Rounded Ice Blocks)
+	# Shot 1: Frost Valley gameplay board (uniform Stage 1 icy blue across 12 random ice shapes)
 	main.call("start_level", 1)
 	var bc := main.get_node("BoardLayer/BoardController") as BoardController
 	await _wait_frames(90)
 	await _capture(out_dir.path_join("01_frost_valley_board.png"))
 
-	# Shot 2: Clean showcase of ALL 8 Ice Color Variants with labels
+	# Shot 2: Clean gallery of ALL 12 Natural 3D Ice Shapes (all uniform Stage 1 Natural Icy Blue)
 	var showcase_layer := CanvasLayer.new()
 	showcase_layer.layer = 50
 	var showcase := Node2D.new()
@@ -102,32 +102,33 @@ func _run_screenshots_and_perf() -> void:
 	bg.size = Vector2(540, 960)
 	bg.color = Color("#123254")
 	showcase.add_child(bg)
-	var v_names := [
-		"Glacier Blue", "Frozen Cyan", "Arctic White", "Lavender Frost",
-		"Frozen Mint", "Rose Quartz", "Sapphire Blue", "Golden Frost"
+	var shape_names := [
+		"Square", "Rectangle", "Triangle", "Pentagon",
+		"Hexagon", "Diamond", "Ice Chunk", "Trapezoid",
+		"Oval", "Glacier", "Octagon", "Fractured"
 	]
-	for idx in 8:
+	for idx in 12:
 		var blk := BubbleEntity.new()
-		var col: int = idx % 2
-		var row: int = idx / 2
-		blk.position = Vector2(160.0 + float(col) * 220.0, 175.0 + float(row) * 195.0)
+		var col: int = idx % 3
+		var row: int = idx / 3
+		blk.position = Vector2(104.0 + float(col) * 166.0, 175.0 + float(row) * 195.0)
 		showcase.add_child(blk)
 		blk.setup_from_data({
 			"id": 8000 + idx,
-			"words": PackedStringArray([v_names[idx]]),
-			"set_id": "v_%d" % idx,
+			"words": PackedStringArray([shape_names[idx]]),
+			"set_id": "s_%d" % idx,
 			"form": "word",
-		}, {"required_size": 4}, 54.0)
+		}, {"required_size": 4}, 50.0)
 		blk.apply_appearance_profile(WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK)
-		blk.set_ice_variant(idx)
+		blk.set_ice_shape(idx)
 	showcase_layer.add_child(showcase)
 	main.add_child(showcase_layer)
 	await _wait_frames(10)
-	await _capture(out_dir.path_join("02_all_8_variants_gallery.png"))
+	await _capture(out_dir.path_join("02_all_12_ice_shapes_gallery.png"))
 	showcase_layer.queue_free()
 	await _wait_frames(4)
 
-	# Shot 3: 4 Merge Stages side-by-side (Stage 1 -> Stage 2 Fused -> Stage 3 Charged -> Stage 4 Royal w/ cracks)
+	# Shot 3: 4 Merge Stages & Progressive Colors (Icy Blue -> Turquoise -> Lavender-Purple -> Golden-White Royal)
 	var stage_layer := CanvasLayer.new()
 	stage_layer.layer = 50
 	var stage_show := Node2D.new()
@@ -136,10 +137,10 @@ func _run_screenshots_and_perf() -> void:
 	bg2.color = Color("#133356")
 	stage_show.add_child(bg2)
 	var stage_defs := [
-		{"words": PackedStringArray(["Glacier"]), "form": "word", "pos": Vector2(150, 260)},
-		{"words": PackedStringArray(["Glacier", "Snowfall"]), "form": "stack", "pos": Vector2(390, 260)},
-		{"words": PackedStringArray(["Glacier", "Snowfall", "Frostbite"]), "form": "stack", "pos": Vector2(150, 590)},
-		{"words": PackedStringArray(["A", "B", "C", "D"]), "form": "category_pop", "pos": Vector2(390, 590), "title": "Winter Magic"},
+		{"words": PackedStringArray(["Glacier"]), "form": "word", "pos": Vector2(150, 260), "shape": 4},
+		{"words": PackedStringArray(["Glacier", "Snowfall"]), "form": "stack", "pos": Vector2(390, 260), "shape": 6},
+		{"words": PackedStringArray(["Glacier", "Snowfall", "Frostbite"]), "form": "stack", "pos": Vector2(150, 590), "shape": 9},
+		{"words": PackedStringArray(["A", "B", "C", "D"]), "form": "category_pop", "pos": Vector2(390, 590), "shape": 10, "title": "Winter Magic"},
 	]
 	for sidx in stage_defs.size():
 		var sd: Dictionary = stage_defs[sidx]
@@ -153,7 +154,7 @@ func _run_screenshots_and_perf() -> void:
 			"form": sd["form"],
 		}, {"required_size": 4}, 56.0)
 		sblk.apply_appearance_profile(WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK)
-		sblk.set_ice_variant(0)
+		sblk.set_ice_shape(int(sd["shape"]))
 		if sd.has("title"):
 			sblk.set_display_override(str(sd["title"]))
 			sblk._set_shader_float(0.45, "shatter_progress")

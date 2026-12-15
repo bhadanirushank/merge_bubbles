@@ -229,24 +229,29 @@ func spawn_ice_impact_sparkle(contact_pos: Vector2, impact_speed: float) -> void
 		)
 
 
-func spawn_ice_fusion(origin: Vector2, stage_color: Color, is_charged_stage: bool = false) -> void:
+func spawn_ice_fusion(origin: Vector2, stage_color: Color, is_charged_stage: bool = false, merged_words: int = 2) -> void:
+	var ice_col := Color("#30DED6") # Stage 2: Awakened Turquoise
+	if merged_words >= 4:
+		ice_col = Color("#FFE07A") # Stage 4: Royal Golden-White
+	elif is_charged_stage or merged_words == 3:
+		ice_col = Color("#B786FA") # Stage 3: Enchanted Lavender-Purple
 	var wave := _WaveRingNode.new()
-	wave.configure(origin, Color("#96EEFF").lerp(stage_color, 0.32))
+	wave.configure(origin, ice_col.lerp(stage_color, 0.25))
 	add_child(wave)
-	var mote_cnt := 16 if is_charged_stage else 12
+	var mote_cnt := 18 if (is_charged_stage or merged_words >= 3) else 14
 	for i in mote_cnt:
 		var m: _MoteNode = _acquire_mote()
 		var ang: float = (TAU / float(mote_cnt)) * float(i) + randf_range(-0.2, 0.2)
-		var spd: float = randf_range(75.0, 205.0 if is_charged_stage else 170.0)
+		var spd: float = randf_range(75.0, 210.0 if (is_charged_stage or merged_words >= 3) else 175.0)
 		m.configure_fountain(
-			origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, 20.0),
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, 22.0),
 			Vector2(cos(ang), sin(ang)) * spd + Vector2(0.0, -45.0),
 			randf_range(3.2, 6.4),
 			randf_range(0.42, 0.78),
-			Color(0.82, 0.97, 1.0).lerp(stage_color, 0.28),
+			ice_col.lerp(Color(0.95, 0.99, 1.0), 0.32),
 			2
 		)
-	if is_charged_stage:
+	if is_charged_stage or merged_words >= 3:
 		for s in 5:
 			var ang_c: float = (TAU / 5.0) * float(s) + randf_range(-0.25, 0.25)
 			var shard := _IceShardNode.new()
@@ -254,7 +259,8 @@ func spawn_ice_fusion(origin: Vector2, stage_color: Color, is_charged_stage: boo
 				origin + Vector2(cos(ang_c), sin(ang_c)) * 16.0,
 				Vector2(cos(ang_c), sin(ang_c)) * randf_range(75.0, 145.0) + Vector2(0.0, -45.0),
 				randf_range(4.2, 6.8),
-				randf_range(0.32, 0.52)
+				randf_range(0.32, 0.52),
+				Color(0.76, 0.62, 0.98) if merged_words == 3 else Color(0.98, 0.86, 0.45)
 			)
 			add_child(shard)
 
@@ -263,12 +269,13 @@ func spawn_ice_crack_sparks(origin: Vector2, block_radius: float = 62.0) -> void
 	for i in 8:
 		var m: _MoteNode = _acquire_mote()
 		var ang: float = (TAU / 8.0) * float(i) + randf_range(-0.25, 0.25)
+		var col := Color(1.0, 0.90, 0.50) if (i % 2 == 0) else Color(0.86, 0.98, 1.0)
 		m.configure_sparkle(
 			origin + Vector2(cos(ang), sin(ang)) * (block_radius * 0.45),
 			Vector2(cos(ang), sin(ang)) * randf_range(65.0, 145.0),
 			randf_range(2.6, 4.8),
 			randf_range(0.22, 0.36),
-			Color(0.88, 0.99, 1.0)
+			col
 		)
 
 
@@ -287,34 +294,36 @@ func spawn_ice_rejection(origin: Vector2) -> void:
 
 
 func spawn_ice_shatter(origin: Vector2, block_radius: float = 65.0) -> void:
-	# 1. Cold-energy shockwave + bright crystalline flash core
+	# 1. Cold-gold shockwave + brilliant golden-white crystalline flash core
 	var wave := _WaveRingNode.new()
-	wave.configure(origin, Color("#9FF2FF"))
+	wave.configure(origin, Color("#FFE285"))
 	add_child(wave)
 	var flash := _IceFlashNode.new()
-	flash.configure(origin, block_radius * 1.15)
+	flash.configure(origin, block_radius * 1.18, Color(1.0, 0.92, 0.62))
 	add_child(flash)
 
-	# 2. Translucent faceted ice fragments bursting outward and falling under gravity
-	var shard_cnt := 16
+	# 2. Translucent faceted GOLDEN and BLUE ice fragments bursting outward naturally
+	var shard_cnt := 18
 	for i in shard_cnt:
 		var ang: float = (TAU / float(shard_cnt)) * float(i) + randf_range(-0.20, 0.20)
 		var dist: float = randf_range(block_radius * 0.14, block_radius * 0.62)
 		var shard := _IceShardNode.new()
+		var tint := Color(0.98, 0.82, 0.36) if (i % 2 == 0) else Color(0.56, 0.88, 1.00)
 		shard.configure(
 			origin + Vector2(cos(ang), sin(ang)) * dist,
-			Vector2(cos(ang), sin(ang)) * randf_range(115.0, 290.0) + Vector2(0.0, -110.0),
-			randf_range(6.0, 12.5),
-			randf_range(0.55, 0.96)
+			Vector2(cos(ang), sin(ang)) * randf_range(115.0, 295.0) + Vector2(0.0, -110.0),
+			randf_range(6.2, 13.0),
+			randf_range(0.56, 0.98),
+			tint
 		)
 		add_child(shard)
 
-	# 3. Snowflakes & frost mist particles
+	# 3. Golden sparkles, icy blue snowflakes & frost mist particles
 	for i in 28:
 		var m: _MoteNode = _acquire_mote()
 		var ang_s: float = randf_range(0.0, TAU)
-		var spd_s: float = randf_range(90.0, 275.0)
-		var col := Color(0.94, 0.99, 1.0) if (i % 3 == 0) else Color(0.68, 0.93, 1.0)
+		var spd_s: float = randf_range(90.0, 280.0)
+		var col := Color(1.0, 0.90, 0.56) if (i % 2 == 0) else Color(0.68, 0.93, 1.0)
 		m.configure_fountain(
 			origin + Vector2(randf_range(-24.0, 24.0), randf_range(-18.0, 18.0)),
 			Vector2(cos(ang_s), sin(ang_s)) * spd_s + Vector2(0.0, -65.0),
@@ -886,10 +895,12 @@ class _IceFlashNode extends Node2D:
 	var _rad := 70.0
 	var _life := 0.0
 	var _max_life := 0.22
+	var _tint := Color(0.76, 0.96, 1.0)
 
-	func configure(pos: Vector2, rad: float) -> void:
+	func configure(pos: Vector2, rad: float, tint: Color = Color(0.76, 0.96, 1.0)) -> void:
 		position = pos
 		_rad = rad
+		_tint = tint
 		z_index = 9
 
 	func _process(delta: float) -> void:
@@ -903,8 +914,8 @@ class _IceFlashNode extends Node2D:
 		var t: float = clampf(_life / _max_life, 0.0, 1.0)
 		var a: float = pow(1.0 - t, 1.8)
 		var r: float = _rad * (0.45 + 0.72 * t)
-		draw_circle(Vector2.ZERO, r, Color(0.76, 0.96, 1.0, a * 0.42))
-		draw_circle(Vector2.ZERO, r * 0.56, Color(0.98, 1.0, 1.0, a * 0.78))
+		draw_circle(Vector2.ZERO, r, Color(_tint.r, _tint.g, _tint.b, a * 0.44))
+		draw_circle(Vector2.ZERO, r * 0.56, Color(1.0, 0.99, 0.95, a * 0.80))
 
 
 class _IceShardNode extends Node2D:
@@ -913,13 +924,15 @@ class _IceShardNode extends Node2D:
 	var _life := 0.0
 	var _max_life := 0.8
 	var _pts := PackedVector2Array()
+	var _tint := Color(0.74, 0.93, 1.0)
 
-	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float) -> void:
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float, tint: Color = Color(0.74, 0.93, 1.0)) -> void:
 		position = pos
 		_vel = vel
 		_spin = randf_range(-10.5, 10.5)
 		rotation = randf_range(0.0, TAU)
 		_max_life = dur
+		_tint = tint
 		z_index = 7
 		var sides := 4 if randf() < 0.45 else 5
 		for k in sides:
@@ -940,12 +953,12 @@ class _IceShardNode extends Node2D:
 
 	func _draw() -> void:
 		var a: float = clampf(1.0 - pow(_life / _max_life, 1.5), 0.0, 1.0)
-		draw_colored_polygon(_pts, Color(0.74, 0.93, 1.0, a * 0.78))
+		draw_colored_polygon(_pts, Color(_tint.r, _tint.g, _tint.b, a * 0.82))
 		if _pts.size() >= 3:
 			var facet_pts := PackedVector2Array()
 			for p in _pts:
 				facet_pts.append(p * 0.52)
-			draw_colored_polygon(facet_pts, Color(0.95, 0.99, 1.0, a * 0.58))
+			draw_colored_polygon(facet_pts, Color(minf(1.0, _tint.r + 0.25), minf(1.0, _tint.g + 0.16), minf(1.0, _tint.b + 0.18), a * 0.65))
 			var ring := _pts.duplicate()
 			ring.append(_pts[0])
-			draw_polyline(ring, Color(0.96, 1.0, 1.0, a * 0.92), 1.4, true)
+			draw_polyline(ring, Color(1.0, 0.99, 0.96, a * 0.94), 1.4, true)

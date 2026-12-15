@@ -255,6 +255,9 @@ func _apply_theme(theme_id: String) -> void:
 	BubbleEntity.active_ember_boost = 1.0 if is_ember else 0.0
 	BubbleEntity.active_profile_id = WordObjectProfile.activate_for_theme(tid)
 	ParticleManager.set_active_kingdom(kingdom)
+	var am_prof := get_node_or_null("/root/AudioManager")
+	if am_prof != null and am_prof.has_method("set_sound_profile"):
+		am_prof.call("set_sound_profile", BubbleEntity.active_profile_id)
 
 	if _board_controller != null:
 		for ch in _board_controller.get_children():

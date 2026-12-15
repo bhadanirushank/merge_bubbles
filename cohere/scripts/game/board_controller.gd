@@ -108,6 +108,9 @@ func start_level(index: int) -> void:
 	_settle_timer = 0.0
 	_active_cat_anims = 0
 	_contact_gates.clear()
+	var am_rst := get_node_or_null("/root/AudioManager")
+	if am_rst != null:
+		am_rst.call("reset_transient_sfx_state")
 	_clear_rescue_entities()
 	_clear_capsule_entities()
 	for id in _entities.keys():
@@ -1029,6 +1032,10 @@ func _release_bubble_free(session: DragSession, drag_ent: BubbleEntity, release_
 	_wake_unsupported_and_near(drag_ent.bubble_id, final_pos, drag_ent.radius * 4.0)
 	_is_board_settled = false
 	_settle_timer = 0.0
+	if WordObjectProfile.is_rounded_ice_block_active():
+		var am_rel := get_node_or_null("/root/AudioManager")
+		if am_rel != null:
+			am_rel.call("play_sfx", "deselect")
 	session.transition_to(DragSession.State.IDLE)
 	bubble_free_released.emit(drag_ent.bubble_id, final_pos, rel_vel)
 
@@ -1300,7 +1307,14 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
-		if is_green_partial:
+		if WordObjectProfile.is_rounded_ice_block_active():
+			var merged_wc: int = keep_node.words.size() if keep_node != null else 2
+			var req_sz: int = keep_node.required_size if keep_node != null else 4
+			var step_ice: int = int(board.get("streak", 1))
+			if step_ice == 0:
+				step_ice = int(board.get("streak_required", 5))
+			am.call("play_ice_merge_stage", merged_wc, req_sz, step_ice)
+		elif is_green_partial:
 			am.call("play_sfx", "partial_green")
 		else:
 			var step: int = int(board.get("streak", 1))
@@ -1527,7 +1541,21 @@ func _begin_category_sequence(event: Dictionary) -> void:
 		particles.spawn_sparkle_burst(node.position, Color(0.55, 0.94, 1.0), 14)
 
 	var hold: float = AnimationConfig.SUBCAT_HOLD_TIME if is_subcat else (AnimationConfig.CAT_WORDS_FADE_TIME + AnimationConfig.CAT_HOLD_TIME)
-	await get_tree().create_timer(hold).timeout
+	if not is_subcat and WordObjectProfile.is_rounded_ice_block_active():
+		var pre_crack_wait: float = hold * 0.56
+		await get_tree().create_timer(pre_crack_wait).timeout
+		if not is_instance_valid(self) or board.is_empty() or level_index != my_lvl:
+			_active_cat_anims = maxi(_active_cat_anims - 1, 0)
+			return
+		var crack_ent: BubbleEntity = _entities.get(bid)
+		if crack_ent != null and is_instance_valid(crack_ent):
+			particles.spawn_ice_crack_sparks(crack_ent.position, crack_ent.radius)
+		var am_crack := get_node_or_null("/root/AudioManager")
+		if am_crack != null:
+			am_crack.call("play_ice_crack")
+		await get_tree().create_timer(maxf(hold - pre_crack_wait, 0.04)).timeout
+	else:
+		await get_tree().create_timer(hold).timeout
 	if not is_instance_valid(self) or board.is_empty() or level_index != my_lvl:
 		_active_cat_anims = maxi(_active_cat_anims - 1, 0)
 		return
@@ -1568,6 +1596,8 @@ func _begin_category_sequence(event: Dictionary) -> void:
 			particles.spawn_stone_shatter(pop_pos, pop_radius)
 		elif WordObjectProfile.is_ocean_pearl_active():
 			particles.spawn_pearl_shatter(pop_pos, pop_radius)
+		elif WordObjectProfile.is_rounded_ice_block_active():
+			particles.spawn_ice_shatter(pop_pos, pop_radius)
 		else:
 			particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
 			particles.spawn_bubble_fountain(pop_pos, 32)
@@ -2256,11 +2286,31 @@ func _physics_process(delta: float) -> void:
 	for g_key in _contact_gates.keys():
 		if not seen_contacts.has(g_key):
 			_contact_gates.erase(g_key)
+	var is_ice_active := WordObjectProfile.is_rounded_ice_block_active()
+	var max_ice_floor_spd := 0.0
+	var max_ice_coll_spd := 0.0
 	for imp_id in frame_impacts.keys():
 		var ent_imp: Node2D = _find_phys_node(int(imp_id))
 		if ent_imp != null and is_instance_valid(ent_imp):
 			var d_imp: Dictionary = frame_impacts[imp_id]
-			ent_imp.call("apply_impact_deformation", d_imp["normal"], float(d_imp["speed"]) / y_scale)
+			var imp_nrm: Vector2 = d_imp["normal"]
+			var unscaled_spd: float = float(d_imp["speed"]) / y_scale
+			ent_imp.call("apply_impact_deformation", imp_nrm, unscaled_spd)
+			if is_ice_active and ent_imp is BubbleEntity:
+				var imp_r := float((ent_imp as BubbleEntity).radius)
+				if imp_nrm.y > 0.85 and ent_imp.position.y >= floor_y - imp_r - 8.0:
+					max_ice_floor_spd = maxf(max_ice_floor_spd, unscaled_spd)
+				else:
+					max_ice_coll_spd = maxf(max_ice_coll_spd, unscaled_spd)
+				if unscaled_spd >= 135.0:
+					particles.spawn_ice_impact_sparkle(ent_imp.position + imp_nrm * (imp_r * 0.72), unscaled_spd)
+	if is_ice_active and (max_ice_floor_spd > 0.0 or max_ice_coll_spd > 0.0):
+		var am_imp := get_node_or_null("/root/AudioManager")
+		if am_imp != null:
+			if max_ice_floor_spd > 0.0:
+				am_imp.call("play_ice_land", max_ice_floor_spd)
+			if max_ice_coll_spd > 0.0:
+				am_imp.call("play_ice_collision", max_ice_coll_spd)
 
 	# Recompute authoritative floor-rooted support graph AFTER step
 	var supported_graph: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
@@ -2415,6 +2465,9 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 	_settle_timer = 0.0
 	_active_cat_anims = 0
 	_contact_gates.clear()
+	var am_rst := get_node_or_null("/root/AudioManager")
+	if am_rst != null:
+		am_rst.call("reset_transient_sfx_state")
 	_clear_rescue_entities()
 	_clear_capsule_entities()
 	for id in _entities.keys():
@@ -2454,6 +2507,10 @@ func _play_object_merge_fx(keep_node: BubbleEntity, spark_col: Color) -> void:
 	elif WordObjectProfile.is_ocean_pearl_active():
 		keep_node.play_merge_surge()
 		particles.spawn_pearl_fusion(keep_node.position, spark_col)
+	elif WordObjectProfile.is_rounded_ice_block_active():
+		keep_node.play_merge_surge()
+		var is_charged := keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
+		particles.spawn_ice_fusion(keep_node.position, spark_col, is_charged)
 	else:
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 
@@ -2464,3 +2521,5 @@ func _play_object_rejection_fx(ent: BubbleEntity) -> void:
 		particles.spawn_stone_rejection(ent.position)
 	elif WordObjectProfile.is_ocean_pearl_active():
 		particles.spawn_pearl_rejection(ent.position)
+	elif WordObjectProfile.is_rounded_ice_block_active():
+		particles.spawn_ice_rejection(ent.position)

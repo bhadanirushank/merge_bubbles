@@ -44,6 +44,8 @@ func _run() -> void:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon uses ocean_pearl profile")
 		elif tid == "fire_ember_valley":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley keeps molten_stone profile")
+		elif tid == "ice_frost_valley":
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Frost Valley uses rounded_ice_block profile")
 		else:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb profile" % tid)
 

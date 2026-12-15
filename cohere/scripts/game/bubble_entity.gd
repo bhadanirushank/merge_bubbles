@@ -61,6 +61,7 @@ var _cat_title_tween: Tween
 var _cat_mat_tween: Tween
 var _merge_surge_tween: Tween
 var _appearance_profile: String = ""
+var _ice_variant_override: int = -1
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
@@ -317,7 +318,7 @@ func play_merge_punch() -> void:
 
 
 func play_merge_surge() -> void:
-	if _mat == null or (_appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE and _appearance_profile != WordObjectProfile.PROFILE_OCEAN_PEARL):
+	if _mat == null or (_appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE and _appearance_profile != WordObjectProfile.PROFILE_OCEAN_PEARL and _appearance_profile != WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK):
 		return
 	_kill_tween(_merge_surge_tween)
 	_mat.set_shader_parameter("merge_surge", 1.0)
@@ -354,7 +355,7 @@ func play_category_transform(title_text: String) -> void:
 	if _mat != null:
 		_cat_mat_tween = create_tween().set_parallel(true)
 		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
-		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL:
+		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
 			_cat_mat_tween.tween_method(_set_shader_float.bind("shatter_progress"), 0.0, 0.55, 0.35)
 
 	_kill_tween(_cat_tween)
@@ -416,7 +417,7 @@ func play_pop_shrink() -> Tween:
 	_kill_tween(_cat_title_tween)
 	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
-	if _mat != null and (_appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL):
+	if _mat != null and (_appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK):
 		tw.tween_method(_set_shader_float.bind("shatter_progress"), _get_shader_float("shatter_progress", 0.4), 1.0, AnimationConfig.CAT_POP_SHRINK_TIME * 0.75)
 	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "modulate:a", 0.0, AnimationConfig.CAT_POP_SHRINK_TIME)
@@ -881,7 +882,7 @@ func apply_appearance_profile(profile_id: String) -> void:
 	if _mat == null:
 		return
 	var target_pid := WordObjectProfile.PROFILE_GLASS_ORB
-	if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE or profile_id == WordObjectProfile.PROFILE_OCEAN_PEARL:
+	if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE or profile_id == WordObjectProfile.PROFILE_OCEAN_PEARL or profile_id == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
 		target_pid = profile_id
 	if _appearance_profile != target_pid:
 		_appearance_profile = target_pid
@@ -898,9 +899,28 @@ func apply_appearance_profile(profile_id: String) -> void:
 			_mat.set_shader_parameter("pearl_relief", WordObjectProfile.get_pearl_relief_texture())
 			_mat.set_shader_parameter("merge_surge", 0.0)
 			_mat.set_shader_parameter("shatter_progress", 0.0)
+		elif target_pid == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+			_mat.set_shader_parameter("ice_albedo", WordObjectProfile.get_ice_albedo_texture())
+			_mat.set_shader_parameter("ice_royal_albedo", WordObjectProfile.get_ice_royal_albedo_texture())
+			_mat.set_shader_parameter("ice_relief", WordObjectProfile.get_ice_relief_texture())
+			_mat.set_shader_parameter("ice_variant", get_ice_variant())
+			_mat.set_shader_parameter("merge_surge", 0.0)
+			_mat.set_shader_parameter("shatter_progress", 0.0)
 		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
 		_mat.set_shader_parameter("ember_boost", active_ember_boost)
 		_refresh_shader_state()
+
+
+func set_ice_variant(vid: int) -> void:
+	_ice_variant_override = posmod(vid, 8)
+	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+		_mat.set_shader_parameter("ice_variant", _ice_variant_override)
+
+
+func get_ice_variant() -> int:
+	if _ice_variant_override >= 0:
+		return _ice_variant_override
+	return posmod(bubble_id, 8)
 
 
 func get_appearance_profile() -> String:
@@ -963,6 +983,8 @@ func _refresh_shader_state() -> void:
 	_mat.set_shader_parameter("stack_pink", is_pink)
 	_mat.set_shader_parameter("frozen_amount", 1.0 if frozen_layers > 0 else 0.0)
 	_mat.set_shader_parameter("locked_amount", 1.0 if (is_locked and chain_lock_count <= 0) else 0.0)
+	if _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+		_mat.set_shader_parameter("ice_variant", get_ice_variant())
 	if _chain_overlay != null and is_instance_valid(_chain_overlay):
 		_chain_overlay.set_kingdom(active_kingdom_id)
 

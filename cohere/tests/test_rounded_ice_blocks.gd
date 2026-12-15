@@ -1,0 +1,334 @@
+extends SceneTree
+
+## Comprehensive automated verification suite for the Frost Valley Rounded Ice Blocks prototype:
+## 1. Theme isolation (ice_frost_valley ONLY; 7 other Ice themes + 20 other themes stay glass_orb)
+## 2. Baked 1024 source + 512 runtime textures & 19 synthesized ice SFX assets
+## 3. All 8 natural ice color variations & 4 merge stages (Normal -> Fused -> Charged -> Royal)
+## 4. Ice audio routing, velocity threshold, cooldowns, priority protection, rapid merge & mute toggles
+## 5. Physics settling, drag/drop, invalid merge knock, shatter VFX without leaks
+## 6. Chain Lock, Animal Rescue, Mystery Capsule, Booster & Phone/Tablet layout compatibility
+
+const SAVE_PATH := "user://test_rounded_ice_blocks_save.json"
+
+var passed := 0
+var failed := 0
+
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		push_error("ROUNDED_ICE_FAIL: %s" % msg)
+
+
+func _wait_seconds(secs: float) -> void:
+	await create_timer(secs).timeout
+	for _i in 2:
+		await process_frame
+
+
+func _find_match_pair(bc: BoardController) -> Array[BubbleEntity]:
+	var bubbles: Array = bc.board.get("bubbles", [])
+	for i in range(bubbles.size()):
+		var b1 := bubbles[i] as Dictionary
+		if str(b1.get("form", "")) == "category_pop" or str(b1.get("form", "")) == "subcat_transform":
+			continue
+		var e1: BubbleEntity = bc.get_bubble_entity(int(b1["id"]))
+		if e1 == null or not e1.is_interactable():
+			continue
+		for j in range(i + 1, bubbles.size()):
+			var b2 := bubbles[j] as Dictionary
+			if str(b1["set_id"]) != str(b2["set_id"]):
+				continue
+			if str(b2.get("form", "")) == "category_pop" or str(b2.get("form", "")) == "subcat_transform":
+				continue
+			var e2: BubbleEntity = bc.get_bubble_entity(int(b2["id"]))
+			if e2 != null and e2.is_interactable():
+				return [e1, e2]
+	return []
+
+
+func _find_diff_pair(bc: BoardController) -> Array[BubbleEntity]:
+	var bubbles: Array = bc.board.get("bubbles", [])
+	for i in range(bubbles.size()):
+		var b1 := bubbles[i] as Dictionary
+		var e1: BubbleEntity = bc.get_bubble_entity(int(b1["id"]))
+		if e1 == null or not e1.is_interactable():
+			continue
+		for j in range(i + 1, bubbles.size()):
+			var b2 := bubbles[j] as Dictionary
+			if str(b1["set_id"]) == str(b2["set_id"]):
+				continue
+			var e2: BubbleEntity = bc.get_bubble_entity(int(b2["id"]))
+			if e2 != null and e2.is_interactable():
+				return [e1, e2]
+	return []
+
+
+func _drag_entity_onto(bc: BoardController, drag_ent: BubbleEntity, target_ent: BubbleEntity) -> void:
+	var p0: Vector2 = drag_ent.position
+	var p1: Vector2 = target_ent.position
+	bc.call("_begin_pointer", bc.to_global(p0), 0)
+	await physics_frame
+	bc.call("_move_pointer", bc.to_global(p0.lerp(p1, 0.5)), 0)
+	await _wait_seconds(0.05)
+	bc.call("_move_pointer", bc.to_global(p1), 0)
+	await _wait_seconds(0.10)
+	bc.call("_end_pointer", bc.to_global(p1), 0)
+	await physics_frame
+
+
+func _run() -> void:
+	root.size = Vector2i(540, 960)
+
+	# 1. Strict theme scoping across all 30 themes
+	var all_t := ThemeCatalog.all_themes()
+	_check(all_t.size() == 30, "All 30 Elemental Kingdom themes present")
+	var other_ice := [
+		"ice_crystal_woods", "ice_frozen_falls", "ice_glacier_palace",
+		"ice_aurora_lake", "ice_winter_bloom", "ice_frost_dragon", "ice_eternal_winter"
+	]
+	for t in all_t:
+		var tid := str(t["id"])
+		var prof := WordObjectProfile.for_theme(tid)
+		if tid == "ice_frost_valley":
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Frost Valley uses rounded_ice_block profile")
+		elif tid == "fire_ember_valley":
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley keeps molten_stone profile")
+		elif tid == "ocean_coral_lagoon":
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon keeps ocean_pearl profile")
+		else:
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb" % tid)
+	for oid in other_ice:
+		_check(WordObjectProfile.profile_id_for_theme(oid) == WordObjectProfile.PROFILE_GLASS_ORB, "Other Ice theme '%s' remains glass_orb until approved" % oid)
+
+	# 2. Baked artwork & audio assets inventory
+	for rt_path in [
+		WordObjectProfile.ICE_ALBEDO_PATH,
+		WordObjectProfile.ROYAL_ICE_ALBEDO_PATH,
+		WordObjectProfile.ICE_RELIEF_PATH
+	]:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(rt_path))
+		_check(img != null and img.get_width() == 512 and img.get_height() == 512, "Runtime texture 512x512 valid: %s" % rt_path)
+	for src_name in ["ice_block_base_1024.png", "ice_block_royal_1024.png", "ice_block_relief_1024.png"]:
+		var src_abs := ProjectSettings.globalize_path("res://../reports/rounded_ice_block_prototype/source_art").path_join(src_name)
+		var src_img := Image.load_from_file(src_abs)
+		_check(src_img != null and src_img.get_width() == 1024 and src_img.get_height() == 1024, "Source art 1024x1024 valid: %s" % src_name)
+
+	var am := root.get_node_or_null("/root/AudioManager")
+	_check(am != null, "AudioManager autoload present")
+	_check((am.call("get_stream_keys") as Array).size() == 25, "Base AudioManager STREAMS preserved at exact 25 keys")
+	_check((am.call("get_ice_stream_keys") as Array).size() == 19, "All 19 synthesized ice audio variations indexed")
+
+	# 3. Activate isolated test session on Frost Valley
+	var sm := root.get_node_or_null("/root/SaveManager")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+	var gm := root.get_node_or_null("/root/GameManager")
+	var save_cls := load("res://scripts/services/save_manager.gd") as GDScript
+	if gm != null:
+		var now_u: int = int(Time.get_unix_time_from_system())
+		var st: Dictionary = save_cls.call("default_data", now_u)
+		var all_ids := []
+		for item in all_t:
+			all_ids.append(str(item["id"]))
+		st["unlocked_themes"] = all_ids
+		st["selected_theme"] = "ice_frost_valley"
+		st["selected_mascot"] = "mascot_ice_penguin"
+		st["coins"] = 2500
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	var main := main_scene.instantiate()
+	root.add_child(main)
+	await _wait_seconds(0.15)
+	main.call("start_level", 1)
+	await _wait_seconds(1.10)
+
+	_check(WordObjectProfile.is_rounded_ice_block_active(), "WordObjectProfile activated rounded_ice_block for Frost Valley")
+	_check(bool(am.call("is_ice_sound_profile_active")), "AudioManager activated ice sound profile for Frost Valley")
+	for ikey in am.call("get_ice_stream_keys"):
+		_check(bool(am.call("has_ice_stream", ikey)), "Loaded ice SFX stream '%s'" % ikey)
+
+	var bc: BoardController = main.get_node("BoardLayer/BoardController") as BoardController
+	_check(bc != null, "BoardController instantiated")
+
+	# 4. Verify all active word objects switched to rounded_ice_block + uniform textures + 8 color variations supported + upright text
+	var ents: Array[BubbleEntity] = []
+	for ch in bc.get_children():
+		if ch is BubbleEntity:
+			ents.append(ch as BubbleEntity)
+	_check(ents.size() >= 6, "Board spawned active rounded ice word blocks (%d)" % ents.size())
+	var seen_variants: Dictionary = {}
+	for e in ents:
+		_check(e.get_appearance_profile() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Block %d uses rounded_ice_block profile" % e.bubble_id)
+		_check(absf(e.rotation) < 0.001, "Block %d word labels stay strictly upright" % e.bubble_id)
+		var lbls := e.get_word_labels()
+		_check(lbls.size() >= 1 and lbls[0].visible and lbls[0].modulate.a > 0.9, "Block %d has readable visible word label" % e.bubble_id)
+		seen_variants[e.get_ice_variant()] = true
+	_check(seen_variants.size() >= 4, "Board displays distinct natural ice color variations (%d variants seen)" % seen_variants.size())
+
+	# Test explicit setting of all 8 ice color variants 0..7
+	var probe := ents[0]
+	for vid in range(8):
+		probe.set_ice_variant(vid)
+		_check(probe.get_ice_variant() == vid, "Ice variant %d assignable cleanly" % vid)
+		_check(int(probe._mat.get_shader_parameter("ice_variant")) == vid, "Shader parameter ice_variant=%d synced" % vid)
+
+	# 5. Velocity thresholds, priority, cooldowns & mute toggle
+	am.call("reset_transient_sfx_state")
+	await _wait_seconds(0.20)
+	am.call("reset_play_counts")
+	am.call("play_ice_collision", 25.0)
+	_check(int(am.call("get_play_count", "ice_collide")) == 0, "Sub-threshold velocity (25 px/s) does NOT trigger ice_collide")
+	am.call("play_ice_collision", 240.0)
+	_check(int(am.call("get_play_count", "ice_collide")) == 1, "Strong impact (240 px/s) triggers ice_collide")
+	am.call("play_ice_collision", 260.0)
+	_check(int(am.call("get_play_count", "ice_collide")) == 1, "Collision cooldown throttles rapid spam")
+	am.call("play_sfx", "grab")
+	_check(int(am.call("get_play_count", "ice_grab")) == 1, "Grab routes to ice_grab in Frost Valley")
+
+	# Sound toggle mute check (preserves music setting cleanly)
+	am.call("apply_settings", true, false)
+	am.call("play_ice_merge_stage", 2, 4, 1)
+	_check(int(am.call("get_play_count", "ice_merge_1")) == 0, "SFX mute toggle blocks ice_merge playback cleanly")
+	am.call("apply_settings", true, true)
+
+	# 6. Invalid merge check: red rejection flash + ice_reject sound + move deducted + no shatter
+	var diff_pair := _find_diff_pair(bc)
+	_check(diff_pair.size() == 2, "Found incompatible pair on level 1")
+	am.call("reset_play_counts")
+	var moves_b := int(bc.board["moves"])
+	await _drag_entity_onto(bc, diff_pair[0], diff_pair[1])
+	_check(int(bc.board["moves"]) == moves_b - 1, "Invalid ice merge deducts 1 move per existing rules")
+	_check(int(am.call("get_play_count", "ice_reject")) == 1, "Invalid ice merge triggers ice_reject sound")
+	_check(float(diff_pair[0].call("_get_shader_float", "error_flash", 0.0)) > 0.1, "Invalid merge illuminates red ice edge flash")
+	_check(bc.get_bubble_entity(diff_pair[0].bubble_id) != null, "Invalid merge never destroys/shatters ice block")
+	await _wait_seconds(0.45)
+
+	# 7. All 4 merge stages (Stage 1 -> Stage 2 -> Stage 3 -> Stage 4 Royal Shatter)
+	var first_pair := _find_match_pair(bc)
+	_check(first_pair.size() == 2, "Found matching pair for Stage 2 Fused Ice")
+	var keep_set := first_pair[1].set_id
+	var keep_id := first_pair[1].bubble_id
+	am.call("reset_play_counts")
+	await _drag_entity_onto(bc, first_pair[0], first_pair[1])
+	await _wait_seconds(0.18)
+	var st2_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
+	_check(st2_ent != null and st2_ent.words.size() == 2, "Stage 2 Fused Ice Block holds 2 words")
+	_check(float(st2_ent.call("_get_shader_float", "stack_pink", 0.0)) > 0.5, "Stage 2 Fused Ice shader active (stack_pink=1)")
+	_check(int(am.call("get_play_count", "ice_merge_1")) == 1, "Stage 2 merge plays ice_merge_1 once without duplicate")
+
+	# Merge 3rd word -> Stage 3 Charged Ice Block
+	var third_ent: BubbleEntity = null
+	for b in bc.board["bubbles"]:
+		var bd := b as Dictionary
+		if int(bd["id"]) != keep_id and str(bd["set_id"]) == keep_set:
+			third_ent = bc.get_bubble_entity(int(bd["id"]))
+			break
+	_check(third_ent != null, "Found 3rd word for Stage 3 Charged Ice")
+	am.call("reset_play_counts")
+	await _drag_entity_onto(bc, third_ent, st2_ent)
+	await _wait_seconds(0.18)
+	var st3_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
+	_check(st3_ent != null and st3_ent.words.size() == 3, "Stage 3 Charged Ice Block holds 3 words")
+	_check(float(st3_ent.call("_get_shader_float", "stack_green", 0.0)) > 0.5, "Stage 3 Charged Ice shader active (stack_green=1)")
+	_check(int(am.call("get_play_count", "ice_merge_2")) == 1, "Stage 3 merge plays deeper ice_merge_2 sound once")
+
+	# Merge 4th word -> Stage 4 Royal Ice Block -> crack -> full shatter!
+	var fourth_ent: BubbleEntity = null
+	for b in bc.board["bubbles"]:
+		var bd := b as Dictionary
+		if int(bd["id"]) != keep_id and str(bd["set_id"]) == keep_set:
+			fourth_ent = bc.get_bubble_entity(int(bd["id"]))
+			break
+	_check(fourth_ent != null, "Found 4th word for Stage 4 Royal Ice Block")
+	am.call("reset_play_counts")
+	await _drag_entity_onto(bc, fourth_ent, st3_ent)
+	await _wait_seconds(0.25)
+	_check(int(am.call("get_play_count", "ice_complete")) == 1, "Stage 4 fusion triggers ice_complete sound")
+	var st4_ent: BubbleEntity = bc.get_bubble_entity(keep_id)
+	if st4_ent != null:
+		_check(float(st4_ent.call("_get_shader_float", "category_cyan", 0.0)) > 0.5, "Stage 4 Royal Ice shader active (category_cyan=1)")
+	await _wait_seconds(1.55)
+	_check(bc.get_bubble_entity(keep_id) == null, "Stage 4 Royal Ice Block shattered and removed after completion")
+	_check(int(am.call("get_play_count", "ice_crack")) >= 1, "Progressive ice_crack played before shatter")
+	_check(int(am.call("get_play_count", "ice_shatter")) >= 1, "Final ice_shatter synchronized with category pop")
+
+	# Wait for staggered falling shards SFX and remaining blocks settling naturally under gravity
+	await _wait_seconds(1.1)
+	_check(int(am.call("get_play_count", "ice_shards_fall")) >= 1, "Delicate falling ice shards sound followed shatter")
+	for b_rem in bc.board["bubbles"]:
+		var rem_ent := bc.get_bubble_entity(int((b_rem as Dictionary)["id"]))
+		if rem_ent != null:
+			_check(rem_ent.is_supported, "Remaining ice block %d settled with valid floor/support (no floating blocks)" % rem_ent.bubble_id)
+
+	# 8. Mechanic Compatibility: Chain Lock + Animal Rescue + Mystery Capsules on Ice Frost Valley
+	var combo_lvl := 59
+	for li in range(59, 120):
+		var ld: Dictionary = LevelRepository.get_level(li)
+		var caps_v: Variant = ld.get("capsules", [])
+		var has_caps := (caps_v is Array and not (caps_v as Array).is_empty()) or (caps_v is Dictionary and bool((caps_v as Dictionary).get("enabled", false)))
+		var res_v: Variant = ld.get("rescue", {})
+		var has_res := res_v is Dictionary and bool((res_v as Dictionary).get("enabled", false))
+		if has_caps and has_res:
+			combo_lvl = li
+			break
+		if has_caps and combo_lvl == 59:
+			combo_lvl = li
+	main.call("start_level", combo_lvl)
+	await _wait_seconds(1.0)
+	_check(bc.get_capsule_entities().size() >= 1 or bc.get_rescue_entities().size() >= 1, "Combined special-mechanic level %d spawned under rounded_ice_block" % (combo_lvl + 1))
+	for cent in bc.get_capsule_entities():
+		_check(is_instance_valid(cent) and not cent.opened, "Mystery Capsule entity distinct & intact inside Frost Valley")
+	for rent in bc.get_rescue_entities():
+		_check(is_instance_valid(rent) and not rent.rescued, "Animal Rescue prison distinct & intact inside Frost Valley")
+	_check(bc.execute_booster_lightbulb(), "Lightbulb hint booster works cleanly with Rounded Ice Blocks")
+
+	# Check Chain Lock level explicitly (Level 21 / index 20: Tiger has chain_lock_count=1)
+	var chain_lvl := 20
+	main.call("start_level", chain_lvl)
+	await _wait_seconds(1.0)
+	var chain_cnt := 0
+	for ch in bc.get_children():
+		if ch is BubbleEntity and (ch as BubbleEntity).chain_lock_count > 0:
+			chain_cnt += 1
+			var cl_ent := ch as BubbleEntity
+			var cl_lbls := cl_ent.get_word_labels()
+			_check(cl_lbls.size() >= 1 and cl_lbls[0].visible, "Chain-locked ice block retains readable word label")
+	_check(chain_cnt >= 1, "Chain-locked ice blocks rendered cleanly on Level %d" % (chain_lvl + 1))
+
+	# 9. Responsive Tablet Viewport check (900x1200)
+	root.size = Vector2i(900, 1200)
+	await _wait_seconds(0.45)
+	main.call("start_level", 1)
+	await _wait_seconds(0.95)
+	for ch in bc.get_children():
+		if ch is BubbleEntity:
+			var bent := ch as BubbleEntity
+			_check(bc.play_bounds.grow(8.0).has_point(bent.position), "Tablet layout keeps ice block %d inside play bounds" % bent.bubble_id)
+			var wlbls := bent.get_word_labels()
+			_check(wlbls.size() >= 1 and wlbls[0].visible, "Tablet layout preserves crisp word visibility on block %d" % bent.bubble_id)
+
+	# 10. Switching away from Frost Valley frees ice textures/audio & reverts cleanly
+	root.size = Vector2i(540, 960)
+	gm.call("select_theme", "ice_crystal_woods")
+	await _wait_seconds(0.25)
+	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_GLASS_ORB, "Crystal Woods uses glass_orb profile")
+	_check(not WordObjectProfile.is_rounded_ice_block_active(), "Rounded ice profile deactivated on Crystal Woods")
+	_check(not bool(am.call("is_ice_sound_profile_active")), "AudioManager reverted to standard sound profile")
+	_check(not bool(am.call("has_ice_stream", "ice_shatter")), "Ice audio streams released on switching away from Frost Valley")
+
+	main.queue_free()
+	await _wait_seconds(0.1)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+	print("ROUNDED_ICE_SUMMARY passed=%d failed=%d" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func _initialize() -> void:
+	call_deferred("_run")

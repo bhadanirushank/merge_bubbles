@@ -20,6 +20,9 @@ signal chain_lock_unlocked(bubble_id: int)
 signal rescue_countdown_stepped(target_id: String, mascot_name: String, remaining: int, required: int)
 signal animal_rescued(target_id: String, mascot_id: String, mascot_name: String)
 signal rescue_merge_rejected(remaining: int)
+signal capsule_countdown_stepped(capsule_id: String, remaining: int, required: int)
+signal capsule_opened(capsule_id: String, word_count: int)
+signal capsule_merge_rejected(remaining: int)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -30,6 +33,7 @@ var particles: ParticleManager
 
 var _entities: Dictionary = {} # bubble_id -> BubbleEntity
 var _rescue_entities: Dictionary = {} # target_id -> RescueBubbleEntity
+var _capsule_entities: Dictionary = {} # capsule_id -> MysteryCapsuleEntity
 var _input_locked: bool = false
 var drag_session: DragSession = null
 var _dragging_rescue: RescueBubbleEntity = null
@@ -38,6 +42,12 @@ var _rescue_drag_start := Vector2.ZERO
 var _rescue_drag_offset := Vector2.ZERO
 var _rescue_origin_pos := Vector2.ZERO
 var _rescue_moved_beyond_tap: bool = false
+var _dragging_capsule: MysteryCapsuleEntity = null
+var _capsule_drag_pointer_id: int = -1
+var _capsule_drag_start := Vector2.ZERO
+var _capsule_drag_offset := Vector2.ZERO
+var _capsule_origin_pos := Vector2.ZERO
+var _capsule_moved_beyond_tap: bool = false
 var _returning_slots: Dictionary = {} # bubble_id -> { "pos": Vector2, "radius": float }
 var _drag_pointer_pos := Vector2.ZERO
 var _hover_target_id: int = -1
@@ -53,6 +63,7 @@ var _is_board_settled: bool = false
 var _settle_timer: float = 0.0
 var _active_cat_anims: int = 0
 var _active_rescue_anims: int = 0
+var _active_capsule_anims: int = 0
 var debug_physics_draw: bool = false
 var _debug_contacts: Array[Dictionary] = []
 var _contact_gates: Dictionary = {}
@@ -98,6 +109,7 @@ func start_level(index: int) -> void:
 	_active_cat_anims = 0
 	_contact_gates.clear()
 	_clear_rescue_entities()
+	_clear_capsule_entities()
 	for id in _entities.keys():
 		var node: BubbleEntity = _entities[id]
 		if is_instance_valid(node):
@@ -117,6 +129,7 @@ func start_level(index: int) -> void:
 			_spawn_wave_views(event["bubble_ids"])
 
 	_spawn_rescue_views()
+	_spawn_capsule_views()
 	board_changed.emit(board)
 
 
@@ -150,6 +163,32 @@ func refresh_rescue_theme() -> void:
 			rent.refresh_for_theme(theme_id)
 
 
+func get_capsule_entities() -> Array[MysteryCapsuleEntity]:
+	var out: Array[MysteryCapsuleEntity] = []
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened:
+			out.append(cent)
+	return out
+
+
+func get_primary_capsule_entity() -> MysteryCapsuleEntity:
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened:
+			return cent
+	return null
+
+
+func refresh_capsule_theme() -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	var theme_id: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent):
+			cent.refresh_for_theme(theme_id)
+
+
 func get_first_matching_pair_positions() -> Array[Vector2]:
 	var pair: Dictionary = select_best_tutorial_pair()
 	if pair.is_empty():
@@ -162,7 +201,7 @@ func is_board_settled() -> bool:
 
 
 func has_active_animations() -> bool:
-	if drag_session != null or _dragging_rescue != null or not _returning_slots.is_empty() or _active_cat_anims > 0 or _active_rescue_anims > 0:
+	if drag_session != null or _dragging_rescue != null or _dragging_capsule != null or not _returning_slots.is_empty() or _active_cat_anims > 0 or _active_rescue_anims > 0 or _active_capsule_anims > 0:
 		return true
 	for id in _entities.keys():
 		var ent: BubbleEntity = _entities[id]
@@ -171,6 +210,10 @@ func has_active_animations() -> bool:
 	for tid in _rescue_entities.keys():
 		var rent: RescueBubbleEntity = _rescue_entities[tid]
 		if is_instance_valid(rent) and not rent.rescued and (rent.is_returning or rent.is_transforming or not rent.has_entered_board):
+			return true
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened and (cent.is_returning or cent.is_transforming or not cent.has_entered_board):
 			return true
 	return false
 
@@ -381,9 +424,9 @@ func revive_with_moves(extra_moves: int) -> void:
 # Once a drag is captured, receive its motion/release even over HUD Controls.
 # Only the initial press is unhandled input, so UI buttons retain priority.
 func _input(event: InputEvent) -> void:
-	if drag_session == null:
+	if drag_session == null and _dragging_rescue == null and _dragging_capsule == null:
 		return
-	var pointer_id := drag_session.pointer_id
+	var pointer_id: int = drag_session.pointer_id if drag_session != null else (_rescue_drag_pointer_id if _dragging_rescue != null else _capsule_drag_pointer_id)
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.index == pointer_id and not st.pressed:
@@ -409,33 +452,62 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _input_locked or drag_session != null or board.is_empty() or str(board.get("status", "")) != "playing":
+	if _input_locked or drag_session != null or _dragging_rescue != null or _dragging_capsule != null or board.is_empty() or str(board.get("status", "")) != "playing":
 		return
 
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed and not st.canceled:
 			_begin_pointer(st.position, st.index)
-			if drag_session != null:
+			if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
 				_active_touch_index = st.index
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			_begin_pointer(mb.position, -1)
-			if drag_session != null:
+			if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
 				get_viewport().set_input_as_handled()
 
 
 func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
-	if drag_session != null or _dragging_rescue != null:
+	if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
 		return
 	var local_pos: Vector2 = to_local(screen_pos)
 	var hit: BubbleEntity = _pick_topmost(local_pos)
 	var hit_rescue: RescueBubbleEntity = _pick_topmost_rescue(local_pos)
+	var hit_capsule: MysteryCapsuleEntity = _pick_topmost_capsule(local_pos)
+	var word_score: float = (hit.position.distance_to(local_pos) - float(hit.z_index) * 10.0) if hit != null else 1e9
+	var rescue_score: float = (hit_rescue.position.distance_to(local_pos) - float(hit_rescue.z_index) * 10.0) if hit_rescue != null else 1e9
+	var capsule_score: float = (hit_capsule.position.distance_to(local_pos) - float(hit_capsule.z_index) * 10.0) if hit_capsule != null else 1e9
+	if hit_capsule != null and capsule_score < word_score and capsule_score <= rescue_score:
+		if not hit_capsule.is_draggable():
+			return
+		_dragging_capsule = hit_capsule
+		_capsule_drag_pointer_id = pointer_id
+		_capsule_drag_start = local_pos
+		_capsule_drag_offset = hit_capsule.position - local_pos
+		_capsule_origin_pos = hit_capsule.position
+		_capsule_moved_beyond_tap = false
+		_drag_pointer_pos = local_pos
+		var cap_deps := _collect_upper_contact_chain(hit_capsule.bubble_id)
+		hit_capsule.wake()
+		hit_capsule.set_dragging(true)
+		for dep in cap_deps:
+			if is_instance_valid(dep) and not dep.is_dragging and not dep.is_returning:
+				dep.wake()
+		_wake_unsupported_and_near(hit_capsule.bubble_id, hit_capsule.position, hit_capsule.radius * 4.5)
+		_is_board_settled = false
+		_settle_timer = 0.0
+		player_drag_started.emit()
+		var am_c := get_node_or_null("/root/AudioManager")
+		if am_c != null:
+			am_c.call("play_sfx", "grab")
+		var hm_c := get_node_or_null("/root/HapticManager")
+		if hm_c != null:
+			hm_c.call("pulse_grab")
+		return
 	if hit_rescue != null:
-		var word_score: float = (hit.position.distance_to(local_pos) - float(hit.z_index) * 10.0) if hit != null else 1e9
-		var rescue_score: float = hit_rescue.position.distance_to(local_pos) - float(hit_rescue.z_index) * 10.0
 		if hit == null or rescue_score < word_score:
 			if not hit_rescue.is_draggable():
 				return
@@ -500,6 +572,13 @@ func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 
 
 func _move_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if _dragging_capsule != null:
+		if pointer_id != _capsule_drag_pointer_id:
+			return
+		_drag_pointer_pos = to_local(screen_pos)
+		if not _capsule_moved_beyond_tap and _capsule_drag_start.distance_to(_drag_pointer_pos) >= AnimationConfig.DRAG_MIN_DISTANCE:
+			_capsule_moved_beyond_tap = true
+		return
 	if _dragging_rescue != null:
 		if pointer_id != _rescue_drag_pointer_id:
 			return
@@ -517,6 +596,60 @@ func _move_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 
 
 func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if _dragging_capsule != null:
+		if pointer_id != _capsule_drag_pointer_id:
+			return
+		var c_ent: MysteryCapsuleEntity = _dragging_capsule
+		var c_orig := _capsule_origin_pos
+		var c_off := _capsule_drag_offset
+		var c_start := _capsule_drag_start
+		var c_moved := _capsule_moved_beyond_tap
+		_dragging_capsule = null
+		_capsule_drag_pointer_id = -1
+		_capsule_moved_beyond_tap = false
+		if not is_instance_valid(c_ent) or c_ent.opened:
+			player_drag_finished.emit()
+			return
+		var lpos_c := to_local(screen_pos)
+		_drag_pointer_pos = lpos_c
+		if not c_moved and c_start.distance_to(lpos_c) < AnimationConfig.DRAG_MIN_DISTANCE:
+			c_ent.play_nudge_bounce()
+			c_ent.release_free(Vector2.ZERO)
+			_wake_unsupported_and_near(c_ent.bubble_id, c_ent.position, c_ent.radius * 3.5)
+			capsule_merge_rejected.emit(c_ent.remaining_count)
+			player_drag_finished.emit()
+			return
+		var zone_c := play_bounds.grow_individual(24.0, 44.0, 24.0, 12.0)
+		if not zone_c.has_point(lpos_c):
+			_return_capsule_bubble(c_ent, c_orig, AnimationConfig.CANCEL_RETURN_TIME)
+			player_drag_finished.emit()
+			return
+		var rel_center_c := _clamp_drag_center(c_ent.radius, c_off, lpos_c)
+		var overlap_word_c := _pick_word_overlapping_rescue(rel_center_c, c_ent.radius)
+		if overlap_word_c != null:
+			c_ent.play_rejected_shake()
+			overlap_word_c.play_error_flash()
+			var am_cw := get_node_or_null("/root/AudioManager")
+			if am_cw != null:
+				am_cw.call("play_sfx", "ui_disabled")
+			capsule_merge_rejected.emit(c_ent.remaining_count)
+			_return_capsule_bubble(c_ent, c_orig, AnimationConfig.INVALID_RETURN_TIME)
+			player_drag_finished.emit()
+			return
+		var safe_c := _resolve_free_release_pos(rel_center_c, c_ent)
+		var c_vel := c_ent.velocity * AnimationConfig.FREE_RELEASE_INHERIT_GAIN
+		if c_vel.length() > AnimationConfig.FREE_RELEASE_MAX_SPEED:
+			c_vel = c_vel.normalized() * AnimationConfig.FREE_RELEASE_MAX_SPEED
+		c_ent.position = safe_c
+		c_ent.prev_stable_pos = safe_c
+		c_ent.calm_frames = 0
+		c_ent.release_free(c_vel)
+		c_ent.reset_physics_interpolation()
+		_wake_unsupported_and_near(c_ent.bubble_id, safe_c, c_ent.radius * 4.0)
+		_is_board_settled = false
+		_settle_timer = 0.0
+		player_drag_finished.emit()
+		return
 	if _dragging_rescue != null:
 		if pointer_id != _rescue_drag_pointer_id:
 			return
@@ -643,6 +776,18 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 	var release_center: Vector2 = _drag_center(drag_ent, session, local_pos)
 	var target: BubbleEntity = _pick_drop_target(drag_ent, release_center)
 	var rescue_hit: RescueBubbleEntity = _pick_rescue_overlapping_center(release_center, drag_ent.radius)
+	var cap_hit: MysteryCapsuleEntity = _pick_capsule_overlapping_center(release_center, drag_ent.radius)
+	if cap_hit != null and (target == null or release_center.distance_to(cap_hit.position) < release_center.distance_to(target.position)) and (rescue_hit == null or release_center.distance_to(cap_hit.position) <= release_center.distance_to(rescue_hit.position)):
+		session.transition_to(DragSession.State.REJECTED)
+		cap_hit.play_rejected_shake()
+		drag_ent.play_error_flash()
+		var am_cblk := get_node_or_null("/root/AudioManager")
+		if am_cblk != null:
+			am_cblk.call("play_sfx", "ui_disabled")
+		capsule_merge_rejected.emit(cap_hit.remaining_count)
+		_return_bubble(session, drag_ent, AnimationConfig.INVALID_RETURN_TIME)
+		player_drag_finished.emit()
+		return
 	if rescue_hit != null and (target == null or release_center.distance_to(rescue_hit.position) < release_center.distance_to(target.position)):
 		session.transition_to(DragSession.State.REJECTED)
 		rescue_hit.play_rejected_shake()
@@ -669,6 +814,27 @@ func _end_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
 func cancel_active_drag(instant: bool = false) -> void:
 	_active_touch_index = -1
 	_set_hover_target(-1)
+	if _dragging_capsule != null:
+		var c_ent := _dragging_capsule
+		var c_orig := _capsule_origin_pos
+		_dragging_capsule = null
+		_capsule_drag_pointer_id = -1
+		_capsule_moved_beyond_tap = false
+		player_drag_finished.emit()
+		if is_instance_valid(c_ent):
+			if instant:
+				var safe_ci := _find_safe_return_pos(c_orig, c_ent)
+				c_ent.is_dragging = false
+				c_ent.is_returning = false
+				c_ent.position = safe_ci
+				c_ent.prev_stable_pos = safe_ci
+				c_ent.scale = Vector2.ONE
+				c_ent.z_index = 2
+				c_ent.velocity = Vector2.ZERO
+				c_ent.wake()
+				_wake_unsupported_and_near(c_ent.bubble_id, safe_ci, c_ent.radius * 3.5)
+			else:
+				_return_capsule_bubble(c_ent, c_orig, AnimationConfig.CANCEL_RETURN_TIME)
 	if _dragging_rescue != null:
 		var r_ent := _dragging_rescue
 		var r_orig := _rescue_origin_pos
@@ -1009,6 +1175,46 @@ func _pick_word_overlapping_rescue(center: Vector2, rescue_radius: float) -> Bub
 	return best
 
 
+func _return_capsule_bubble(c_ent: MysteryCapsuleEntity, origin_pos: Vector2, duration: float) -> void:
+	var return_target := _find_safe_return_pos(origin_pos, c_ent)
+	c_ent.play_return_to_pos(return_target, duration, func() -> void:
+		if is_instance_valid(c_ent):
+			c_ent.prev_stable_pos = c_ent.position
+			c_ent.wake()
+			_wake_unsupported_and_near(c_ent.bubble_id, c_ent.position, c_ent.radius * 3.5)
+	)
+
+
+func _pick_topmost_capsule(at: Vector2) -> MysteryCapsuleEntity:
+	var best: MysteryCapsuleEntity = null
+	var best_score: float = 999999.0
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if not is_instance_valid(cent) or cent.opened or cent.is_transforming or cent.is_returning:
+			continue
+		var dist: float = cent.position.distance_to(at)
+		if dist <= cent.radius * 1.06:
+			var score: float = dist - float(cent.z_index) * 10.0
+			if score < best_score:
+				best_score = score
+				best = cent
+	return best
+
+
+func _pick_capsule_overlapping_center(center: Vector2, word_radius: float) -> MysteryCapsuleEntity:
+	var best: MysteryCapsuleEntity = null
+	var best_d: float = 999999.0
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if not is_instance_valid(cent) or cent.opened or cent.is_transforming or cent.is_returning:
+			continue
+		var d: float = center.distance_to(cent.position)
+		if d <= (word_radius + cent.radius) * 0.88 and d < best_d:
+			best_d = d
+			best = cent
+	return best
+
+
 func _return_bubble(session: DragSession, drag_ent: BubbleEntity, duration: float, emit_fail_after: bool = false) -> void:
 	session.transition_to(DragSession.State.RETURNING_TO_ORIGIN)
 	_returning_slots[session.bubble_id] = true
@@ -1215,6 +1421,66 @@ func _handle_events(events: Array, origin_pos: Vector2 = Vector2.INF) -> void:
 				var fallback_name := str(MascotCatalog.get_mascot(fallback_mid).get("name", "Baby Animal"))
 				animal_rescued.emit(r_tid, fallback_mid, fallback_name)
 
+	var saw_capsule_open := false
+	for ev_c in events:
+		var ec_dict: Dictionary = ev_c
+		var ckind: String = str(ec_dict["type"])
+		if ckind == "capsule_decremented" or ckind == "capsule_opened":
+			var cap_id: String = str(ec_dict.get("capsule_id", ""))
+			var from_cc: int = int(ec_dict.get("from_count", 1))
+			var to_cc: int = int(ec_dict.get("to_count", 0))
+			var req_cc: int = int(ec_dict.get("required", maxi(from_cc, 1)))
+			var rel_bids: Array = ec_dict.get("bubble_ids", [])
+			var c_ent: MysteryCapsuleEntity = _capsule_entities.get(cap_id)
+			if c_ent != null and is_instance_valid(c_ent):
+				var src_pc: Vector2 = origin_pos if origin_pos != Vector2.INF else play_bounds.get_center()
+				var gen_clvl := level_index
+				req_cc = maxi(c_ent.required_count, req_cc)
+				c_ent.remaining_count = to_cc
+				if to_cc <= 0:
+					saw_capsule_open = true
+					c_ent.opened = true
+					c_ent.is_transforming = true
+					_active_capsule_anims += 1
+				particles.spawn_chain_energy_trail(src_pc, c_ent, c_ent.kingdom_name, func() -> void:
+					if not is_instance_valid(self) or level_index != gen_clvl:
+						if to_cc <= 0:
+							_active_capsule_anims = maxi(_active_capsule_anims - 1, 0)
+						return
+					if not is_instance_valid(c_ent):
+						if to_cc <= 0:
+							_active_capsule_anims = maxi(_active_capsule_anims - 1, 0)
+						return
+					var am_ce := get_node_or_null("/root/AudioManager")
+					if to_cc > 0:
+						if am_ce != null:
+							am_ce.call("play_sfx", "coin")
+						particles.spawn_capsule_tick(c_ent.position, c_ent.kingdom_name)
+						c_ent.play_countdown_step(from_cc, to_cc)
+						capsule_countdown_stepped.emit(cap_id, to_cc, req_cc)
+					else:
+						if am_ce != null:
+							am_ce.call("play_sfx", "booster")
+						var rel_origin := c_ent.position
+						var rel_rad := c_ent.radius
+						_capsule_entities.erase(cap_id)
+						c_ent.play_open_sequence(particles, func() -> void:
+							if is_instance_valid(self) and level_index == gen_clvl:
+								_spawn_released_capsule_words(rel_origin, rel_rad, rel_bids)
+								capsule_opened.emit(cap_id, rel_bids.size())
+								capsule_countdown_stepped.emit(cap_id, 0, req_cc)
+								tutorial_step_advanced.emit("capsule_opened")
+						, func() -> void:
+							_active_capsule_anims = maxi(_active_capsule_anims - 1, 0)
+							if is_instance_valid(self):
+								_wake_all_active()
+						)
+				)
+			elif to_cc <= 0 and not rel_bids.is_empty():
+				_spawn_released_capsule_words(play_bounds.get_center(), _base_bubble_radius * 1.18, rel_bids)
+				capsule_opened.emit(cap_id, rel_bids.size())
+				capsule_countdown_stepped.emit(cap_id, 0, req_cc)
+
 	for ev in events:
 		var event: Dictionary = ev
 		var kind: String = str(event["type"])
@@ -1236,7 +1502,7 @@ func _handle_events(events: Array, origin_pos: Vector2 = Vector2.INF) -> void:
 			level_failed.emit()
 		elif kind == "won":
 			var won_coin: int = int(board.get("coin_reward", 50))
-			if saw_rescue_break:
+			if saw_rescue_break or saw_capsule_open:
 				var win_lvl := level_index
 				get_tree().create_timer(0.75).timeout.connect(func() -> void:
 					if is_instance_valid(self) and level_index == win_lvl and not board.is_empty():
@@ -1587,6 +1853,145 @@ func _spawn_rescue_views(positions: Dictionary = {}) -> void:
 		_rescue_entities[tid] = rent
 
 
+func _clear_capsule_entities() -> void:
+	_dragging_capsule = null
+	_capsule_drag_pointer_id = -1
+	_capsule_moved_beyond_tap = false
+	_active_capsule_anims = 0
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent):
+			cent.cancel_active_tweens()
+			cent.queue_free()
+	_capsule_entities.clear()
+
+
+func _spawn_capsule_views(positions: Dictionary = {}) -> void:
+	var caps: Array = board.get("capsules", [])
+	if caps.is_empty():
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var theme_id: String = str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
+	var cx: float = play_bounds.get_center().x
+	var y_scale: float = clampf(play_bounds.size.y / 760.0, 0.70, 3.20)
+	var base_top_y: float = -_base_bubble_radius * 2.1
+
+	for i in range(caps.size()):
+		var c: Dictionary = caps[i]
+		if bool(c.get("opened", false)) or int(c.get("remaining", 0)) <= 0:
+			continue
+		var cid: String = str(c.get("id", "capsule_%d" % (i + 1)))
+		var cent := MysteryCapsuleEntity.new()
+		cent.bubble_id = 80001 + i
+		cent.z_index = 2
+		var p_saved: Variant = positions.get(cid, null)
+		var spawn_p: Vector2
+		if p_saved is Dictionary:
+			spawn_p = Vector2(float(p_saved["x"]), float(p_saved["y"]))
+			cent.velocity = Vector2.ZERO
+			cent.has_entered_board = true
+		else:
+			var spread_x: float = (-_base_bubble_radius * 1.55) if caps.size() <= 1 else (float(i) - float(caps.size() - 1) * 0.5) * _base_bubble_radius * 2.5
+			spawn_p = Vector2(clampf(cx + spread_x, play_bounds.position.x + _base_bubble_radius * 1.4, play_bounds.end.x - _base_bubble_radius * 1.4), base_top_y - float(i) * _base_bubble_radius * 2.3)
+			var min_c_sep: float = _base_bubble_radius * 2.30
+			var existing_nodes := _get_all_phys_nodes()
+			for _pass_c in 10:
+				var bumped_c := false
+				for eb in existing_nodes:
+					if not is_instance_valid(eb):
+						continue
+					var dv: Vector2 = spawn_p - eb.position
+					var dl: float = dv.length()
+					if dl < min_c_sep:
+						bumped_c = true
+						var pdir: Vector2 = Vector2(0.0, -1.0) if dl < 1.0 else (dv / dl)
+						if pdir.y > -0.35:
+							pdir.y = -0.75
+							pdir = pdir.normalized()
+						spawn_p += pdir * (min_c_sep - dl + 2.0)
+						spawn_p.x = clampf(spawn_p.x, play_bounds.position.x + _base_bubble_radius * 1.4, play_bounds.end.x - _base_bubble_radius * 1.4)
+				if not bumped_c:
+					break
+			cent.velocity = Vector2(_rng.randf_range(-16.0, 16.0), 205.0 * y_scale)
+			cent.has_entered_board = false
+		cent.position = spawn_p
+		cent.prev_stable_pos = spawn_p
+		add_child(cent)
+		cent.setup(c, _base_bubble_radius, theme_id)
+		cent.reset_physics_interpolation()
+		_capsule_entities[cid] = cent
+
+
+func _spawn_released_capsule_words(origin: Vector2, cap_radius: float, bubble_ids: Array) -> void:
+	if bubble_ids.is_empty():
+		return
+	var total_n: int = bubble_ids.size()
+	var left_w: float = play_bounds.position.x + _base_bubble_radius * 1.08
+	var right_w: float = play_bounds.end.x - _base_bubble_radius * 1.08
+	var top_w: float = play_bounds.position.y + _base_bubble_radius * 1.08
+	var bot_w: float = play_bounds.end.y - _base_bubble_radius * 1.08
+	var min_sep: float = _base_bubble_radius * 2.08
+	var y_scale: float = clampf(play_bounds.size.y / 760.0, 0.70, 3.20)
+	var existing_nodes := _get_all_phys_nodes()
+	var placed: Array[Vector2] = []
+
+	for idx in range(total_n):
+		var bid: int = int(bubble_ids[idx])
+		if _entities.has(bid):
+			continue
+		var data: Dictionary = _find_bubble_data(bid)
+		if data.is_empty():
+			continue
+		var rel_off: float = (float(idx) - float(total_n - 1) * 0.5)
+		var fan_ang: float = rel_off * 0.62 - PI * 0.5
+		var offset_dist: float = maxf(cap_radius * 0.85, _base_bubble_radius * 1.15)
+		var pos := origin + Vector2(cos(fan_ang), sin(fan_ang) * 0.45) * offset_dist
+		pos.x = clampf(pos.x, left_w, right_w)
+		pos.y = clampf(pos.y, top_w, bot_w)
+
+		for _pass_w in 12:
+			var bumped := false
+			for prev_p in placed:
+				var dv: Vector2 = pos - prev_p
+				var dl: float = dv.length()
+				if dl < min_sep:
+					bumped = true
+					var pdir: Vector2 = Vector2(rel_off if absf(rel_off) > 0.05 else 1.0, -0.6).normalized() if dl < 1.0 else (dv / dl)
+					pos += pdir * (min_sep - dl + 2.0)
+					pos.x = clampf(pos.x, left_w, right_w)
+					pos.y = clampf(pos.y, top_w, bot_w)
+			for eb in existing_nodes:
+				if not is_instance_valid(eb):
+					continue
+				var dv2: Vector2 = pos - eb.position
+				var dl2: float = dv2.length()
+				var req_d: float = _base_bubble_radius + float(eb.radius) * 0.96
+				if dl2 < req_d:
+					bumped = true
+					var pdir2: Vector2 = Vector2(0.0, -1.0) if dl2 < 1.0 else (dv2 / dl2)
+					pos += pdir2 * (req_d - dl2 + 2.0)
+					pos.x = clampf(pos.x, left_w, right_w)
+					pos.y = clampf(pos.y, top_w, bot_w)
+			if not bumped:
+				break
+
+		placed.append(pos)
+		_spawn_entity(data, pos)
+		var ent: BubbleEntity = _entities.get(bid)
+		if ent != null:
+			ent.has_entered_board = true
+			ent.velocity = Vector2(rel_off * 96.0, -110.0 * y_scale)
+			ent.prev_stable_pos = pos
+			ent.wake()
+			ent.reset_physics_interpolation()
+			ent.scale = Vector2(0.35, 0.35)
+			var tw := ent.create_tween()
+			tw.tween_property(ent, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_wake_all_active()
+	_is_board_settled = false
+	_settle_timer = 0.0
+
+
 func _get_all_phys_nodes() -> Array:
 	var out: Array = []
 	for id in _entities.keys():
@@ -1597,6 +2002,10 @@ func _get_all_phys_nodes() -> Array:
 		var rent: RescueBubbleEntity = _rescue_entities[tid]
 		if is_instance_valid(rent) and not rent.rescued and not rent.is_transforming:
 			out.append(rent)
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened and not cent.is_transforming:
+			out.append(cent)
 	return out
 
 
@@ -1608,6 +2017,10 @@ func _find_phys_node(bid: int) -> Node2D:
 		var rent: RescueBubbleEntity = _rescue_entities[tid]
 		if is_instance_valid(rent) and not rent.rescued and rent.bubble_id == bid:
 			return rent
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened and cent.bubble_id == bid:
+			return cent
 	return null
 
 
@@ -1656,7 +2069,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _entities.is_empty() and _rescue_entities.is_empty():
+	if _entities.is_empty() and _rescue_entities.is_empty() and _capsule_entities.is_empty():
 		return
 
 	var nodes: Array = _get_all_phys_nodes()
@@ -1692,6 +2105,10 @@ func _physics_process(delta: float) -> void:
 					if _dragging_rescue != n:
 						continue
 					desired = _clamp_drag_center(float(n.radius), _rescue_drag_offset, _drag_pointer_pos)
+				elif n is MysteryCapsuleEntity:
+					if _dragging_capsule != n:
+						continue
+					desired = _clamp_drag_center(float(n.radius), _capsule_drag_offset, _drag_pointer_pos)
 				else:
 					if drag_session == null:
 						continue
@@ -1976,6 +2393,12 @@ func export_board_snapshot() -> Dictionary:
 		if is_instance_valid(rent) and not rent.rescued:
 			rescue_pos_map[str(tid)] = {"x": rent.position.x, "y": rent.position.y}
 	snap["rescue_positions"] = rescue_pos_map
+	var capsule_pos_map := {}
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent) and not cent.opened:
+			capsule_pos_map[str(cid)] = {"x": cent.position.x, "y": cent.position.y}
+	snap["capsule_positions"] = capsule_pos_map
 	return snap
 
 
@@ -1993,6 +2416,7 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 	_active_cat_anims = 0
 	_contact_gates.clear()
 	_clear_rescue_entities()
+	_clear_capsule_entities()
 	for id in _entities.keys():
 		var node: BubbleEntity = _entities[id]
 		if is_instance_valid(node):
@@ -2018,6 +2442,7 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 			ent_s.velocity = Vector2.ZERO
 			ent_s.has_entered_board = true
 	_spawn_rescue_views(snap.get("rescue_positions", {}))
+	_spawn_capsule_views(snap.get("capsule_positions", {}))
 	board_changed.emit(board)
 	return true
 

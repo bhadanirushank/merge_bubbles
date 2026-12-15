@@ -219,6 +219,9 @@ def _level_profile(lid):
         mech_intro = "scrambled"
     elif lid == 31:
         tut_id = "rescue_intro"
+    elif lid == 60:
+        tut_id = "capsule_intro"
+        mech_intro = "capsule_intro"
 
     if lid <= 5:
         n_cats = 2
@@ -271,6 +274,12 @@ def _level_profile(lid):
                 if lid >= 42 and lid % 2 == 0:
                     mods.append((m_cycle[(lid + 1) % 4], 1))
     elif lid <= 250:
+        if lid == 60:
+            n_cats = 5
+            med_frac = 0.0
+            extra = 10
+            mods = []
+            return n_cats, med_frac, max(4, extra), mods, tut_id, mech_intro
         # 5-6 cats, ~85% easy / ~15% medium (1 medium cat cleanly in most 5-6 cat boards)
         n_cats = 5 if (is_breather or (lid % 5 in (1, 3) and lid < 150)) else 6
         if lid > 150 and not is_breather and lid % 3 != 0:
@@ -413,8 +422,16 @@ def _assign_modifiers(sets_list, mod_plan, rng):
             # Keep first 2 Wave-0 sets completely clean for instant readability & thawing
             if idx < 2:
                 continue
+            # Ensure topological unlock before idx completes: wave trigger + layers <= idx
+            if m_kind in ("frozen", "locked"):
+                req_pops = 1 if m_kind == "locked" else layers
+                if int(s["wave"]) * 2 + req_pops > idx:
+                    continue
             # Frozen/locked only safe when at least 1 set pops AFTER wave unlocks or on intermediate sets before final wave finishes
             if m_kind in ("frozen", "locked") and max_wave > 0 and s["wave"] == max_wave and len([x for x in sets_list if x["wave"] == max_wave]) < 2:
+                continue
+            free_for_mod = [w for w in s["words"] if w not in modifiers]
+            if not free_for_mod:
                 continue
             eligible.append(s)
 
@@ -445,9 +462,9 @@ def _assign_modifiers(sets_list, mod_plan, rng):
 def _chain_lock_profile(lid, is_breather, n_cats):
     """
     Returns (num_locks, max_counter, extra_flex_moves) obeying Section 7 targets.
-    Breathers & selected levels remain 0-lock for relaxing variety.
+    Breathers & selected tutorial levels remain 0-lock for relaxing variety.
     """
-    if lid <= 20 or lid == 31 or is_breather:
+    if lid <= 20 or lid in (31, 60) or is_breather:
         return 0, 0, 0
     if lid <= 50:
         # Selected challenge levels (~40%): max 1 locked object, counter 1
@@ -533,7 +550,8 @@ def _assign_chain_locks(sets_list, waves, modifiers, lid, n_locks, max_counter, 
             continue
         if any(modifiers.get(w, {}).get("kind") in ("frozen", "locked") for w in s["words"]):
             continue
-        free_words = [w for w in s["words"] if w not in modifiers]
+        cap_ws = s.get("_capsule_words_set", set())
+        free_words = [w for w in s["words"] if w not in modifiers and w not in cap_ws]
         if not free_words:
             continue
 
@@ -568,7 +586,7 @@ def _rescue_profile(lid, is_breather, n_cats):
     - L501..1000: 3..5
     - L1001..2350: 3..6
     """
-    if lid <= 30:
+    if lid <= 30 or lid == 60:
         return {"enabled": False, "targets": []}
     if lid == 31:
         return {
@@ -602,6 +620,141 @@ def _rescue_profile(lid, is_breather, n_cats):
         "enabled": True,
         "targets": [{"id": "rescue_1", "required_categories": req, "mascot_id": ""}],
     }
+
+
+def _capsule_profile(lid, is_breather, n_cats):
+    """
+    Returns list of capsule specs [{req, size, mixed}] for selected levels L60..2350.
+    Gradually introduces 2-word -> 3-word -> mixed-category -> multi-capsule boards,
+    including combined Chain Lock and Animal Rescue challenges.
+    """
+    if lid < 60 or is_breather:
+        return []
+    if lid == 60:
+        return [{"req": 1, "size": 2, "mixed": False}]
+    if lid <= 120:
+        if lid in (64, 68, 72, 78, 84, 90, 96, 104, 110, 116):
+            size = 3 if lid >= 78 and (lid % 3 == 0 or lid == 78) else 2
+            req = 2 if (lid >= 84 and lid % 2 == 0 and n_cats >= 5) else 1
+            mixed = lid >= 90 and (lid % 6 == 0)
+            return [{"req": req, "size": size, "mixed": mixed}]
+        return []
+    if lid <= 350:
+        if lid % 4 == 0 or lid % 7 == 3:
+            if lid >= 132 and (lid % 8 in (0, 4)) and n_cats >= 6:
+                return [
+                    {"req": 1, "size": 2, "mixed": (lid % 3 == 0)},
+                    {"req": 2, "size": 3 if lid >= 180 and lid % 16 == 0 else 2, "mixed": True},
+                ]
+            size = 3 if (lid % 3 == 0) else 2
+            req = 1 + (lid % 2)
+            return [{"req": min(req, n_cats - 2), "size": size, "mixed": (lid % 5 == 0)}]
+        return []
+    if lid <= 1000:
+        if lid % 4 == 0 or lid % 9 == 5:
+            if lid % 8 == 0 and n_cats >= 7:
+                return [
+                    {"req": 1, "size": 2, "mixed": (lid % 3 == 0)},
+                    {"req": 2 + (lid % 2), "size": 3 if lid % 16 == 0 else 2, "mixed": True},
+                ]
+            return [{"req": 1 + (lid % 3), "size": 3 if lid % 3 != 1 else 2, "mixed": (lid % 2 == 0)}]
+        return []
+    # 1001..2350
+    if lid % 4 == 0 or lid % 11 == 5 or lid == 2350:
+        if lid == 2350 or (n_cats >= 10 and lid % 20 == 0):
+            return [
+                {"req": 1, "size": 2, "mixed": False},
+                {"req": 2, "size": 3, "mixed": True},
+                {"req": 4, "size": 3, "mixed": True},
+            ]
+        if lid % 8 == 0 and n_cats >= 8:
+            return [
+                {"req": 1 + (lid % 2), "size": 2, "mixed": (lid % 3 == 0)},
+                {"req": 2 + (lid % 3), "size": 3, "mixed": True},
+            ]
+        return [{"req": 1 + (lid % 3), "size": 3 if lid % 2 == 0 else 2, "mixed": (lid % 3 != 0)}]
+    return []
+
+
+def _assign_capsules(chosen_sets, waves, capsule_specs, rng):
+    """
+    Places hidden words inside Mystery Capsules while strictly upholding the
+    topological solvability invariant:
+    - sets[0] and sets[1] remain 100% capsule-free so >=2 Wave-0 categories can pop immediately.
+    - Every word inside a capsule with required_categories=R comes from a set at index >= max(2, R),
+      guaranteeing R categories are always completable before the capsule's words are needed.
+    - Capsule words are removed from wave spawns so they appear ONLY when the capsule opens.
+    """
+    if not capsule_specs:
+        return []
+
+    n_cats = len(chosen_sets)
+    used_words = set()
+    capsules_out = []
+
+    for ci, spec in enumerate(capsule_specs):
+        req = min(max(1, int(spec["req"])), max(1, n_cats - 2))
+        size = int(spec["size"])
+        mixed = bool(spec.get("mixed", False))
+
+        eligible_sets = [
+            (idx, s) for idx, s in enumerate(chosen_sets)
+            if idx >= max(2, req)
+        ]
+        if not eligible_sets:
+            continue
+
+        picked_words = []
+        if not mixed:
+            # Prefer a set with >= size unused words (prioritize Wave 0 sets first for immediate visibility)
+            eligible_sets.sort(key=lambda t: (0 if t[1]["wave"] == 0 else 1, t[0]))
+            for idx, s in eligible_sets:
+                avail = [w for w in s["words"] if w not in used_words]
+                if len(avail) >= size:
+                    picked_words = avail[:size]
+                    break
+        else:
+            # Draw words across distinct sets so opening a capsule unlocks multiple categories
+            pool_sets = list(eligible_sets)
+            rng.shuffle(pool_sets)
+            for idx, s in pool_sets:
+                avail = [w for w in s["words"] if w not in used_words]
+                if avail:
+                    picked_words.append(avail[0])
+                    if len(picked_words) >= size:
+                        break
+            if len(picked_words) < size:
+                for idx, s in eligible_sets:
+                    for w in s["words"]:
+                        if w not in used_words and w not in picked_words:
+                            picked_words.append(w)
+                            if len(picked_words) >= size:
+                                break
+                    if len(picked_words) >= size:
+                        break
+
+        if len(picked_words) < 2:
+            continue
+
+        for pw in picked_words:
+            used_words.add(pw)
+
+        capsules_out.append({
+            "id": f"cap_{ci + 1}",
+            "required_categories": req,
+            "words": picked_words[:3],
+        })
+
+    if not capsules_out:
+        return []
+
+    # Strip capsule-held words from waves and tag sets so modifiers/chain_locks skip them
+    for s in chosen_sets:
+        s["_capsule_words_set"] = {w for w in s["words"] if w in used_words}
+    for w_entry in waves:
+        w_entry["words"] = [w for w in w_entry["words"] if w not in used_words]
+
+    return capsules_out
 
 
 def generate_all():
@@ -716,15 +869,24 @@ def generate_all():
             s.pop("tier", None)
 
         waves = _assign_waves(chosen_sets)
-        modifiers = _assign_modifiers(chosen_sets, mod_plan, rng)
         is_breather = (lid >= 18) and (lid % 7 == 0)
+        cap_specs = _capsule_profile(lid, is_breather, n_cats)
+        capsules_cfg = _assign_capsules(chosen_sets, waves, cap_specs, rng)
+        # Skip placing non-capsule modifiers onto capsule-held words
+        blocked_for_mods = {w for c in capsules_cfg for w in c["words"]}
+        modifiers = _assign_modifiers(chosen_sets, mod_plan, rng)
+        for bw in list(modifiers.keys()):
+            if bw in blocked_for_mods:
+                del modifiers[bw]
         n_locks, max_counter, lock_extra = _chain_lock_profile(lid, is_breather, n_cats)
         modifiers = _assign_chain_locks(chosen_sets, waves, modifiers, lid, n_locks, max_counter, rng)
+        for s in chosen_sets:
+            s.pop("_capsule_words_set", None)
         rescue_cfg = _rescue_profile(lid, is_breather, n_cats)
         min_moves = n_cats * 3
         total_moves = min_moves + extra_moves + lock_extra
 
-        levels.append({
+        lvl_obj = {
             "id": lid,
             "name": f"Level {lid}",
             "moves": total_moves,
@@ -741,7 +903,10 @@ def generate_all():
             "waves": waves,
             "modifiers": modifiers,
             "rescue": rescue_cfg,
-        })
+        }
+        if capsules_cfg:
+            lvl_obj["capsules"] = capsules_cfg
+        levels.append(lvl_obj)
 
     # Write final compact+readable levels.json
     payload = {"version": 2, "levels": levels}

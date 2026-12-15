@@ -23,6 +23,7 @@
 | **F** | **Adventure Map: Heaven 3/4 Pathway Terrains (8/8 Dedicated)** | **COMPLETED** | Completed all 8 elevated 3/4 celestial pathway terrains (`heaven_cloud_garden` through `heaven_eternal_paradise`, zero MD5 duplicates with gameplay `themes/heaven_*.png`). |
 | **G** | **Level Balancing & Vocabulary (2,350 Levels)** | **COMPLETED** | `611`-category / `3,099+`-word database, tiered Easy/Medium progression, solver-verified `2,350/2,350`. |
 | **H** | **Core Gameplay, Physics, Typography, UI, Audio** | **COMPLETED** | Soft-elastic bubble physics, angled slide fix, free drag-and-drop, synchronized word/title layout, Gallery/Settings/Languages UI, background music (`audio_manager.gd` preserved). |
+| **I** | **Elemental Mystery Capsules (`464` Levels, `L60..2350`)** | **COMPLETED** | `MysteryCapsuleEntity`, `mystery_capsule.gdshader`, 4 kingdom 3D sprites (`bake_capsule_assets.gd`), 2–3 hidden words, countdown `3->2->1->0` on full category pops, 0-move free opening, `LevelSolver` cycle/dependency validation (`2,350/2,350`), L60 `capsule_intro` tutorial, Map/Preview indicators, Chain Lock + Animal Rescue combos, `test_mystery_capsules.gd` (`63/63`) + `22/22` regression suites + `reports/elemental_mystery_capsules/` evidence. |
 
 ---
 

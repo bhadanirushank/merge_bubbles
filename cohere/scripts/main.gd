@@ -197,6 +197,8 @@ func _connect_signals() -> void:
 	_board_controller.chain_lock_unlocked.connect(_on_chain_lock_unlocked)
 	_board_controller.rescue_merge_rejected.connect(_on_rescue_merge_rejected)
 	_board_controller.animal_rescued.connect(_on_animal_rescued)
+	_board_controller.capsule_merge_rejected.connect(_on_capsule_merge_rejected)
+	_board_controller.capsule_opened.connect(_on_capsule_opened)
 	_board_controller.level_failed.connect(_on_level_failed)
 	_board_controller.level_won.connect(_on_level_won)
 
@@ -262,6 +264,7 @@ func _apply_theme(theme_id: String) -> void:
 				bent.set_ember_boost(BubbleEntity.active_ember_boost)
 				bent.apply_appearance_profile(BubbleEntity.active_profile_id)
 		_board_controller.refresh_rescue_theme()
+		_board_controller.refresh_capsule_theme()
 	if _ember_env != null:
 		if is_ember:
 			_ember_env.activate(current_screen)
@@ -651,6 +654,21 @@ func _on_animal_rescued(_target_id: String, _mascot_id: String, mascot_name: Str
 			_gm.call("mark_tutorial_seen", "rescue_intro")
 		if _tutorial_controller != null and _game_hud != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
 			_game_hud.set_tutorial_banner(true, "Animal Rescued!", "Complete the remaining category to finish!")
+
+
+func _on_capsule_merge_rejected(remaining: int) -> void:
+	var rem: int = maxi(remaining, 1)
+	var suffix := "y" if rem == 1 else "ies"
+	_modals.show_toast("Complete %d more categor%s to open this capsule!" % [rem, suffix])
+
+
+func _on_capsule_opened(_capsule_id: String, word_count: int) -> void:
+	_modals.show_toast("Capsule Opened! +%d Hidden Words" % word_count)
+	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "capsule_intro":
+		if _gm != null:
+			_gm.call("mark_tutorial_seen", "capsule_intro")
+		if _tutorial_controller != null and _game_hud != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
+			_game_hud.set_tutorial_banner(true, "Capsule Opened!", "Match the released hidden words to complete the level!")
 
 
 func _on_board_changed(b: Dictionary) -> void:

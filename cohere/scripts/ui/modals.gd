@@ -1628,6 +1628,7 @@ func show_mechanic_intro_modal(kind: String) -> void:
 		"locked": "Locked Bubbles",
 		"chain_lock": "Chain Lock",
 		"rescue_intro": "Animal Rescue",
+		"capsule_intro": "Mystery Capsules",
 		"hidden": "Hidden Bubbles",
 		"scrambled": "Scrambled Bubbles",
 	}
@@ -1636,6 +1637,7 @@ func show_mechanic_intro_modal(kind: String) -> void:
 		"locked": "Padlocked bubbles unlock automatically as you complete categories on the board.",
 		"chain_lock": "Chained bubbles show how many other categories you must complete before they unlock!",
 		"rescue_intro": "Complete full 4-word categories on the board to break the prison and rescue the trapped animal!",
+		"capsule_intro": "Complete categories to open Mystery Capsules and release hidden words!",
 		"hidden": "Mystery '?' bubbles keep their word secret until you advance merges or reveal them!",
 		"scrambled": "Scrambled letters hide the word until you start forming its category.",
 	}
@@ -1859,7 +1861,8 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 	# Objective badges matching actual level configuration & player's selected theme rescue mascot
 	var has_chain := bool(meta.get("has_chain_lock", false))
 	var has_rescue := bool(meta.get("has_rescue", false))
-	if has_chain or has_rescue:
+	var has_capsules := bool(meta.get("has_capsules", false))
+	if has_chain or has_rescue or has_capsules:
 		var obj_box := VBoxContainer.new()
 		obj_box.add_theme_constant_override("separation", 5)
 		vb.add_child(obj_box)
@@ -1890,6 +1893,23 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 			rs_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			rs_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			rs_row.add_child(rs_txt)
+		if has_capsules:
+			var cap_row := HBoxContainer.new()
+			cap_row.add_theme_constant_override("separation", 8)
+			obj_box.add_child(cap_row)
+			var cap_ic := TextureRect.new()
+			cap_ic.custom_minimum_size = Vector2(24, 24)
+			cap_ic.texture = MysteryCapsuleEntity.load_capsule_texture(str(terr.get("kingdom", "ocean")))
+			cap_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			cap_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			cap_row.add_child(cap_ic)
+			var cap_cnt := maxi(int(meta.get("capsule_count", 1)), 1)
+			var cap_words := maxi(int(meta.get("capsule_words_count", 2)), 2)
+			var cap_txt := UITheme.make_label("Mystery Capsule%s (%d %s, %d hidden words)" % ["s" if cap_cnt > 1 else "", cap_cnt, "capsule" if cap_cnt == 1 else "capsules", cap_words], 13, Color("#FFE484"), 1)
+			cap_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cap_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cap_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cap_row.add_child(cap_txt)
 
 	# Available boosters strip
 	if gm != null:

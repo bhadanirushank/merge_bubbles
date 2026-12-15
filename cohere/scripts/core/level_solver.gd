@@ -65,7 +65,7 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 				errors.append("Duplicate word '%s' in sets '%s' and '%s'" % [ws, str(all_words[ws]), str(sid)])
 			all_words[ws] = sid
 
-	# Check wave word coverage
+	# Check wave + Mystery Capsule word coverage (every set word must live in wave XOR subcategory spawn XOR capsule)
 	var wave_words: Dictionary = {}
 	for w_entry in level["waves"]:
 		var w: Dictionary = w_entry
@@ -77,9 +77,39 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 			if not all_words.has(wws):
 				errors.append("Wave word '%s' does not belong to any set" % wws)
 
+	var capsule_words: Dictionary = {}
+	var capsule_ids: Dictionary = {}
+	var raw_caps: Array = raw_level.get("capsules", [])
+	var norm_caps: Array = level.get("capsules", [])
+	for ci in range(norm_caps.size()):
+		var cap: Dictionary = norm_caps[ci]
+		var cid: String = str(cap.get("id", ""))
+		if cid == "" or capsule_ids.has(cid):
+			errors.append("Duplicate or empty capsule id '%s' in level %d" % [cid, int(level["id"])])
+		capsule_ids[cid] = true
+		var raw_req: int = int((raw_caps[ci] as Dictionary).get("required_categories", 1)) if ci < raw_caps.size() and raw_caps[ci] is Dictionary else int(cap.get("required_categories", 1))
+		if raw_req <= 0:
+			errors.append("Capsule '%s' in level %d requires positive category count (got %d)" % [cid, int(level["id"]), raw_req])
+		elif raw_req > int(level["goal"]):
+			errors.append("Capsule '%s' in level %d requires %d categories > level goal %d" % [cid, int(level["id"]), raw_req, int(level["goal"])])
+		var cwords: PackedStringArray = cap.get("words", PackedStringArray())
+		if cwords.size() < 2 or cwords.size() > 3:
+			errors.append("Capsule '%s' in level %d must contain 2 or 3 words (got %d)" % [cid, int(level["id"]), cwords.size()])
+		for cw in cwords:
+			var cws := str(cw)
+			if not all_words.has(cws):
+				errors.append("Capsule '%s' word '%s' does not belong to any set in level %d" % [cid, cws, int(level["id"])])
+			if capsule_words.has(cws):
+				errors.append("Word '%s' appears in multiple capsules in level %d" % [cws, int(level["id"])])
+			if wave_words.has(cws):
+				errors.append("Word '%s' appears in both a wave and a capsule in level %d" % [cws, int(level["id"])])
+			if spawn_words.has(cws):
+				errors.append("Word '%s' is both a subcategory spawn_word and inside a capsule in level %d" % [cws, int(level["id"])])
+			capsule_words[cws] = cid
+
 	for ws in all_words.keys():
-		if not wave_words.has(ws) and not spawn_words.has(ws):
-			errors.append("Word '%s' is neither in a wave nor spawned by a subcategory" % str(ws))
+		if not wave_words.has(ws) and not spawn_words.has(ws) and not capsule_words.has(ws):
+			errors.append("Word '%s' is neither in a wave, spawned by a subcategory, nor inside a capsule" % str(ws))
 
 	# Validate raw lock bounds (0..3) and static chain-lock / wave dependency solvability
 	var raw_mods: Dictionary = raw_level.get("modifiers", {})
@@ -142,6 +172,8 @@ static func validate_level(raw_level: Dictionary) -> Dictionary:
 		])
 	elif not MergeRuleEngine.is_all_rescued(board):
 		errors.append("Level %d ended won without completing rescue objectives" % int(level["id"]))
+	elif not MergeRuleEngine.are_all_capsules_opened(board):
+		errors.append("Level %d ended won with unopened Mystery Capsules" % int(level["id"]))
 
 	for w in board["waves"]:
 		var wd: Dictionary = w
@@ -166,6 +198,13 @@ static func _pick_next_pair(board: Dictionary) -> Array[int]:
 		arr.append(item)
 		by_set[sid] = arr
 
+	var all_counts: Dictionary = {}
+	for b in board["bubbles"]:
+		var item_all: Dictionary = b
+		var sid_all: String = str(item_all["set_id"])
+		var ws_all: PackedStringArray = item_all["words"]
+		all_counts[sid_all] = int(all_counts.get(sid_all, 0)) + ws_all.size()
+
 	var best_sid: String = ""
 	var best_score: int = -999
 	for sid in by_set.keys():
@@ -173,11 +212,13 @@ static func _pick_next_pair(board: Dictionary) -> Array[int]:
 		if items.size() < 2:
 			continue
 		var spec: Dictionary = board["sets"][sid]
+		var req_sz: int = int(spec.get("required_size", 4))
 		var total_words: int = 0
 		for it in items:
 			var ws: PackedStringArray = it["words"]
 			total_words += ws.size()
-		var score: int = total_words * 10 - items.size()
+		var can_complete_now: bool = (total_words >= req_sz and int(all_counts.get(sid, 0)) == total_words)
+		var score: int = (200 if can_complete_now else 0) + total_words * 10 - items.size()
 		if bool(spec.get("is_subcategory", false)):
 			score += 20
 		if score > best_score:
@@ -239,9 +280,9 @@ static func _validate_chain_dependencies(level: Dictionary, sets_by_id: Dictiona
 
 		if pick_sid == "":
 			if completed.is_empty():
-				errs.append("Level %d has no completable initial category (all blocked by locks/waves)" % int(level["id"]))
+				errs.append("Level %d has no completable initial category (all blocked by locks/capsules/waves)" % int(level["id"]))
 			else:
-				errs.append("Level %d has circular or unresolvable chain-lock dependency after %d/%d clears" % [int(level["id"]), completed.size(), goal])
+				errs.append("Level %d has circular or unresolvable dependency (chain-lock/capsule/wave) after %d/%d clears" % [int(level["id"]), completed.size(), goal])
 			break
 
 		completed[pick_sid] = true

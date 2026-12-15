@@ -57,6 +57,23 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 		if rescue_targets.is_empty():
 			rescue_enabled = false
 
+	var capsules_spec: Array = level.get("capsules", [])
+	var capsules_out: Array = []
+	for c_raw in capsules_spec:
+		var cd: Dictionary = c_raw
+		var c_words := PackedStringArray()
+		for cw in cd.get("words", PackedStringArray()):
+			c_words.append(str(cw))
+		var req_cap: int = maxi(int(cd.get("required_categories", 1)), 1)
+		capsules_out.append({
+			"id": str(cd.get("id", "capsule_%d" % (capsules_out.size() + 1))),
+			"required": req_cap,
+			"remaining": req_cap,
+			"opened": false,
+			"words": c_words,
+			"kingdom": str(cd.get("kingdom", "")),
+		})
+
 	var min_req: int = StarRating.get_min_required_moves(level)
 
 	var board := {
@@ -87,6 +104,7 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 			"enabled": rescue_enabled,
 			"targets": rescue_targets,
 		},
+		"capsules": capsules_out,
 		"hint_charges": int(level["hint_charges"]),
 		"tutorial_id": str(level.get("tutorial_id", "")),
 		"mechanic_intro": str(level.get("mechanic_intro", "")),
@@ -263,14 +281,17 @@ static func resolve_category_pop(board: Dictionary, bubble_id: int) -> Dictionar
 	# Tick Elemental Animal Rescue objectives once per popped category
 	_tick_rescue_on_pop(next, events, bubble_id)
 
+	# Tick Elemental Mystery Capsules once per popped category & release hidden words at 0
+	_tick_capsules_on_pop(next, events, bubble_id)
+
 	# Release any newly unlocked waves
 	var wave_events: Array = _release_eligible_waves(next)
 	for wev in wave_events:
 		events.append(wev)
 
 	# Check win first (beats out-of-moves if final pop completed on 0 moves!)
-	# Rescue levels require BOTH all categories cleared AND all rescue animals freed.
-	if int(next["cleared"]) >= int(next["goal"]) and is_all_rescued(next):
+	# Levels require all categories cleared, all rescue animals freed, AND all capsules opened.
+	if int(next["cleared"]) >= int(next["goal"]) and is_all_rescued(next) and are_all_capsules_opened(next):
 		next["status"] = "won"
 		events.append({"type": "won"})
 	else:
@@ -524,6 +545,54 @@ static func get_rescue_summary(board: Dictionary) -> Dictionary:
 	}
 
 
+static func is_capsules_enabled(board: Dictionary) -> bool:
+	var caps: Variant = board.get("capsules", [])
+	return caps is Array and not (caps as Array).is_empty()
+
+
+static func are_all_capsules_opened(board: Dictionary) -> bool:
+	if not is_capsules_enabled(board):
+		return true
+	for c_raw in (board.get("capsules", []) as Array):
+		var c: Dictionary = c_raw
+		if not bool(c.get("opened", false)) or int(c.get("remaining", 0)) > 0:
+			return false
+	return true
+
+
+static func get_capsules_summary(board: Dictionary) -> Dictionary:
+	if not is_capsules_enabled(board):
+		return {"enabled": false, "total": 0, "opened_count": 0, "unopened_count": 0, "min_remaining": 0, "all_opened": true, "capsules": []}
+	var clist: Array = board.get("capsules", [])
+	var opened_n := 0
+	var min_rem := 999
+	for c_raw in clist:
+		var c: Dictionary = c_raw
+		if bool(c.get("opened", false)) and int(c.get("remaining", 0)) <= 0:
+			opened_n += 1
+		else:
+			min_rem = mini(min_rem, int(c.get("remaining", 0)))
+	if min_rem == 999:
+		min_rem = 0
+	return {
+		"enabled": true,
+		"total": clist.size(),
+		"opened_count": opened_n,
+		"unopened_count": clist.size() - opened_n,
+		"min_remaining": min_rem,
+		"all_opened": opened_n >= clist.size(),
+		"capsules": clist,
+	}
+
+
+static func get_capsule_data(board: Dictionary, capsule_id: String) -> Dictionary:
+	for c_raw in board.get("capsules", []):
+		var c: Dictionary = c_raw
+		if str(c.get("id", "")) == capsule_id:
+			return c
+	return {}
+
+
 static func is_interactable(bubble: Dictionary) -> bool:
 	var form: String = str(bubble.get("form", "word"))
 	if form == "category_pop" or form == "subcat_transform":
@@ -617,13 +686,76 @@ static func _tick_modifiers_on_pop(board: Dictionary, events: Array, source_bubb
 
 
 static func _evaluate_failure_if_needed(board: Dictionary, events: Array) -> void:
-	if int(board["cleared"]) >= int(board["goal"]) and is_all_rescued(board):
+	if int(board["cleared"]) >= int(board["goal"]) and is_all_rescued(board) and are_all_capsules_opened(board):
 		return
 	if _has_pending_pop(board):
 		return
 	if int(board["moves"]) <= 0:
 		board["status"] = "failed"
 		events.append({"type": "failed", "cause": "out_of_moves"})
+
+
+static func _tick_capsules_on_pop(board: Dictionary, events: Array, source_bubble_id: int = -1) -> void:
+	if not is_capsules_enabled(board):
+		return
+	var caps: Array = board["capsules"]
+	for i in caps.size():
+		var c: Dictionary = caps[i]
+		if bool(c.get("opened", false)) or int(c.get("remaining", 0)) <= 0:
+			continue
+		var prev: int = int(c.get("remaining", 1))
+		var nxt: int = maxi(prev - 1, 0)
+		c["remaining"] = nxt
+		var cap_id: String = str(c.get("id", "capsule_%d" % (i + 1)))
+		var req_c: int = int(c.get("required", prev))
+		if nxt == 0:
+			c["opened"] = true
+			caps[i] = c
+			var released_ids: Array[int] = []
+			var hidden_words: PackedStringArray = c.get("words", PackedStringArray())
+			for hw in hidden_words:
+				var word_str := str(hw)
+				var sid: String = str(board["word_to_set"].get(word_str, ""))
+				if sid == "":
+					continue
+				var bid: int = int(board["next_id"])
+				board["next_id"] = bid + 1
+				var mod: Dictionary = board["modifiers"].get(word_str, {})
+				var chain_cnt: int = int(mod.get("chain_lock_count", 0))
+				board["bubbles"].append({
+					"id": bid,
+					"words": PackedStringArray([word_str]),
+					"set_id": sid,
+					"form": "word",
+					"frozen_layers": int(mod.get("frozen_layers", 0)),
+					"locked": bool(mod.get("locked", false)),
+					"hidden": bool(mod.get("hidden", false)),
+					"scrambled": bool(mod.get("scrambled", false)),
+					"chain_lock_count": chain_cnt,
+					"chain_lock_initial": chain_cnt,
+				})
+				released_ids.append(bid)
+			events.append({
+				"type": "capsule_opened",
+				"capsule_id": cap_id,
+				"from_count": prev,
+				"to_count": 0,
+				"required": req_c,
+				"bubble_ids": released_ids,
+				"words": hidden_words,
+				"source_bubble_id": source_bubble_id,
+			})
+		else:
+			caps[i] = c
+			events.append({
+				"type": "capsule_decremented",
+				"capsule_id": cap_id,
+				"from_count": prev,
+				"to_count": nxt,
+				"required": req_c,
+				"source_bubble_id": source_bubble_id,
+			})
+	board["capsules"] = caps
 
 
 static func _tick_rescue_on_pop(board: Dictionary, events: Array, source_bubble_id: int = -1) -> void:
@@ -749,6 +881,20 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 			"words": ws["words"],
 			"released": bool(ws["released"]),
 		})
+	var caps_copy: Array = []
+	for c_raw in board.get("capsules", []):
+		var cs: Dictionary = c_raw
+		var cw := PackedStringArray()
+		for w in cs.get("words", PackedStringArray()):
+			cw.append(str(w))
+		caps_copy.append({
+			"id": str(cs.get("id", "")),
+			"required": int(cs.get("required", 1)),
+			"remaining": int(cs.get("remaining", 1)),
+			"opened": bool(cs.get("opened", false)),
+			"words": cw,
+			"kingdom": str(cs.get("kingdom", "")),
+		})
 	return {
 		"level_id": int(board["level_id"]),
 		"level_name": str(board["level_name"]),
@@ -774,6 +920,7 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 		"waves": waves_copy,
 		"modifiers": board["modifiers"].duplicate(true),
 		"rescue": (board.get("rescue", {"enabled": false, "targets": []}) as Dictionary).duplicate(true),
+		"capsules": caps_copy,
 		"hint_charges": int(board["hint_charges"]),
 		"tutorial_id": str(board.get("tutorial_id", "")),
 		"mechanic_intro": str(board.get("mechanic_intro", "")),
@@ -798,4 +945,13 @@ static func deserialize_board(snap: Dictionary) -> Dictionary:
 		d["words"] = packed
 		fixed_bubbles.append(d)
 	restored["bubbles"] = fixed_bubbles
+	var fixed_caps: Array = []
+	for c_raw in restored.get("capsules", []):
+		var cd: Dictionary = c_raw
+		var cw := PackedStringArray()
+		for w in cd.get("words", []):
+			cw.append(str(w))
+		cd["words"] = cw
+		fixed_caps.append(cd)
+	restored["capsules"] = fixed_caps
 	return restored

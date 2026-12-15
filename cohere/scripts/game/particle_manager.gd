@@ -313,6 +313,84 @@ func spawn_rescue_break(origin: Vector2, prison_radius: float = 56.0, kingdom: S
 			m.configure_fountain(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m + Vector2(0.0, -55.0), randf_range(4.2, 8.8), randf_range(0.48, 0.90), col_m, kind)
 
 
+func spawn_capsule_tick(origin: Vector2, kingdom: String = "") -> void:
+	spawn_chain_crack(origin, kingdom)
+
+
+func spawn_capsule_open(origin: Vector2, cap_radius: float = 54.0, kingdom: String = "") -> void:
+	var k := kingdom if kingdom != "" else active_kingdom
+	var pal := _chain_kingdom_colors(k)
+	var kind: int = int(pal["kind"])
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color(pal["trail"]))
+	add_child(wave)
+
+	if k == "ocean":
+		# Iridescent mother-of-pearl beads & ocean bubbles
+		for i in 12:
+			var ang: float = (TAU / 12.0) * float(i) + randf_range(-0.2, 0.2)
+			var bead := _PearlBeadNode.new()
+			bead.configure(
+				origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, cap_radius * 0.5),
+				Vector2(cos(ang), sin(ang)) * randf_range(95.0, 235.0) + Vector2(0.0, -90.0),
+				randf_range(4.0, 8.2),
+				randf_range(0.50, 0.90),
+				i % 3 == 0
+			)
+			add_child(bead)
+	elif k == "fire":
+		# Phoenix Egg: magical flames + rising golden/crimson phoenix feathers
+		for i in 10:
+			var ang_f: float = (TAU / 10.0) * float(i) + randf_range(-0.22, 0.22)
+			var feather := _PhoenixFeatherNode.new()
+			feather.configure(
+				origin + Vector2(cos(ang_f), sin(ang_f)) * randf_range(8.0, cap_radius * 0.45),
+				Vector2(cos(ang_f), sin(ang_f)) * randf_range(90.0, 210.0) + Vector2(0.0, -145.0),
+				randf_range(7.0, 12.0),
+				randf_range(0.65, 1.05),
+				Color("#FF5824") if i % 2 == 0 else Color("#FFD24C")
+			)
+			add_child(feather)
+	elif k == "ice":
+		# Frozen Crystal: sharp translucent ice shards
+		for i in 14:
+			var ang_i: float = (TAU / 14.0) * float(i) + randf_range(-0.18, 0.18)
+			var shard := _ChainShardNode.new()
+			shard.configure(
+				origin + Vector2(cos(ang_i), sin(ang_i)) * randf_range(8.0, cap_radius * 0.52),
+				Vector2(cos(ang_i), sin(ang_i)) * randf_range(130.0, 280.0) + Vector2(0.0, -95.0),
+				randf_range(5.5, 10.5),
+				randf_range(0.48, 0.85),
+				Color("#BFEFFF"),
+				Color("#FFFFFF"),
+				true
+			)
+			add_child(shard)
+	else:
+		# Heaven Celestial Lotus: blooming golden-ivory petals
+		for i in 12:
+			var ang_h: float = (TAU / 12.0) * float(i) + randf_range(-0.2, 0.2)
+			var petal := _PhoenixFeatherNode.new()
+			petal.configure(
+				origin + Vector2(cos(ang_h), sin(ang_h)) * randf_range(8.0, cap_radius * 0.45),
+				Vector2(cos(ang_h), sin(ang_h)) * randf_range(80.0, 195.0) + Vector2(0.0, -110.0),
+				randf_range(6.5, 11.0),
+				randf_range(0.60, 1.00),
+				Color("#FFF8E6") if i % 2 == 0 else Color("#FFD766")
+			)
+			add_child(petal)
+
+	for i in 24:
+		var m: _MoteNode = _acquire_mote()
+		var ang_m: float = randf_range(0.0, TAU)
+		var spd_m: float = randf_range(85.0, 250.0)
+		var col_m: Color = Color(pal["glow"]) if (i % 2 == 0) else Color(pal["trail"])
+		if kind == 3:
+			m.configure_sparkle(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m, randf_range(4.2, 7.8), randf_range(0.45, 0.80), col_m)
+		else:
+			m.configure_fountain(origin, Vector2(cos(ang_m), sin(ang_m)) * spd_m + Vector2(0.0, -50.0), randf_range(4.0, 8.2), randf_range(0.46, 0.88), col_m, kind)
+
+
 func spawn_coin_fly(from_pos: Vector2, to_pos: Vector2, count: int = 10, on_arrive: Callable = Callable()) -> void:
 	for i in count:
 		var sp := Sprite2D.new()
@@ -649,3 +727,45 @@ class _PearlBeadNode extends Node2D:
 		draw_circle(Vector2.ZERO, _rad * 1.32, halo)
 		draw_circle(Vector2.ZERO, _rad, base)
 		draw_circle(Vector2(-_rad * 0.30, -_rad * 0.32), _rad * 0.36, Color(1.0, 1.0, 1.0, a * 0.95))
+
+
+class _PhoenixFeatherNode extends Node2D:
+	var _vel := Vector2.ZERO
+	var _rad := 9.0
+	var _spin := 0.0
+	var _life := 0.0
+	var _max_life := 0.8
+	var _col := Color("#FFD24C")
+
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float, col: Color) -> void:
+		position = pos
+		_vel = vel
+		_rad = rad
+		_spin = randf_range(-4.5, 4.5)
+		rotation = randf_range(0.0, TAU)
+		_max_life = dur
+		_col = col
+		z_index = 8
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		_vel.y += 110.0 * delta
+		_vel.x += sin(_life * 9.0 + _rad) * 48.0 * delta
+		_vel *= 0.97
+		position += _vel * delta
+		rotation += _spin * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var a: float = clampf(1.0 - pow(_life / _max_life, 1.6), 0.0, 1.0)
+		var pts := PackedVector2Array([
+			Vector2(0.0, -_rad * 1.15),
+			Vector2(_rad * 0.48, -_rad * 0.15),
+			Vector2(0.0, _rad * 1.05),
+			Vector2(-_rad * 0.48, -_rad * 0.15),
+		])
+		draw_colored_polygon(pts, Color(_col.r, _col.g, _col.b, a * 0.92))
+		draw_line(Vector2(0.0, -_rad), Vector2(0.0, _rad * 0.95), Color(1.0, 0.98, 0.85, a * 0.85), 1.4)

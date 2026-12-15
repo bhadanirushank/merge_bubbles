@@ -34,6 +34,9 @@ var _chain_lbl: Label
 var _rescue_badge: PanelContainer
 var _rescue_portrait: TextureRect
 var _rescue_check: TextureRect
+var _capsule_badge: PanelContainer
+var _capsule_icon: TextureRect
+var _capsule_lbl: Label
 var _star_holder: Control
 var _star_icons: Array[TextureRect] = []
 var _last_stars: int = 0
@@ -196,6 +199,28 @@ func _build_ui() -> void:
 	_rescue_check.position = Vector2(14, 14)
 	_rescue_check.visible = false
 	r_wrap.add_child(_rescue_check)
+
+	# Compact Mystery Capsule indicator (upper-right when no Rescue badge, or left-rim when Rescue is present)
+	_capsule_badge = PanelContainer.new()
+	_capsule_badge.name = "CapsuleBadge"
+	_capsule_badge.visible = false
+	_capsule_badge.position = Vector2(72, 4)
+	_capsule_badge.size = Vector2(36, 26)
+	_capsule_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_capsule_badge)
+	var cap_hb := HBoxContainer.new()
+	cap_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	cap_hb.add_theme_constant_override("separation", 2)
+	cap_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_capsule_badge.add_child(cap_hb)
+	_capsule_icon = TextureRect.new()
+	_capsule_icon.custom_minimum_size = Vector2(16, 16)
+	_capsule_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_capsule_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_capsule_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap_hb.add_child(_capsule_icon)
+	_capsule_lbl = UITheme.make_label("1", 10, Color("#FFF7D6"), 1)
+	cap_hb.add_child(_capsule_lbl)
 
 	# Bottom-rim 3D star rating display (visible on completed levels only; zero numeral overlap)
 	_star_holder = Control.new()
@@ -393,6 +418,17 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 			Color("#7BFFB5") if completed else Color("#8CF2FF"),
 			17, 2, 4
 		))
+
+	# Compact Mystery Capsule indicator
+	var has_capsules := bool(meta.get("has_capsules", false))
+	_capsule_badge.visible = has_capsules
+	if has_capsules:
+		_capsule_badge.position = Vector2(-2, 40) if has_rescue else Vector2(72, 4)
+		_capsule_icon.texture = MysteryCapsuleEntity.load_capsule_texture(kd)
+		var cap_cnt: int = maxi(int(meta.get("capsule_count", 1)), 1)
+		_capsule_lbl.text = "%d" % cap_cnt
+		var cap_bg := Color("#3D1E14") if kd == "fire" else (Color("#163956") if kd == "ice" else (Color("#3C2F5E") if kd == "heaven" else Color("#0A394E")))
+		_capsule_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(cap_bg, glow_col, 11, 2, 2))
 
 
 func _process(delta: float) -> void:

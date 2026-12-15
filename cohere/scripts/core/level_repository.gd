@@ -76,6 +76,16 @@ static func get_level_map_summary(index: int) -> Dictionary:
 			for rt in (targs as Array):
 				if rt is Dictionary:
 					rescue_req = maxi(rescue_req, int((rt as Dictionary).get("required_categories", (rt as Dictionary).get("required", 1))))
+	var capsules_v: Variant = entry.get("capsules", [])
+	var capsule_count := 0
+	var capsule_words_count := 0
+	if capsules_v is Array:
+		capsule_count = (capsules_v as Array).size()
+		for c_item in (capsules_v as Array):
+			if c_item is Dictionary:
+				var cw_v: Variant = (c_item as Dictionary).get("words", [])
+				if cw_v is Array:
+					capsule_words_count += (cw_v as Array).size()
 	var sets_v: Variant = entry.get("sets", [])
 	var fallback_goal: int = (sets_v as Array).size() if sets_v is Array else 1
 	var summary := {
@@ -86,6 +96,9 @@ static func get_level_map_summary(index: int) -> Dictionary:
 		"chain_count": chain_cnt,
 		"has_rescue": has_rescue,
 		"rescue_required": rescue_req,
+		"has_capsules": capsule_count > 0,
+		"capsule_count": capsule_count,
+		"capsule_words_count": capsule_words_count,
 		"tutorial_id": str(entry.get("tutorial_id", "")),
 	}
 	_map_summary_cache[safe_idx] = summary

@@ -35,6 +35,31 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 			"wave": int(s.get("wave", 0)),
 		})
 
+	# Normalize Elemental Mystery Capsules (nested 2-3 hidden word objects)
+	var capsules_out: Array[Dictionary] = []
+	var capsule_held_words: Dictionary = {}
+	var raw_capsules: Variant = raw.get("capsules", [])
+	if raw_capsules is Array:
+		for c_raw in (raw_capsules as Array):
+			if not (c_raw is Dictionary):
+				continue
+			var cd: Dictionary = c_raw
+			var c_words := PackedStringArray()
+			var raw_cw: Variant = cd.get("words", [])
+			if raw_cw is Array or raw_cw is PackedStringArray:
+				for cw in raw_cw:
+					var ws := str(cw)
+					if ws != "":
+						c_words.append(ws)
+						capsule_held_words[ws] = true
+			var req_cats: int = maxi(int(cd.get("required_categories", cd.get("countdown", cd.get("required", 1)))), 1)
+			capsules_out.append({
+				"id": str(cd.get("id", "capsule_%d" % (capsules_out.size() + 1))),
+				"required_categories": req_cats,
+				"words": c_words,
+				"kingdom": str(cd.get("kingdom", "")),
+			})
+
 	var waves_out: Array[Dictionary] = []
 	var raw_waves: Array = raw.get("waves", [])
 	for w_entry in raw_waves:
@@ -49,7 +74,7 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 		})
 
 	if waves_out.is_empty():
-		waves_out = _derive_waves_from_sets(sets_out)
+		waves_out = _derive_waves_from_sets(sets_out, capsule_held_words)
 
 	var modifiers_out: Dictionary = {}
 	var raw_mods: Dictionary = raw.get("modifiers", {})
@@ -124,10 +149,11 @@ static func normalize_level(raw: Dictionary, fallback_id: int = 1) -> Dictionary
 		"waves": waves_out,
 		"modifiers": modifiers_out,
 		"rescue": rescue_out,
+		"capsules": capsules_out,
 	}
 
 
-static func _derive_waves_from_sets(sets_out: Array[Dictionary]) -> Array[Dictionary]:
+static func _derive_waves_from_sets(sets_out: Array[Dictionary], capsule_held_words: Dictionary = {}) -> Array[Dictionary]:
 	var by_wave: Dictionary = {}
 	var held_subcat_words: Dictionary = {}
 	for spec in sets_out:
@@ -139,9 +165,10 @@ static func _derive_waves_from_sets(sets_out: Array[Dictionary]) -> Array[Dictio
 			by_wave[w_idx] = PackedStringArray()
 		var arr: PackedStringArray = by_wave[w_idx]
 		for word in spec["words"]:
-			if held_subcat_words.has(str(word)):
+			var ws := str(word)
+			if held_subcat_words.has(ws) or capsule_held_words.has(ws):
 				continue
-			arr.append(str(word))
+			arr.append(ws)
 		by_wave[w_idx] = arr
 
 	var keys: Array = by_wave.keys()

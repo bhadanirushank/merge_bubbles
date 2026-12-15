@@ -96,12 +96,15 @@ func start_for_level(board: Dictionary) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	var chain_seen: bool = bool(gm.call("is_tutorial_seen", "chain_lock")) if gm != null else false
 	var rescue_seen: bool = bool(gm.call("is_tutorial_seen", "rescue_intro")) if gm != null else false
+	var capsule_seen: bool = bool(gm.call("is_tutorial_seen", "capsule_intro")) if gm != null else false
 	if tut_id == "first_merge" or (lvl_id == 1 and tut_id == ""):
 		_mode = "first_merge"
 	elif tut_id == "chain_lock" and not chain_seen:
 		_mode = "chain_lock"
 	elif tut_id == "rescue_intro" and not rescue_seen:
 		_mode = "rescue_intro"
+	elif tut_id == "capsule_intro" and not capsule_seen:
+		_mode = "capsule_intro"
 	elif tut_id == "contextual_idle" or (lvl_id == 2 and tut_id == ""):
 		_mode = "contextual_idle"
 	else:
@@ -115,7 +118,7 @@ func start_for_level(board: Dictionary) -> void:
 	_active = true
 	_stage = 0 if int(board.get("displayed_pops", 0)) == 0 else 1
 	_idle_elapsed = 0.0
-	_pending_delay = AnimationConfig.TUT_L1_FIRST_DELAY if (_mode == "first_merge" or _mode == "chain_lock" or _mode == "rescue_intro") else AnimationConfig.TUT_L2_IDLE_DELAY
+	_pending_delay = AnimationConfig.TUT_L1_FIRST_DELAY if (_mode == "first_merge" or _mode == "chain_lock" or _mode == "rescue_intro" or _mode == "capsule_intro") else AnimationConfig.TUT_L2_IDLE_DELAY
 	if _board_controller != null and _board_controller.is_board_settled():
 		_enter_ready_to_suggest()
 	else:
@@ -208,7 +211,7 @@ func _enter_ready_to_suggest() -> void:
 		return
 	state = State.SHOWING_INSTRUCTION
 	_apply_stage_presentation(_board_controller.board if _board_controller != null else {}, false)
-	_pending_delay = (AnimationConfig.TUT_L1_FIRST_DELAY if _stage == 0 else AnimationConfig.TUT_L1_NEXT_DELAY) if _mode == "first_merge" else (1.2 if (_mode == "chain_lock" or _mode == "rescue_intro") else AnimationConfig.TUT_L2_IDLE_DELAY)
+	_pending_delay = (AnimationConfig.TUT_L1_FIRST_DELAY if _stage == 0 else AnimationConfig.TUT_L1_NEXT_DELAY) if _mode == "first_merge" else (1.2 if (_mode == "chain_lock" or _mode == "rescue_intro" or _mode == "capsule_intro") else AnimationConfig.TUT_L2_IDLE_DELAY)
 	_idle_elapsed = 0.0
 	state = State.WAITING_FOR_PLAYER
 
@@ -249,6 +252,18 @@ func _apply_stage_presentation(board: Dictionary, immediate: bool) -> void:
 			_hud.set_tutorial_banner(true, "Animal Rescue", "Complete word categories to rescue this animal!")
 		else:
 			_hud.set_tutorial_banner(true, "Animal Rescued!", "Complete the remaining category to finish!")
+		return
+
+	if _mode == "capsule_intro":
+		_set_focus_dim(false, immediate)
+		var all_open := MergeRuleEngine.are_all_capsules_opened(board)
+		if _board_controller != null:
+			for cent in _board_controller.get_capsule_entities():
+				cent.set_tutorial_focus(not all_open)
+		if not all_open:
+			_hud.set_tutorial_banner(true, "Mystery Capsules", "Complete categories to open Mystery Capsules and release hidden words!")
+		else:
+			_hud.set_tutorial_banner(true, "Capsule Opened!", "Match the released hidden words to complete the level!")
 		return
 
 	_set_focus_dim(false, immediate)
@@ -490,6 +505,11 @@ func _on_tutorial_step_advanced(step: String) -> void:
 	if step == "merged":
 		state = State.WAITING_FOR_PLAYER
 		_pending_delay = AnimationConfig.TUT_L1_NEXT_DELAY if _mode == "first_merge" else AnimationConfig.TUT_L2_IDLE_DELAY
+	elif step == "capsule_opened":
+		state = State.NEXT_TUTORIAL_STEP
+		_apply_stage_presentation(_board_controller.board if _board_controller != null else {}, false)
+		_pending_delay = AnimationConfig.TUT_L2_IDLE_DELAY
+		state = State.WAITING_FOR_NEW_WAVE
 	elif step == "popped":
 		state = State.NEXT_TUTORIAL_STEP
 		_apply_stage_presentation(_board_controller.board if _board_controller != null else {}, false)

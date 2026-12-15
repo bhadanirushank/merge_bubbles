@@ -69,28 +69,38 @@ func _run() -> void:
 	await _wait_rendered(8)
 
 	if OS.get_cmdline_user_args().has("--movie-demo"):
-		# Continuous 15.0s (450 frames @ 30 FPS) showcase scrolling across all 4 kingdoms!
-		app.call("show_kingdom_trail", "ocean", 4)
+		# Continuous 16.0s (480 frames @ 30 FPS) showcase across all 4 kingdoms + new 3D territories/platforms!
+		var st_m: Dictionary = save_cls.call("default_data", now_u)
+		st_m["current_level_index"] = 232
+		st_m["highest_unlocked_index"] = 232
+		for lnm in range(1, 233):
+			st_m["completed_levels"][str(lnm)] = true
+		st_m["unlocked_themes"] = all_ids
+		st_m["seen_theme_unlocks"] = all_ids.duplicate()
+		st_m["selected_theme"] = "ocean_coral_lagoon"
+		gm.set("state", save_cls.call("validate_and_sanitize", st_m, now_u))
+		gm.call("emit_all")
+
+		app.call("show_kingdom_trail", "ocean", 10)
 		await _wait_movie(45)
 		var trail: KingdomTrailView = app._kingdom_trail_view
-		# Smooth scroll inside Ocean up into Lost Atlantis
+		# Smooth scroll inside Ocean into Lost Atlantis & Jellyfish Forest
 		for i in range(60):
-			trail._scroll_y = maxf(trail._scroll_y - 11.0, 0.0)
+			trail._scroll_y = maxf(trail._scroll_y - 12.0, 0.0)
 			trail._sync_visible()
 			await _wait_movie(1)
-		await _wait_movie(30)
-		# Switch cleanly through Fire, Ice, and Heaven kingdoms
-		app.call("show_kingdom_trail", "fire", 125)
-		await _wait_movie(75)
-		app.call("show_kingdom_trail", "ice", 155)
-		await _wait_movie(75)
-		app.call("show_kingdom_trail", "heaven", 185)
-		await _wait_movie(75)
-		# Finally demonstrate World Map -> Ocean Current level
+		app.call("show_kingdom_trail", "ocean", 28)
+		await _wait_movie(60)
+		app.call("show_kingdom_trail", "fire", 233)
+		await _wait_movie(85)
+		app.call("show_kingdom_trail", "ice", 176)
+		await _wait_movie(80)
+		app.call("show_kingdom_trail", "heaven", 216)
+		await _wait_movie(80)
 		app.call("show_world_map")
 		await _wait_movie(45)
 		app.call("show_kingdom_trail", "ocean", 4)
-		await _wait_movie(45)
+		await _wait_movie(25)
 		app.queue_free()
 		await _wait_movie(4)
 		for suf in ["", ".bak", ".tmp"]:
@@ -105,11 +115,11 @@ func _run() -> void:
 	await _wait_rendered(14)
 	await _snap(out_dir.path_join("after_01_ocean_coral_lagoon.png"))
 
-	# Unlock up to Level 105 cleanly to capture Lost Atlantis 3D map, Chain Lock + Rescue, Treasure Chest + Fire/Ice/Heaven
+	# Unlock up to Level 233 cleanly so Ocean (6 territories), Fire (Ember Valley + Molten Caverns), Ice, & Heaven display completed/current/locked/landmark 3D platforms!
 	var st2: Dictionary = save_cls.call("default_data", now_u)
-	st2["current_level_index"] = 104
-	st2["highest_unlocked_index"] = 104
-	for ln2 in range(1, 105):
+	st2["current_level_index"] = 232
+	st2["highest_unlocked_index"] = 232
+	for ln2 in range(1, 233):
 		st2["completed_levels"][str(ln2)] = true
 	st2["unlocked_themes"] = all_ids
 	st2["seen_theme_unlocks"] = all_ids.duplicate()
@@ -125,15 +135,35 @@ func _run() -> void:
 	await _wait_rendered(14)
 	await _snap(out_dir.path_join("after_03_ocean_atlantis_treasure.png"))
 
-	app.call("show_kingdom_trail", "fire", 125)
+	app.call("show_kingdom_trail", "ocean", 28)
+	await _wait_rendered(14)
+	await _snap(out_dir.path_join("after_08_ocean_jellyfish_forest.png"))
+
+	app.call("show_kingdom_trail", "ocean", 48)
+	await _wait_rendered(14)
+	await _snap(out_dir.path_join("after_09_ocean_treasure_bay.png"))
+
+	app.call("show_kingdom_trail", "ocean", 75)
+	await _wait_rendered(14)
+	await _snap(out_dir.path_join("after_10_ocean_pearl_cavern.png"))
+
+	app.call("show_kingdom_trail", "ocean", 110)
+	await _wait_rendered(14)
+	await _snap(out_dir.path_join("after_11_ocean_midnight.png"))
+
+	app.call("show_kingdom_trail", "fire", 146)
 	await _wait_rendered(14)
 	await _snap(out_dir.path_join("after_04_fire_trail.png"))
 
-	app.call("show_kingdom_trail", "ice", 155)
+	app.call("show_kingdom_trail", "fire", 233)
+	await _wait_rendered(14)
+	await _snap(out_dir.path_join("after_12_fire_molten_caverns.png"))
+
+	app.call("show_kingdom_trail", "ice", 176)
 	await _wait_rendered(14)
 	await _snap(out_dir.path_join("after_05_ice_trail.png"))
 
-	app.call("show_kingdom_trail", "heaven", 185)
+	app.call("show_kingdom_trail", "heaven", 216)
 	await _wait_rendered(14)
 	await _snap(out_dir.path_join("after_06_heaven_trail.png"))
 
@@ -142,7 +172,7 @@ func _run() -> void:
 	if win != null:
 		win.size = Vector2i(800, 1280)
 	await _wait_rendered(6)
-	app.call("show_kingdom_trail", "ocean", 10)
+	app.call("show_kingdom_trail", "ocean", 28)
 	await _wait_rendered(12)
 	await _snap(out_dir.path_join("after_07_tablet_ocean_800x1280.png"))
 

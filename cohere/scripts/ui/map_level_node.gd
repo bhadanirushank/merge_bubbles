@@ -222,21 +222,40 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 		_pedestal_tex.texture = ptex
 		_pedestal_tex.visible = (ptex != null)
 		_ring_panel.visible = (ptex == null)
+		var outline_col := Color(0.02, 0.14, 0.22, 0.96)
+		var outline_px := 5
+		if kd == "fire":
+			outline_col = Color(0.18, 0.04, 0.01, 0.98)
+		elif kd == "ice":
+			outline_col = Color(0.03, 0.14, 0.28, 0.98)
+			outline_px = 6
+		elif kd == "heaven":
+			outline_col = Color(0.24, 0.12, 0.02, 0.98)
+			outline_px = 6
+		_num_lbl.add_theme_color_override("font_outline_color", outline_col)
+		_num_lbl.add_theme_constant_override("outline_size", outline_px)
 		if is_landmark and unlocked:
 			_pedestal_tex.modulate = Color.WHITE
-			_num_lbl.position = Vector2(10, 34)
+			if kd == "fire":
+				_num_lbl.position = Vector2(12, 42)
+			elif kd == "ice":
+				_num_lbl.position = Vector2(18, 40)
+			elif kd == "heaven":
+				_num_lbl.position = Vector2(18, 42)
+			else:
+				_num_lbl.position = Vector2(10, 34)
 			_num_lbl.size = Vector2(72, 34)
 			_num_lbl.add_theme_color_override("font_color", Color("#FFF8DF"))
 		elif current:
 			_pedestal_tex.modulate = Color.WHITE
 			_num_lbl.position = Vector2(18, 22)
 			_num_lbl.size = Vector2(72, 38)
-			_num_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+			_num_lbl.add_theme_color_override("font_color", Color("#FFFDF5") if kd == "heaven" else Color("#FFFFFF"))
 		elif completed:
 			_pedestal_tex.modulate = Color.WHITE
 			_num_lbl.position = Vector2(18, 22)
 			_num_lbl.size = Vector2(72, 38)
-			_num_lbl.add_theme_color_override("font_color", Color("#F5FFF9"))
+			_num_lbl.add_theme_color_override("font_color", Color("#FFFDF5") if kd == "heaven" else Color("#F5FFF9"))
 		elif unlocked:
 			_pedestal_tex.modulate = Color(0.95, 0.98, 1.0, 1.0)
 			_num_lbl.position = Vector2(18, 22)
@@ -246,7 +265,7 @@ func bind_level(meta: Dictionary, terr: Dictionary, unlocked: bool, completed: b
 			_pedestal_tex.modulate = Color(0.90, 0.94, 1.0, 0.96)
 			_num_lbl.position = Vector2(18, 22)
 			_num_lbl.size = Vector2(72, 38)
-			_num_lbl.add_theme_color_override("font_color", Color("#B9C5D8"))
+			_num_lbl.add_theme_color_override("font_color", Color("#D4CBE2") if kd == "heaven" else Color("#B9C5D8"))
 	else:
 		_pedestal_tex.visible = false
 		_ring_panel.visible = true

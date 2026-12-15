@@ -63,6 +63,7 @@ static func for_theme(theme_id: String) -> Dictionary:
 			"shader_path": MOLTEN_STONE_SHADER_PATH,
 			"albedo_tex": BASALT_ALBEDO_PATH,
 			"relief_tex": BASALT_RELIEF_PATH,
+			"sound_profile": PROFILE_MOLTEN_STONE,
 			"merge_vfx": "molten_fusion",
 			"invalid_vfx": "scorch_shake",
 			"destroy_vfx": "magma_shatter",

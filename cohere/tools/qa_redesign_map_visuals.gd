@@ -68,6 +68,59 @@ func _run() -> void:
 	root.add_child(app)
 	await _wait_rendered(8)
 
+	if OS.get_cmdline_user_args().has("--master-resume"):
+		var mr_dir := ProjectSettings.globalize_path("res://../reports/master_resume/screens")
+		DirAccess.make_dir_recursive_absolute(mr_dir)
+		var st_m: Dictionary = save_cls.call("default_data", now_u)
+		st_m["current_level_index"] = 2299
+		st_m["highest_unlocked_index"] = 2299
+		for lnm in range(1, 2300):
+			st_m["completed_levels"][str(lnm)] = true
+		st_m["unlocked_themes"] = all_ids
+		st_m["seen_theme_unlocks"] = all_ids.duplicate()
+		var fire_shots := [
+			["fire_01_ember_valley.png", "fire_ember_valley", 145],
+			["fire_02_molten_caverns.png", "fire_molten_caverns", 240],
+			["fire_03_crimson_dunes.png", "fire_crimson_dunes", 370],
+			["fire_04_phoenix_temple.png", "fire_phoenix_temple", 550],
+			["fire_05_obsidian_fortress.png", "fire_obsidian_fortress", 770],
+			["fire_06_blazing_forest.png", "fire_blazing_forest", 1050],
+			["fire_07_dragon_summit.png", "fire_dragon_summit", 1420],
+			["fire_08_eternal_sun.png", "fire_eternal_sun", 1950],
+		]
+		for spec in fire_shots:
+			st_m["selected_theme"] = str(spec[1])
+			st_m["current_level_index"] = int(spec[2]) - 1
+			gm.set("state", save_cls.call("validate_and_sanitize", st_m, now_u))
+			gm.call("emit_all")
+			app.call("show_kingdom_trail", "fire", int(spec[2]))
+			await _wait_rendered(12)
+			await _snap(mr_dir.path_join(str(spec[0])))
+		var ice_shots := [
+			["ice_01_frost_valley.png", "ice_frost_valley", 170],
+			["ice_02_crystal_woods.png", "ice_crystal_woods", 280],
+			["ice_03_frozen_falls.png", "ice_frozen_falls", 430],
+			["ice_05_aurora_lake.png", "ice_aurora_lake", 860],
+			["ice_07_frost_dragon.png", "ice_frost_dragon", 1580],
+			["ice_08_eternal_winter.png", "ice_eternal_winter", 2175],
+		]
+		for spec_i in ice_shots:
+			st_m["selected_theme"] = str(spec_i[1])
+			st_m["current_level_index"] = int(spec_i[2]) - 1
+			gm.set("state", save_cls.call("validate_and_sanitize", st_m, now_u))
+			gm.call("emit_all")
+			app.call("show_kingdom_trail", "ice", int(spec_i[2]))
+			await _wait_rendered(12)
+			await _snap(mr_dir.path_join(str(spec_i[0])))
+		app.queue_free()
+		await _wait_rendered(4)
+		for suf in ["", ".bak", ".tmp"]:
+			if FileAccess.file_exists(SAVE_PATH + suf):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH + suf))
+		print("QA_MASTER_RESUME_DONE")
+		quit(0)
+		return
+
 	if OS.get_cmdline_user_args().has("--movie-demo"):
 		# Continuous 16.0s (480 frames @ 30 FPS) showcase across all 4 kingdoms + new 3D territories/platforms!
 		var st_m: Dictionary = save_cls.call("default_data", now_u)

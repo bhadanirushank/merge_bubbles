@@ -258,6 +258,16 @@ static func get_territory_for_level(level_num: int) -> Dictionary:
 	return list[list.size() - 1]
 
 
+static func get_mascot_id_for_territory(territory_id: String) -> String:
+	var terr := get_territory_by_id(territory_id)
+	return str(terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+
+
+static func get_mascot_id_for_level(level_num: int) -> String:
+	var terr := get_territory_for_level(level_num)
+	return str(terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+
+
 static func get_treasure_milestones() -> Array[Dictionary]:
 	if not _treasures_cache.is_empty():
 		return _treasures_cache

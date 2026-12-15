@@ -148,7 +148,8 @@ func _run() -> void:
 	var n107 := trail.get_node_for_level(107)
 	_check(n107 != null and n107._chain_badge.visible and n107._rescue_badge.visible, "Level 107 displays both Chain Lock and Rescue indicators from real level data")
 
-	# Verify Preview Popup uses selected theme's rescue mascot (Baby Fire Dragon on fire_ember_valley)
+	# Verify Preview Popup uses Level 107's territory mascot (Magma Turtle on fire_molten_caverns),
+	# even when globally selected gameplay theme is fire_ember_valley
 	n107._btn.emit_signal("pressed")
 	await _wait_frames(3)
 	var modals: Modals = app._modals
@@ -156,7 +157,7 @@ func _run() -> void:
 	var preview_txt := ""
 	for lb in modals.find_children("*", "Label", true, false):
 		preview_txt += (lb as Label).text + " | "
-	_check(preview_txt.contains("Baby Fire Dragon") and preview_txt.contains("Chain Lock"), "Level 107 preview shows selected theme's Baby Fire Dragon + Chain Lock")
+	_check(preview_txt.contains("Magma Turtle") and preview_txt.contains("Chain Lock"), "Level 107 preview shows Molten Caverns' Magma Turtle + Chain Lock")
 	var play_prev_btn := modals.get_top_card().find_child("PreviewPlayLevelButton", true, false) as Button
 	_check(play_prev_btn != null, "Level Preview has PlayLevelButton")
 	play_prev_btn.emit_signal("pressed")

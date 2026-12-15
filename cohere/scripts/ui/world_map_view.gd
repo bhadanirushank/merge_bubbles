@@ -510,6 +510,23 @@ func _populate_drawer(kingdom: String) -> void:
 		prev.modulate = Color.WHITE if unlocked else Color(0.55, 0.58, 0.65, 0.85)
 		hb.add_child(prev)
 
+		var t_mid := str(t.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+		var m_badge := PanelContainer.new()
+		m_badge.name = "DrawerMascotBadge_%s" % tid
+		m_badge.position = Vector2(22, 34)
+		m_badge.size = Vector2(26, 26)
+		m_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.05, 0.14, 0.24, 0.90), accent, 13, 1, 2))
+		prev.add_child(m_badge)
+		var m_port := TextureRect.new()
+		m_port.name = "DrawerMascot_%s" % tid
+		m_port.texture = MascotCatalog.load_portrait_texture(t_mid)
+		m_port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		m_port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		m_port.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m_port.set_meta("mascot_id", t_mid)
+		m_badge.add_child(m_port)
+
 		var tx_col := VBoxContainer.new()
 		tx_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tx_col.alignment = BoxContainer.ALIGNMENT_CENTER

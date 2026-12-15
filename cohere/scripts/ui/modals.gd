@@ -1847,6 +1847,25 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 	terr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	info_col.add_child(terr_lbl)
 
+	var terr_mid := MapCatalog.get_mascot_id_for_level(level_num)
+	var terr_m := MascotCatalog.get_mascot(terr_mid)
+	var terr_m_name := str(terr_m.get("name", "Companion"))
+	var comp_row := HBoxContainer.new()
+	comp_row.add_theme_constant_override("separation", 6)
+	info_col.add_child(comp_row)
+	var comp_ic := TextureRect.new()
+	comp_ic.name = "PreviewCompanionPortrait"
+	comp_ic.custom_minimum_size = Vector2(22, 22)
+	comp_ic.texture = MascotCatalog.load_portrait_texture(terr_mid)
+	comp_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	comp_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	comp_row.add_child(comp_ic)
+	var comp_lbl := UITheme.make_label(terr_m_name, 13, Color("#8DF7FF"), 1)
+	comp_lbl.name = "PreviewCompanionLabel"
+	comp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	comp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	comp_row.add_child(comp_lbl)
+
 	var stats_lbl := UITheme.make_label("Categories: %d  •  Moves: %d" % [int(meta.get("goal", 1)), int(meta.get("moves", 20))], 13, UITheme.COL_OFFWHITE, 1)
 	stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	info_col.add_child(stats_lbl)
@@ -1875,9 +1894,8 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 			cl_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			cl_row.add_child(cl_txt)
 		if has_rescue:
-			var sel_tid := str(gm.call("get_selected_theme")) if gm != null else ThemeCatalog.DEFAULT_THEME_ID
-			var r_mid := MascotCatalog.get_rescue_mascot_id_for_theme(ThemeCatalog.get_theme(sel_tid))
-			var r_name := str(MascotCatalog.get_mascot(r_mid).get("name", "Animal"))
+			var r_mid := terr_mid
+			var r_name := terr_m_name
 			var rs_row := HBoxContainer.new()
 			rs_row.add_theme_constant_override("separation", 8)
 			obj_box.add_child(rs_row)

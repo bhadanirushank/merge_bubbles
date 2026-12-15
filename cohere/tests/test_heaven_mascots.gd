@@ -155,13 +155,19 @@ func _run() -> void:
 	var h_shrine := wmap.find_child("ShrineMascot_heaven", true, false) as MascotDisplay
 	_check(h_shrine != null and h_shrine.get_current_mascot_id() == "mascot_heaven_bunny", "WorldMapView Heaven Shrine displays Angel Bunny")
 
-	gm.call("select_theme", "heaven_golden_gates")
-	main.call("show_kingdom_trail", "heaven", 46)
+	# Progression inside Golden Gates territory (level 80, heaven_golden_gates) assigns Baby Pegasus even if selected theme differs
+	var gg_terr := MapCatalog.get_territory_by_id("heaven_golden_gates")
+	var gg_lvl := int(gg_terr["start_level"])
+	var prev_idx: int = int(gm.get("state").get("current_level_index", 0))
+	gm.get("state")["current_level_index"] = gg_lvl - 1
+	gm.call("select_theme", "heaven_celestial_lotus")
+	main.call("show_kingdom_trail", "heaven", gg_lvl)
 	await _wait_seconds(0.06)
 	var kt: KingdomTrailView = main._kingdom_trail_view
 	var comp := kt.find_child("TrailCompanionMascot", true, false) as MascotDisplay
 	_check(comp != null and comp.get_current_mascot_id() == "mascot_heaven_pegasus",
-		"KingdomTrailView displays active Heaven mascot (%s)" % (comp.get_current_mascot_id() if comp != null else "null"))
+		"KingdomTrailView displays Golden Gates Baby Pegasus (%s)" % (comp.get_current_mascot_id() if comp != null else "null"))
+	gm.get("state")["current_level_index"] = prev_idx
 
 	# Animal Rescue entity hosting Heaven mascot
 	for tid_r in expected_heaven.keys():

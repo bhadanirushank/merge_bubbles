@@ -169,18 +169,22 @@ func _run() -> void:
 		_check(cameo != null and cameo_ic != null and cameo_ic.texture != null, "Gallery cameo rendered for %s" % tid_g)
 	modals.close_all()
 
-	# Adventure Map trail companion across all 4 Batch 2 animals + Rescue
+	# Adventure Map trail companion across all 4 Batch 2 territories + Rescue (independent of global selected_theme)
+	var orig_lvl_idx: int = int(gm.get("state").get("current_level_index", 0))
+	gm.call("select_theme", "ocean_coral_lagoon")
 	for pair_kt in [
 		["heaven_moon_palace", "mascot_heaven_moonlight_kitten"],
 		["heaven_rainbow_sanctuary", "mascot_heaven_rainbow_peacock"],
 		["heaven_divine_sanctuary", "mascot_heaven_golden_deer"],
 		["heaven_eternal_paradise", "mascot_heaven_celestial_griffin"],
 	]:
-		gm.call("select_theme", str(pair_kt[0]))
-		main.call("show_kingdom_trail", "heaven", 46)
+		var t_meta := MapCatalog.get_territory_by_id(str(pair_kt[0]))
+		var t_lvl := int(t_meta["start_level"])
+		gm.get("state")["current_level_index"] = t_lvl - 1
+		main.call("show_kingdom_trail", "heaven", t_lvl)
 		await _wait_seconds(0.05)
 		var comp := (main._kingdom_trail_view as KingdomTrailView).find_child("TrailCompanionMascot", true, false) as MascotDisplay
-		_check(comp != null and comp.get_current_mascot_id() == str(pair_kt[1]), "KingdomTrail companion shows %s" % pair_kt[1])
+		_check(comp != null and comp.get_current_mascot_id() == str(pair_kt[1]), "KingdomTrail companion at %s (Lvl %d) shows %s" % [pair_kt[0], t_lvl, pair_kt[1]])
 
 		var rent := RescueBubbleEntity.new()
 		main.add_child(rent)
@@ -188,6 +192,7 @@ func _run() -> void:
 		var r_disp := rent.find_child("TrappedMascotDisplay", true, false) as MascotDisplay
 		_check(r_disp != null and r_disp.get_current_mascot_id() == str(pair_kt[1]), "RescueBubbleEntity hosts %s" % pair_kt[1])
 		rent.queue_free()
+	gm.get("state")["current_level_index"] = orig_lvl_idx
 
 	# Persistence
 	gm.call("select_theme", "heaven_eternal_paradise")

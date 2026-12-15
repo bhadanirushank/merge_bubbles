@@ -57,6 +57,11 @@ var _travel_from_lvl: int = -1
 var _travel_to_lvl: int = -1
 var _travel_t: float = 0.0
 var _travel_duration: float = 1.15
+var _travel_cross_territory: bool = false
+var _travel_boundary_t: float = 0.48
+var _travel_swapped: bool = false
+var _travel_from_terr: Dictionary = {}
+var _travel_to_terr: Dictionary = {}
 var _pending_celebration_lvl: int = -1
 var _celeb_hide_current_until_done: bool = false
 var _celeb_sequence_id: int = 0
@@ -103,6 +108,10 @@ func open_with_state(kingdom_filter: String = "all", focus_level: int = -1, cele
 	var target_lvl := focus_level if focus_level >= 1 else cur_lvl
 	if eff_celeb_lvl >= 1:
 		target_lvl = eff_celeb_lvl
+		_pending_celebration_lvl = eff_celeb_lvl
+		var was_rep := bool(pend.get("was_replay", eff_celeb_lvl < cur_lvl))
+		var nxt := int(pend.get("next_level", cur_lvl))
+		_celeb_hide_current_until_done = (not was_rep and nxt > eff_celeb_lvl)
 	elif _gm != null:
 		var m_state: Dictionary = _gm.call("get_map_state")
 		if focus_level < 1 and int(m_state.get("last_scroll_level", 0)) >= 1:
@@ -606,30 +615,79 @@ func _center_visible_level() -> int:
 	return _get_current_level_num()
 
 
-func _sync_companion_identity() -> void:
+func _has_level_in_segments(level_num: int) -> bool:
+	for seg in _segments:
+		if level_num >= int(seg["start_level"]) and level_num <= int(seg["end_level"]):
+			return true
+	return false
+
+
+func _companion_target_level_num() -> int:
+	if _travel_active:
+		if _travel_cross_territory and not _travel_swapped:
+			return _travel_from_lvl
+		return _travel_to_lvl if _travel_to_lvl >= 1 else _get_current_level_num()
+	if _pending_celebration_lvl >= 1 and _celeb_hide_current_until_done:
+		return _pending_celebration_lvl
+	return _get_current_level_num()
+
+
+func _sync_companion_identity(override_mid: String = "") -> void:
 	if _companion == null:
 		return
-	var sel_tid := str(_gm.call("get_selected_theme")) if _gm != null else ThemeCatalog.DEFAULT_THEME_ID
-	var mid := ThemeCatalog.get_mascot_id_for_theme(sel_tid)
+	var mid := override_mid
+	if mid == "":
+		mid = MapCatalog.get_mascot_id_for_level(_companion_target_level_num())
 	if _companion.get_current_mascot_id() != mid or _companion.get_active_child_sprite_count() == 0:
 		_companion.configure(mid, "idle", Vector2(70, 70), true)
+	_companion.pivot_offset = Vector2(35, 35)
 
 
 func _cancel_celebration_sequence() -> void:
 	_celeb_sequence_id += 1
 	_travel_active = false
+	_travel_cross_territory = false
+	_travel_swapped = false
 	_celeb_hide_current_until_done = false
 	_pending_celebration_lvl = -1
+	if _companion != null:
+		_companion.scale = Vector2.ONE
+		_companion.modulate = Color.WHITE
+		_sync_companion_identity()
+		_companion.play_state(&"Idle")
 
 
-func _start_companion_travel(from_lvl: int, to_lvl: int, duration_sec: float = 1.15) -> void:
+func _start_companion_travel(from_lvl: int, to_lvl: int, duration_sec: float = 1.15, cross_territory: bool = false, from_terr: Dictionary = {}, to_terr: Dictionary = {}) -> void:
 	_travel_active = true
 	_travel_from_lvl = from_lvl
 	_travel_to_lvl = to_lvl
 	_travel_t = 0.0
 	_travel_duration = maxf(duration_sec, 0.35)
+	_travel_cross_territory = cross_territory
+	_travel_boundary_t = 0.48
+	_travel_swapped = false
+	_travel_from_terr = from_terr
+	_travel_to_terr = to_terr
 	if _companion != null:
+		_companion.scale = Vector2.ONE
+		_companion.modulate = Color.WHITE
+		_sync_companion_identity()
 		_companion.play_state(&"Celebrate")
+
+
+func _spawn_territory_handoff_fx(screen_center: Vector2, from_terr: Dictionary, to_terr: Dictionary) -> void:
+	if _fx == null:
+		return
+	var prev_k := ParticleManager.active_kingdom
+	var k_out := str(from_terr.get("kingdom", "ocean"))
+	var k_in := str(to_terr.get("kingdom", "ocean"))
+	var col_out: Color = from_terr.get("glow", Color("#42D9D0"))
+	var col_in: Color = to_terr.get("glow", Color("#FFD17A"))
+	ParticleManager.set_active_kingdom(k_out)
+	_fx.spawn_sparkle_burst(screen_center, col_out, 14)
+	ParticleManager.set_active_kingdom(k_in)
+	_fx.spawn_sparkle_burst(screen_center, col_in, 18)
+	ParticleManager.set_active_kingdom(prev_k)
 
 
 func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: int) -> void:
@@ -644,11 +702,17 @@ func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: i
 	var is_finale := bool(pend.get("is_finale", completed_lvl >= MapCatalog.TOTAL_CAMPAIGN_LEVELS))
 	var comp_terr := MapCatalog.get_territory_for_level(completed_lvl)
 	var next_terr := MapCatalog.get_territory_for_level(next_lvl)
+	var comp_mid := str(comp_terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+	var next_mid := str(next_terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+	var cross_territory := (not was_replay and next_lvl > completed_lvl and (str(comp_terr.get("id", "")) != str(next_terr.get("id", "")) or comp_mid != next_mid))
 	var glow_col: Color = comp_terr.get("glow", Color("#42D9D0"))
 
 	# During initial advance animation, pause beacon on next node until mascot arrives
 	_celeb_hide_current_until_done = (not was_replay and next_lvl > completed_lvl)
+	_sync_companion_identity(comp_mid if _celeb_hide_current_until_done else "")
 	_sync_visible()
+	if _companion != null:
+		_companion.play_state(&"Celebrate")
 
 	# Stage 1 (0.12s): Completed platform illumination + stars pop + burst particles
 	get_tree().create_timer(0.12).timeout.connect(func() -> void:
@@ -662,6 +726,8 @@ func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: i
 				ParticleManager.set_active_kingdom(str(comp_terr.get("kingdom", "ocean")))
 				_fx.spawn_sparkle_burst(comp_node.position + MapLevelNode.NODE_SIZE * 0.5, glow_col, 16)
 				ParticleManager.set_active_kingdom(prev_k)
+		if _companion != null:
+			_companion.play_state(&"Celebrate")
 		var am := get_node_or_null("/root/AudioManager")
 		if am != null:
 			am.call("play_sfx", "streak")
@@ -670,12 +736,12 @@ func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: i
 			_show_territory_transition_banner(comp_terr, next_terr, t_prog, is_finale)
 	)
 
-	# Stage 2 (0.72s): Illuminate path & smoothly travel mascot along Bezier trail to next node
+	# Stage 2 (0.72s): Illuminate path & smoothly travel mascot (and hand off across territory boundaries)
 	if not was_replay and next_lvl > completed_lvl:
 		get_tree().create_timer(0.72).timeout.connect(func() -> void:
 			if not is_instance_valid(self) or _celeb_sequence_id != my_seq:
 				return
-			_start_companion_travel(completed_lvl, next_lvl, 1.15)
+			_start_companion_travel(completed_lvl, next_lvl, 1.55 if cross_territory else 1.15, cross_territory, comp_terr, next_terr)
 		)
 	else:
 		get_tree().create_timer(0.85).timeout.connect(func() -> void:
@@ -683,7 +749,10 @@ func _start_completion_sequence(completed_lvl: int, pend: Dictionary, cur_lvl: i
 				return
 			_celeb_hide_current_until_done = false
 			_pending_celebration_lvl = -1
+			_sync_companion_identity()
 			_sync_visible()
+			if _companion != null:
+				_companion.play_state(&"Idle")
 		)
 
 
@@ -818,8 +887,6 @@ func _sync_visible() -> void:
 
 	# Collect visible playable levels and treasure milestones across visible segments only
 	var cur_lvl := _get_current_level_num()
-	var sel_tid := str(_gm.call("get_selected_theme")) if _gm != null else ThemeCatalog.DEFAULT_THEME_ID
-	var rescue_mid := MascotCatalog.get_rescue_mascot_id_for_theme(ThemeCatalog.get_theme(sel_tid))
 
 	var vis_nodes_data: Array[Dictionary] = []
 	var vis_treasures_data: Array[Dictionary] = []
@@ -874,7 +941,9 @@ func _sync_visible() -> void:
 			var sp: Vector2 = d["pos"]
 			ln.visible = true
 			ln.position = sp - MapLevelNode.NODE_SIZE * 0.5
-			ln.bind_level(d["meta"], d["terr"], bool(d["unlocked"]), bool(d["completed"]), bool(d["current"]), rescue_mid, int(d.get("stars", 0)))
+			var node_terr: Dictionary = d["terr"]
+			var node_rescue_mid := str(node_terr.get("mascot_id", MascotCatalog.DEFAULT_MASCOT_ID))
+			ln.bind_level(d["meta"], node_terr, bool(d["unlocked"]), bool(d["completed"]), bool(d["current"]), node_rescue_mid, int(d.get("stars", 0)))
 		else:
 			ln.visible = false
 
@@ -894,28 +963,34 @@ func _sync_visible() -> void:
 	if _path_canvas != null:
 		_path_canvas.set_path_nodes(vis_nodes_data)
 
-	# Companion mascot anchored on trail beside current pedestal (or completed pedestal during celebrate hold)
+	# Companion mascot anchored on trail beside current progression level (only when in active trail segments)
 	if _companion != null:
-		var anchor_lvl := _pending_celebration_lvl if (_pending_celebration_lvl >= 1 and _celeb_hide_current_until_done and not _travel_active) else cur_lvl
-		var comp_world := _get_level_world_pos(anchor_lvl)
-		var lift_h := 0.0
-		if _travel_active:
-			var p0 := _get_level_world_pos(_travel_from_lvl)
-			var p1 := _get_level_world_pos(_travel_to_lvl)
-			comp_world = _eval_species_travel_pos(p0, p1, _travel_t)
-			lift_h = clampf((p0.lerp(p1, _travel_t).y - comp_world.y), 0.0, 32.0)
-		var comp_screen_y := comp_world.y - _scroll_y
-		if comp_screen_y >= -90.0 and comp_screen_y <= vis.y + 90.0:
-			_companion.visible = true
-			var side_dx := -94.0 if comp_world.x >= vis.x * 0.50 else 28.0
-			var cpos := Vector2(clampf(comp_world.x + side_dx, 8.0, vis.x - 78.0), comp_screen_y - 46.0)
-			_companion.position = cpos
-			if _companion_shadow != null:
-				_companion_shadow.visible = true
-				var sh_scale := clampf(1.0 - lift_h / 45.0, 0.55, 1.0)
-				_companion_shadow.scale = Vector2(sh_scale, sh_scale)
-				_companion_shadow.modulate.a = 0.85 * sh_scale
-				_companion_shadow.position = Vector2(cpos.x + 8.0, comp_screen_y + 16.0)
+		var anchor_lvl := _companion_target_level_num()
+		var seg_visible := _has_level_in_segments(anchor_lvl)
+		if seg_visible:
+			var comp_world := _get_level_world_pos(anchor_lvl)
+			var lift_h := 0.0
+			if _travel_active:
+				var p0 := _get_level_world_pos(_travel_from_lvl)
+				var p1 := _get_level_world_pos(_travel_to_lvl)
+				comp_world = _eval_species_travel_pos(p0, p1, _travel_t)
+				lift_h = clampf((p0.lerp(p1, _travel_t).y - comp_world.y), 0.0, 32.0)
+			var comp_screen_y := comp_world.y - _scroll_y
+			if comp_screen_y >= -90.0 and comp_screen_y <= vis.y + 90.0:
+				_companion.visible = true
+				var side_dx := -94.0 if comp_world.x >= vis.x * 0.50 else 28.0
+				var cpos := Vector2(clampf(comp_world.x + side_dx, 8.0, vis.x - 78.0), comp_screen_y - 46.0)
+				_companion.position = cpos
+				if _companion_shadow != null:
+					_companion_shadow.visible = true
+					var sh_scale := clampf(1.0 - lift_h / 45.0, 0.55, 1.0)
+					_companion_shadow.scale = Vector2(sh_scale, sh_scale)
+					_companion_shadow.modulate.a = 0.85 * sh_scale * _companion.modulate.a
+					_companion_shadow.position = Vector2(cpos.x + 8.0, comp_screen_y + 16.0)
+			else:
+				_companion.visible = false
+				if _companion_shadow != null:
+					_companion_shadow.visible = false
 		else:
 			_companion.visible = false
 			if _companion_shadow != null:
@@ -956,18 +1031,68 @@ func _process(delta: float) -> void:
 		return
 	if _travel_active:
 		_travel_t += delta / maxf(_travel_duration, 0.35)
+		var p0 := _get_level_world_pos(_travel_from_lvl)
+		var p1 := _get_level_world_pos(_travel_to_lvl)
+		var cur_world := _eval_species_travel_pos(p0, p1, clampf(_travel_t, 0.0, 1.0))
+		if _travel_cross_territory and _companion != null:
+			var fade_start := _travel_boundary_t - 0.13
+			var emerge_end := _travel_boundary_t + 0.16
+			if _travel_t < _travel_boundary_t:
+				if _travel_t > fade_start:
+					var f_out := clampf((_travel_t - fade_start) / 0.13, 0.0, 1.0)
+					_companion.modulate = Color(1.0, 1.0, 1.0, 1.0 - f_out)
+					var sc := lerpf(1.0, 0.52, f_out)
+					_companion.scale = Vector2(sc, sc)
+			else:
+				if not _travel_swapped:
+					_travel_swapped = true
+					var vis := _get_vp_size()
+					var side_dx := -94.0 if cur_world.x >= vis.x * 0.50 else 28.0
+					var burst_center := Vector2(clampf(cur_world.x + side_dx, 8.0, vis.x - 78.0), cur_world.y - _scroll_y - 46.0) + Vector2(35.0, 35.0)
+					_spawn_territory_handoff_fx(burst_center, _travel_from_terr, _travel_to_terr)
+					var am_b := get_node_or_null("/root/AudioManager")
+					if am_b != null:
+						am_b.call("play_sfx", "unlock")
+					var next_mid := str(_travel_to_terr.get("mascot_id", MapCatalog.get_mascot_id_for_level(_travel_to_lvl)))
+					_sync_companion_identity(next_mid)
+					_companion.play_state(&"Celebrate")
+				if _travel_t < emerge_end:
+					var f_in := clampf((_travel_t - _travel_boundary_t) / 0.16, 0.0, 1.0)
+					_companion.modulate = Color(1.0, 1.0, 1.0, f_in)
+					var sc_in := lerpf(0.52, 1.08, sin(f_in * PI * 0.5)) if f_in < 0.7 else lerpf(1.08, 1.0, (f_in - 0.7) / 0.3)
+					_companion.scale = Vector2(sc_in, sc_in)
+				else:
+					_companion.modulate = Color.WHITE
+					_companion.scale = Vector2.ONE
 		if _travel_t >= 1.0:
+			var arr_seq := _celeb_sequence_id
+			var arr_terr := _travel_to_terr if _travel_cross_territory else MapCatalog.get_territory_for_level(_travel_to_lvl)
 			_travel_active = false
 			_travel_t = 1.0
+			_travel_cross_territory = false
+			_travel_swapped = false
 			_celeb_hide_current_until_done = false
 			_pending_celebration_lvl = -1
 			if _companion != null:
+				_companion.scale = Vector2.ONE
+				_companion.modulate = Color.WHITE
+				_sync_companion_identity()
 				_companion.play_state(&"Celebrate")
+				if _fx != null:
+					var arr_node := get_node_for_level(_travel_to_lvl)
+					if arr_node != null:
+						var prev_ka := ParticleManager.active_kingdom
+						ParticleManager.set_active_kingdom(str(arr_terr.get("kingdom", "ocean")))
+						_fx.spawn_sparkle_burst(arr_node.position + MapLevelNode.NODE_SIZE * 0.5, arr_terr.get("glow", Color("#42D9D0")), 12)
+						ParticleManager.set_active_kingdom(prev_ka)
+				get_tree().create_timer(0.70).timeout.connect(func() -> void:
+					if not is_instance_valid(self) or _celeb_sequence_id != arr_seq or _travel_active:
+						return
+					if _companion != null:
+						_companion.play_state(&"Idle")
+				)
 		else:
 			# Smoothly glide camera alongside moving mascot along the trail
-			var p0 := _get_level_world_pos(_travel_from_lvl)
-			var p1 := _get_level_world_pos(_travel_to_lvl)
-			var cur_world := _eval_species_travel_pos(p0, p1, _travel_t)
 			var vp_h := _get_vp_size().y
 			var desired := clampf(cur_world.y - vp_h * 0.52, 0.0, _max_scroll())
 			_scroll_y = lerpf(_scroll_y, desired, clampf(delta * 5.2, 0.0, 1.0))

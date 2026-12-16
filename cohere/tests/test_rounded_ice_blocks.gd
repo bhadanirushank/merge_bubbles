@@ -85,25 +85,25 @@ func _run() -> void:
 	# 1. Strict theme scoping across all 30 themes
 	var all_t := ThemeCatalog.all_themes()
 	_check(all_t.size() == 30, "All 30 Elemental Kingdom themes present")
-	var other_ice := [
-		"ice_crystal_woods", "ice_frozen_falls", "ice_glacier_palace",
+	var all_ice := [
+		"ice_frost_valley", "ice_crystal_woods", "ice_frozen_falls", "ice_glacier_palace",
 		"ice_aurora_lake", "ice_winter_bloom", "ice_frost_dragon", "ice_eternal_winter"
 	]
 	for t in all_t:
 		var tid := str(t["id"])
 		var prof := WordObjectProfile.for_theme(tid)
-		if tid == "ice_frost_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Frost Valley uses rounded_ice_block profile")
-		elif tid == "fire_ember_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley keeps molten_stone profile")
+		if tid.begins_with("ice_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Ice theme '%s' uses rounded_ice_block profile" % tid)
+		elif tid.begins_with("fire_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Fire theme '%s' uses molten_stone profile" % tid)
 		elif tid == "ocean_coral_lagoon":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon keeps ocean_pearl profile")
 		elif tid.begins_with("heaven_"):
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MAGICAL_CLOUD, "Heaven theme '%s' uses magical_cloud profile" % tid)
 		else:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb" % tid)
-	for oid in other_ice:
-		_check(WordObjectProfile.profile_id_for_theme(oid) == WordObjectProfile.PROFILE_GLASS_ORB, "Other Ice theme '%s' remains glass_orb until approved" % oid)
+	for iid in all_ice:
+		_check(WordObjectProfile.profile_id_for_theme(iid) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Ice theme '%s' uses rounded_ice_block" % iid)
 	_check(WordObjectProfile.profile_id_for_theme("neon_haze") == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Legacy neon_haze alias resolves cleanly to rounded_ice_block")
 
 	# 2. Baked artwork & audio assets inventory
@@ -378,14 +378,20 @@ func _run() -> void:
 			_check((ch2 as BubbleEntity).get_appearance_profile() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Reloaded game spawns Frost Valley Rounded Ice Blocks")
 			break
 
-	# Switching away from Frost Valley frees ice textures/audio & reverts cleanly
+	# Switching within Ice Kingdom preserves rounded_ice_block; switching to Ocean non-pearl theme releases ice textures/audio cleanly
 	root.size = Vector2i(540, 960)
 	gm.call("select_theme", "ice_crystal_woods")
+	await _wait_seconds(0.15)
+	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Crystal Woods preserves rounded_ice_block profile")
+	_check(WordObjectProfile.is_rounded_ice_block_active(), "Rounded ice profile stays active on Crystal Woods")
+	_check(bool(am.call("is_ice_sound_profile_active")), "AudioManager keeps ice sound profile on Crystal Woods")
+
+	gm.call("select_theme", "ocean_lost_atlantis")
 	await _wait_seconds(0.25)
-	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_GLASS_ORB, "Crystal Woods uses glass_orb profile")
-	_check(not WordObjectProfile.is_rounded_ice_block_active(), "Rounded ice profile deactivated on Crystal Woods")
+	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_GLASS_ORB, "Lost Atlantis uses glass_orb profile")
+	_check(not WordObjectProfile.is_rounded_ice_block_active(), "Rounded ice profile deactivated on Lost Atlantis")
 	_check(not bool(am.call("is_ice_sound_profile_active")), "AudioManager reverted to standard sound profile")
-	_check(not bool(am.call("has_ice_stream", "ice_shatter")), "Ice audio streams released on switching away from Frost Valley")
+	_check(not bool(am.call("has_ice_stream", "ice_shatter")), "Ice audio streams released on switching away from Ice Kingdom")
 
 	main2.queue_free()
 	await _wait_seconds(0.1)

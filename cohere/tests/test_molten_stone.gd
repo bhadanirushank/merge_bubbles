@@ -41,12 +41,12 @@ func _run() -> void:
 	for t in all_t:
 		var tid: String = str(t["id"])
 		var prof: Dictionary = WordObjectProfile.for_theme(tid)
-		if tid == "fire_ember_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley uses molten_stone profile")
+		if tid.begins_with("fire_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Fire theme '%s' uses molten_stone profile" % tid)
 		elif tid == "ocean_coral_lagoon":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon uses ocean_pearl profile")
-		elif tid == "ice_frost_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Frost Valley uses rounded_ice_block profile")
+		elif tid.begins_with("ice_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Ice theme '%s' uses rounded_ice_block profile" % tid)
 		elif tid.begins_with("heaven_"):
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MAGICAL_CLOUD, "Heaven theme '%s' uses magical_cloud profile" % tid)
 		else:
@@ -149,10 +149,10 @@ func _run() -> void:
 		var re0 := rem_ents[0] as BubbleEntity
 		_check(re0.get_appearance_profile() == WordObjectProfile.PROFILE_GLASS_ORB, "Active stones cleanly revert to glass_orb on Lost Atlantis switch")
 
-	# Switch to another Fire theme -> stays glass_orb cleanly until user approves expansion
+	# Switch to another Fire theme -> keeps molten_stone across all Fire Kingdom themes
 	gm.call("select_theme", "fire_molten_caverns")
 	await _wait_seconds(0.05)
-	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_GLASS_ORB, "Molten Caverns stays glass_orb pending prototype approval")
+	_check(WordObjectProfile.get_active_profile_id() == WordObjectProfile.PROFILE_MOLTEN_STONE, "Molten Caverns uses molten_stone across Fire Kingdom")
 
 	main.queue_free()
 	await _wait_seconds(0.05)

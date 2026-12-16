@@ -52,14 +52,14 @@ static var _glass_shader: Shader = null
 
 
 static func profile_id_for_theme(theme_id: String) -> String:
-	# Molten Stone for Ember Valley; Ocean Pearls for Coral Lagoon;
-	# Rounded Ice Blocks for Frost Valley; Magical Clouds across Heaven Kingdom.
+	# Molten Stone across Fire Kingdom; Ocean Pearls for Coral Lagoon;
+	# Rounded Ice Blocks across Ice Kingdom; Magical Clouds across Heaven Kingdom.
 	var canonical := ThemeCatalog.migrate_theme_id(theme_id)
-	if canonical == "fire_ember_valley":
+	if canonical.begins_with("fire_"):
 		return PROFILE_MOLTEN_STONE
 	if canonical == "ocean_coral_lagoon":
 		return PROFILE_OCEAN_PEARL
-	if canonical == "ice_frost_valley":
+	if canonical.begins_with("ice_"):
 		return PROFILE_ROUNDED_ICE_BLOCK
 	if canonical.begins_with("heaven_"):
 		return PROFILE_MAGICAL_CLOUD

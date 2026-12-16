@@ -250,7 +250,7 @@ func _apply_theme(theme_id: String) -> void:
 
 	UITheme.set_active_kingdom(kingdom)
 	BubbleEntity.active_kingdom_id = k_idx
-	BubbleEntity.active_ember_boost = 1.0 if is_ember else 0.0
+	BubbleEntity.active_ember_boost = 1.0 if kingdom == "fire" else 0.0
 	BubbleEntity.active_profile_id = WordObjectProfile.activate_for_theme(tid)
 	ParticleManager.set_active_kingdom(kingdom)
 	var am_prof := get_node_or_null("/root/AudioManager")

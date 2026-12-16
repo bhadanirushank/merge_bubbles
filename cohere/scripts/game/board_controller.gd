@@ -128,6 +128,19 @@ func start_level(index: int) -> void:
 			node.queue_free()
 	_entities.clear()
 
+	# Sync object appearance and audio profiles to the active GameManager theme so direct
+	# board starts/restarts cannot fall back to glass_orb when a kingdom theme is active.
+	var gm_prof := get_node_or_null("/root/GameManager")
+	if gm_prof != null and gm_prof.has_method("get_selected_theme"):
+		var active_t: Dictionary = ThemeCatalog.get_theme(str(gm_prof.call("get_selected_theme")))
+		var active_tid: String = str(active_t.get("id", ThemeCatalog.DEFAULT_THEME_ID))
+		var active_kingdom: String = str(active_t.get("kingdom", "ocean"))
+		BubbleEntity.active_kingdom_id = int(active_t.get("kingdom_index", 0))
+		BubbleEntity.active_ember_boost = 1.0 if active_kingdom == "fire" else 0.0
+		BubbleEntity.active_profile_id = WordObjectProfile.activate_for_theme(active_tid)
+		if am_rst != null and am_rst.has_method("set_sound_profile"):
+			am_rst.call("set_sound_profile", BubbleEntity.active_profile_id)
+
 	var level: Dictionary = LevelRepository.get_level(index)
 	_rng.seed = int(level.get("seed", index * 97 + 13))
 	_reset_shape_bags(int(_rng.seed), index)

@@ -42,10 +42,10 @@ func _run() -> void:
 		var prof: Dictionary = WordObjectProfile.for_theme(tid)
 		if tid == "ocean_coral_lagoon":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon uses ocean_pearl profile")
-		elif tid == "fire_ember_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley keeps molten_stone profile")
-		elif tid == "ice_frost_valley":
-			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Frost Valley uses rounded_ice_block profile")
+		elif tid.begins_with("fire_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Fire theme '%s' uses molten_stone profile" % tid)
+		elif tid.begins_with("ice_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK, "Ice theme '%s' uses rounded_ice_block profile" % tid)
 		elif tid.begins_with("heaven_"):
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MAGICAL_CLOUD, "Heaven theme '%s' uses magical_cloud profile" % tid)
 		else:

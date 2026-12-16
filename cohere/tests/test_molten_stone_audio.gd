@@ -203,11 +203,15 @@ func _run() -> void:
 	_check(int(am.call("get_play_count", "stone_shatter")) >= 1, "Final volcanic stone_shatter synchronized at break")
 	_check(int(am.call("get_play_count", "stone_debris_fall")) >= 1, "Falling rock debris audio played after shatter")
 
-	# Other kingdoms remain unchanged & releasing stone audio frees cache
+	# Other Fire Kingdom themes keep molten_stone audio; Ocean non-pearl theme releases stone audio cleanly
 	gm.call("select_theme", "fire_molten_caverns")
 	await _wait_seconds(0.15)
-	_check(not bool(am.call("is_stone_sound_profile_active")), "Molten Caverns reverts to default sound profile")
-	_check(not bool(am.call("has_stone_stream", "stone_shatter")), "Stone SFX cache freed cleanly when leaving Ember Valley")
+	_check(bool(am.call("is_stone_sound_profile_active")), "Molten Caverns preserves molten_stone sound profile across Fire Kingdom")
+
+	gm.call("select_theme", "ocean_lost_atlantis")
+	await _wait_seconds(0.15)
+	_check(not bool(am.call("is_stone_sound_profile_active")), "Lost Atlantis reverts to default sound profile")
+	_check(not bool(am.call("has_stone_stream", "stone_shatter")), "Stone SFX cache freed cleanly when leaving Fire Kingdom")
 
 	gm.call("select_theme", "ice_frost_valley")
 	await _wait_seconds(0.15)

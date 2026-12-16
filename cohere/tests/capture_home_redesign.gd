@@ -34,7 +34,8 @@ func _set_viewport_res(w: int, h: int) -> void:
 
 
 func _run() -> void:
-	var out_dir := ProjectSettings.globalize_path("res://../reports/home_level_cta_refine/frames")
+	var env_dir := OS.get_environment("HOME_CAP_OUT")
+	var out_dir := env_dir if env_dir != "" else ProjectSettings.globalize_path("res://../reports/home_level_cta_refine/frames")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var sm := root.get_node_or_null("/root/SaveManager")

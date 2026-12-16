@@ -76,9 +76,11 @@ func _run() -> void:
 	var home := main.get_node("UILayer/HomeView") as HomeView
 	_check(home != null and home.visible, "HomeView mounted cleanly")
 
-	# Removal checks: Explorer Hub & Leaderboard must be absent
+	# Removal checks: Explorer Hub, Leaderboard, HeroSanctuaryHalo ring & DecorOrb bubbles must be absent
 	_check(home.find_child("ProfileButton", true, false) == null, "ProfileButton (Explorer Hub) cleanly removed")
 	_check(home.find_child("LeaderboardButton", true, false) == null, "LeaderboardButton cleanly removed")
+	_check(home.find_child("HeroSanctuaryHalo", true, false) == null, "HeroSanctuaryHalo circle/ring cleanly removed")
+	_check(home.find_child("DecorOrb_1", true, false) == null and home.find_child("DecorOrb_2", true, false) == null and home.find_child("DecorOrb_3", true, false) == null, "Decorative Home floating bubbles cleanly removed")
 
 	# Preserved Home node inventory
 	var hearts := home.find_child("HeartsPillButton", true, false) as BaseButton
@@ -124,7 +126,7 @@ func _run() -> void:
 	_check(play.text == "Level 2350", "Play CTA updates dynamically to Level 2350")
 	_check((home.get("_hearts_timer_lbl") as Label).text == "Full", "Hearts timer displays Full at max hearts")
 
-	# Kingdom switches (Ocean, Fire, Ice, Heaven) sync HeroMascotDisplay & Sanctuary halo
+	# Kingdom switches (Ocean, Fire, Ice, Heaven) sync HeroMascotDisplay cleanly with no halo/orbs
 	var kingdoms := [
 		["ocean_coral_lagoon", "ocean", "mascot_ocean_octopus", 0],
 		["fire_ember_valley", "fire", "mascot_fire_dragon", 1],
@@ -137,8 +139,8 @@ func _run() -> void:
 		await _wait_frames(3)
 		_check(str(home.get("_active_kingdom")) == str(kspec[1]), "Active kingdom updated to %s" % kspec[1])
 		_check(hero.get_current_mascot_id() == str(kspec[2]), "Hero mascot updated to %s" % kspec[2])
-		var halo := home.get("_sanctuary_halo") as ColorRect
-		_check(int((halo.material as ShaderMaterial).get_shader_parameter("kingdom_id")) == int(kspec[3]), "Sanctuary halo shader kingdom_id == %d" % kspec[3])
+		_check(home.find_child("HeroSanctuaryHalo", true, false) == null, "No sanctuary ring recreated in %s" % kspec[1])
+		_check(home.find_child("DecorOrb_1", true, false) == null and home.find_child("DecorOrb_2", true, false) == null and home.find_child("DecorOrb_3", true, false) == null, "No floating Home bubbles recreated in %s" % kspec[1])
 
 	# Multi-viewport responsive balance, non-overlap & hierarchy dominance check
 	for vp_sz in [Vector2i(390, 844), Vector2i(540, 960), Vector2i(800, 1280)]:

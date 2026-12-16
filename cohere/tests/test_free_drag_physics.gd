@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Comprehensive automated QA for:
-## 1. Smooth continuous 3-bubble decorative animation (>=15s, independent periods/phases, zero resets)
+## 1. Clean HomeView mascot stage verification (circle ring & floating bubble overlays removed)
 ## 2. Immediate support removal (Copper scenario: Bronze/upper chain falls WHILE Copper is still held)
 ## 3. Free empty-space release (Bronze scenario: left/center/right top releases fall & settle naturally)
 ## 4. >=50 randomized empty-space releases + >=50 support-removal chains
@@ -70,58 +70,13 @@ func _run() -> void:
 	var home: HomeView = main.get_node("UILayer/HomeView") as HomeView
 
 	# =====================================================================
-	# 1. Decorative 3-Bubble Continuous Animation (>=15.5s rendered simulation)
+	# 1. Clean HomeView Stage (decorative ring & floating bubbles removed)
 	# =====================================================================
 	main.call("show_home")
 	await _wait_frames(3)
-	var orbs: Array = home.get("_ambient_orbs")
-	_check(orbs.size() == 3, "HomeView must animate exactly 3 decorative bubbles (got %d)" % orbs.size())
-
-	var periods: Array[float] = []
-	var phases: Array[float] = []
-	var prev_pos: Array[Vector2] = []
-	var min_pos: Array[Vector2] = []
-	var max_pos: Array[Vector2] = []
-	var max_jump := 0.0
-	var vel_signs: Array[int] = [0, 0, 0]
-	for i in orbs.size():
-		var item: Dictionary = orbs[i]
-		var n: Control = item["node"]
-		periods.append(float(item.get("period", 0.0)))
-		phases.append(float(item.get("phase", 0.0)))
-		prev_pos.append(n.position)
-		min_pos.append(n.position)
-		max_pos.append(n.position)
-
-	_check(periods.size() == 3 and not is_equal_approx(periods[0], periods[1]) and not is_equal_approx(periods[1], periods[2]) and not is_equal_approx(periods[0], periods[2]),
-		"All 3 decorative bubbles must use independent periods: %s" % str(periods))
-	_check(not is_equal_approx(phases[0], phases[1]) and not is_equal_approx(phases[1], phases[2]),
-		"All 3 decorative bubbles must use distinct phases: %s" % str(phases))
-
-	# Simulate 15.5s (465 steps at dt=1/30) directly driving _process with real delta
-	var max_y_delta_mismatch := 0
-	for frame_idx in 465:
-		home.call("_process", 1.0 / 30.0)
-		var dirs: Array[int] = []
-		for i in orbs.size():
-			var n: Control = (orbs[i] as Dictionary)["node"]
-			var p: Vector2 = n.position
-			var d: float = p.distance_to(prev_pos[i])
-			if d > max_jump:
-				max_jump = d
-			min_pos[i] = Vector2(minf(min_pos[i].x, p.x), minf(min_pos[i].y, p.y))
-			max_pos[i] = Vector2(maxf(max_pos[i].x, p.x), maxf(max_pos[i].y, p.y))
-			dirs.append(1 if (p.y - prev_pos[i].y) >= 0.0 else -1)
-			prev_pos[i] = p
-		if dirs[0] == dirs[1] and dirs[1] == dirs[2]:
-			max_y_delta_mismatch += 1
-
-	_check(max_jump < 3.0, "Decorative bubble movement must be continuous with zero snap jumps (max_step=%.3fpx)" % max_jump)
-	_check(max_y_delta_mismatch < 380, "Decorative bubbles must not stay locked in synchronized Y phase (%d/465 frames)" % max_y_delta_mismatch)
-	for i in orbs.size():
-		var span := max_pos[i] - min_pos[i]
-		_check(span.y >= 12.0, "Decorative orb %d vertical float range >= 12px (got %.2fpx)" % [i, span.y])
-		_check(span.x >= 5.0, "Decorative orb %d horizontal drift range >= 5px (got %.2fpx)" % [i, span.x])
+	_check(home.find_child("HeroSanctuaryHalo", true, false) == null, "HomeView HeroSanctuaryHalo ring cleanly removed")
+	_check(home.find_child("DecorOrb_1", true, false) == null and home.find_child("DecorOrb_2", true, false) == null and home.find_child("DecorOrb_3", true, false) == null, "HomeView floating DecorOrb bubbles cleanly removed")
+	_check(home.find_child("HeroMascotDisplay", true, false) != null, "HomeView HeroMascotDisplay preserved cleanly")
 
 	# =====================================================================
 	# 2. Dense Pile (Level 31): Immediate Support Removal While Held (>=2s)

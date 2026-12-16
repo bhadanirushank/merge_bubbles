@@ -4,8 +4,7 @@ extends Control
 ## Redesigned Premium Fantasy Home Screen:
 ## - Safe-area Top Sanctuary Bar: Cameo Mascot Portrait Medallion, Ruby Hearts Gem
 ##   Capsule, Sun-Gold Coin Medallion Capsule, and Brass-Pearl Settings Medallion.
-## - Center Sanctuary Stage: Elemental Halo & Floating Pedestal cradling the
-##   active animated HeroMascotDisplay + strictly 3 orbiting ambient glass orbs.
+## - Center Stage: Clean active animated HeroMascotDisplay (no ring/bubble clutter).
 ## - Hierarchical Bottom Command Deck: Luminous jewel-framed Primary Play CTA
 ##   with specular glint sweep above 3 symmetrical framed utility medallions
 ##   (Gallery, Adventure Map, Rank/Trophy) with integrated nameplates.
@@ -106,12 +105,9 @@ var _gear_btn: Button
 var _gear_backplate: ColorRect
 var _gear_ic: TextureRect
 
-# Hero Sanctuary Stage + Orbs
-var _orb_layer: Control
+# Central Hero Stage
 var _hero_stage: Control
-var _sanctuary_halo: ColorRect
 var _mascot: MascotDisplay
-var _ambient_orbs: Array[Dictionary] = []
 
 # Bottom Command Deck
 var _bottom_deck: Control
@@ -145,7 +141,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_PASS
 	_build_ui()
-	_spawn_orbs()
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
 		gm.coins_changed.connect(func(_c: int) -> void: refresh())
@@ -194,23 +189,11 @@ func _make_chrome_shader_mat(mode: int, kp: Dictionary, corner_norm: float = 0.3
 func _build_ui() -> void:
 	var init_kp: Dictionary = KINGDOM_ACCENTS["ocean"]
 
-	# 1. Floating Glass Orbs Layer (behind hero stage)
-	_orb_layer = Control.new()
-	_orb_layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_orb_layer.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_orb_layer)
-
-	# 2. Central Hero Sanctuary Stage
+	# 1. Central Hero Stage (clean mascot presentation without ring/bubble overlays)
 	_hero_stage = Control.new()
 	_hero_stage.name = "HeroStage"
 	_hero_stage.mouse_filter = MOUSE_FILTER_PASS
 	add_child(_hero_stage)
-
-	_sanctuary_halo = ColorRect.new()
-	_sanctuary_halo.name = "HeroSanctuaryHalo"
-	_sanctuary_halo.mouse_filter = MOUSE_FILTER_IGNORE
-	_sanctuary_halo.material = _make_chrome_shader_mat(0, init_kp, 1.0, 0.0)
-	_hero_stage.add_child(_sanctuary_halo)
 
 	_mascot = MascotDisplay.new()
 	_mascot.name = "HeroMascotDisplay"
@@ -464,29 +447,6 @@ func _make_nameplate_style(kp: Dictionary, muted: bool = false) -> StyleBoxFlat:
 	return sb
 
 
-func _spawn_orbs() -> void:
-	# Strictly preserve 3 animated decorative glass orbs in _ambient_orbs
-	for item in _ambient_orbs:
-		var old_n := item.get("node") as Node
-		if is_instance_valid(old_n):
-			old_n.queue_free()
-	_ambient_orbs.clear()
-
-	var specs := [
-		{"name": "DecorOrb_1", "parent": _hero_stage, "base": Vector2(214, 174), "size": 50.0, "tint": 0.14, "period": 5.4, "speed": TAU / 5.4, "amp_y": 8.0,  "amp_x": 4.0, "phase": 0.4, "clarity": 0.94},
-		{"name": "DecorOrb_2", "parent": _orb_layer,  "base": Vector2(68,  218), "size": 46.0, "tint": 0.36, "period": 6.8, "speed": TAU / 6.8, "amp_y": 11.0, "amp_x": 6.0, "phase": 2.3, "clarity": 0.90},
-		{"name": "DecorOrb_3", "parent": _orb_layer,  "base": Vector2(408, 304), "size": 36.0, "tint": 0.24, "period": 8.1, "speed": TAU / 8.1, "amp_y": 9.0,  "amp_x": 5.0, "phase": 4.5, "clarity": 0.88},
-	]
-	for sp in specs:
-		var orb := UITheme.make_glass_orb(float(sp["size"]), float(sp["tint"]), float(sp["phase"]), float(sp["clarity"]))
-		orb.name = str(sp["name"])
-		orb.position = sp["base"]
-		(sp["parent"] as Control).add_child(orb)
-		var entry: Dictionary = sp.duplicate()
-		entry["node"] = orb
-		_ambient_orbs.append(entry)
-
-
 func _animate_gear_spin() -> void:
 	if not is_instance_valid(_gear_ic):
 		return
@@ -517,10 +477,9 @@ func apply_kingdom_theme() -> void:
 		k = "ocean"
 	_active_kingdom = k
 	var kp: Dictionary = KINGDOM_ACCENTS[k]
-	var kid: int = int(kp["kingdom_id"])
 
-	# Sync shader materials on chrome, medallion backplates, hero sanctuary & Play jewel plinth
-	for rect_n in [_sanctuary_halo, _gear_backplate, _play_bg, _gal_backplate, _map_backplate]:
+	# Sync shader materials on chrome, medallion backplates & Play jewel plinth
+	for rect_n in [_gear_backplate, _play_bg, _gal_backplate, _map_backplate]:
 		if is_instance_valid(rect_n) and rect_n.material is ShaderMaterial:
 			_update_shader_kingdom_params(rect_n.material as ShaderMaterial, kp)
 
@@ -553,12 +512,6 @@ func apply_kingdom_theme() -> void:
 		_gal_nameplate.add_theme_stylebox_override("panel", _make_nameplate_style(kp, false))
 	if is_instance_valid(_map_nameplate):
 		_map_nameplate.add_theme_stylebox_override("panel", _make_nameplate_style(kp, false))
-
-	# Sync ambient glass orbs with current kingdom material
-	for entry in _ambient_orbs:
-		var orb := entry.get("node") as ColorRect
-		if is_instance_valid(orb) and orb.material is ShaderMaterial:
-			(orb.material as ShaderMaterial).set_shader_parameter("kingdom_id", kid)
 
 	_sync_active_mascot(tdict)
 
@@ -709,19 +662,9 @@ func _apply_responsive_layout() -> void:
 	_hero_stage.position = hero_origin
 	_hero_stage.size = Vector2(hero_px, hero_px)
 
-	var halo_sz: float = hero_px * 1.24
-	_sanctuary_halo.position = Vector2((hero_px - halo_sz) * 0.5, (hero_px - halo_sz) * 0.48)
-	_sanctuary_halo.size = Vector2(halo_sz, halo_sz)
-
 	_mascot.position = Vector2.ZERO
 	_mascot.custom_minimum_size = Vector2(hero_px, hero_px)
 	_mascot.size = Vector2(hero_px, hero_px)
-
-	# Re-anchor the 3 ambient glass orbs cleanly around hero corridor (never overlapping UI)
-	if _ambient_orbs.size() >= 3:
-		_ambient_orbs[0]["base"] = Vector2(hero_px * 0.80, hero_px * 0.14)
-		_ambient_orbs[1]["base"] = Vector2(maxf(side_pad + 12.0, hero_origin.x - 54.0), hero_center_y - hero_px * 0.28)
-		_ambient_orbs[2]["base"] = Vector2(minf(vis.x - side_pad - 50.0, hero_origin.x + hero_px + 10.0), hero_center_y + hero_px * 0.22)
 
 
 func _position_play_chevron() -> void:
@@ -773,18 +716,6 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_pulse_time += delta
-	for entry in _ambient_orbs:
-		var orb := entry.get("node") as Control
-		if not is_instance_valid(orb):
-			continue
-		var phase: float = float(entry["phase"])
-		var speed: float = float(entry["speed"])
-		var t := _pulse_time * speed + phase
-		var base: Vector2 = entry["base"]
-		var off := Vector2(sin(t * 0.72) * float(entry["amp_x"]), cos(t) * float(entry["amp_y"]))
-		orb.position = base + off
-		if orb.material is ShaderMaterial:
-			(orb.material as ShaderMaterial).set_shader_parameter("wobble_phase", t)
 	# Subtle gentle breath on the Play button (yields cleanly whenever pressed or animating)
 	if is_instance_valid(_play_btn) and _play_btn.scale != Vector2.ZERO:
 		var press_busy := _play_pressed_down or _play_btn.button_pressed or _play_btn.is_hovered() or (is_instance_valid(_play_press_tw) and _play_press_tw.is_running())

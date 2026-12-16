@@ -34,7 +34,7 @@ func _set_viewport_res(w: int, h: int) -> void:
 
 
 func _run() -> void:
-	var out_dir := ProjectSettings.globalize_path("res://../reports/home_ui_transformation/frames")
+	var out_dir := ProjectSettings.globalize_path("res://../reports/home_level_cta_refine/frames")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var sm := root.get_node_or_null("/root/SaveManager")
@@ -52,7 +52,7 @@ func _run() -> void:
 		st["coins"] = 1500
 		st["hearts"] = 4
 		st["last_heart_refill_unix"] = now_u - 3
-		st["current_level_index"] = 0
+		st["current_level_index"] = 12 # Level 13 matches screenshot request
 		st["unlocked_themes"] = all_ids
 		st["completed_levels"] = {}
 		gm.set("state", st)
@@ -90,7 +90,7 @@ func _run() -> void:
 	# Restore 540x960 and test Fire, Ice, Heaven at unlocked progression (Level 185+)
 	await _set_viewport_res(540, 960)
 	var st_adv: Dictionary = gm.get("state")
-	st_adv["current_level_index"] = 184
+	st_adv["current_level_index"] = 12
 	st_adv["hearts"] = 5
 	st_adv["coins"] = 4820
 	gm.set("state", st_adv)

@@ -31,7 +31,7 @@ func _setup() -> void:
 		st["coins"] = 2480
 		st["hearts"] = 4
 		st["last_heart_refill_unix"] = now_u - 12
-		st["current_level_index"] = 184
+		st["current_level_index"] = 12
 		st["unlocked_themes"] = all_ids
 		_gm.set("state", st)
 		_gm.set("_heart_state", HeartRules.init_with_data(4, now_u - 12, now_u))
@@ -57,23 +57,33 @@ func _process(delta: float) -> bool:
 	if _home == null or _gm == null:
 		return false
 	_elapsed += delta
-	if _stage == 0 and _elapsed >= 1.1:
+	if _stage == 0 and _elapsed >= 0.7:
 		_stage = 1
+		var pbtn := _home.find_child("PlayLevelButton", true, false) as Button
+		if pbtn != null:
+			pbtn.emit_signal("button_down")
+	elif _stage == 1 and _elapsed >= 0.92:
+		_stage = 2
+		var pbtn := _home.find_child("PlayLevelButton", true, false) as Button
+		if pbtn != null:
+			pbtn.emit_signal("button_up")
+	elif _stage == 2 and _elapsed >= 1.6:
+		_stage = 3
 		var hero := _home.find_child("HeroMascotDisplay", true, false) as MascotDisplay
 		if hero != null:
 			var htap := hero.find_child("MascotTapButton", true, false) as Button
 			if htap != null:
 				htap.emit_signal("pressed")
-	elif _stage == 1 and _elapsed >= 2.8:
-		_stage = 2
-		_gm.call("select_theme", "fire_ember_valley")
-	elif _stage == 2 and _elapsed >= 4.6:
-		_stage = 3
-		_gm.call("select_theme", "ice_frost_valley")
-	elif _stage == 3 and _elapsed >= 6.4:
+	elif _stage == 3 and _elapsed >= 3.0:
 		_stage = 4
+		_gm.call("select_theme", "fire_ember_valley")
+	elif _stage == 4 and _elapsed >= 4.6:
+		_stage = 5
+		_gm.call("select_theme", "ice_frost_valley")
+	elif _stage == 5 and _elapsed >= 6.2:
+		_stage = 6
 		_gm.call("select_theme", "heaven_cloud_garden")
-	elif _stage == 4 and _elapsed >= 8.4:
+	elif _stage == 6 and _elapsed >= 8.0:
 		quit(0)
 		return true
 	return false

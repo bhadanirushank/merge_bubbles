@@ -52,13 +52,14 @@ func _run() -> void:
 		var h_coins := (home.find_child("CoinsPillButton", true, false) as Control).get_global_rect()
 		var h_gear := (home.find_child("HomeSettingsButton", true, false) as Control).get_global_rect()
 		var h_gal := (home.find_child("GalleryButton", true, false) as Control).get_global_rect()
+		var h_map := (home.find_child("AdventureMapButton", true, false) as Control).get_global_rect()
 		var h_play := (home.find_child("PlayLevelButton", true, false) as Control).get_global_rect()
-		var h_lb := (home.find_child("LeaderboardButton", true, false) as Control).get_global_rect()
 
+		_assert_true(home.find_child("ProfileButton", true, false) == null and home.find_child("LeaderboardButton", true, false) == null, "%s Home removes ProfileButton/LeaderboardButton" % str(vp_size), fails)
 		_assert_true(_inside(h_hearts, sz) and _inside(h_coins, sz) and _inside(h_gear, sz), "%s Home top bar out of bounds" % str(vp_size), fails)
-		_assert_true(_inside(h_gal, sz) and _inside(h_play, sz) and _inside(h_lb, sz), "%s Home bottom bar out of bounds" % str(vp_size), fails)
+		_assert_true(_inside(h_gal, sz) and _inside(h_map, sz) and _inside(h_play, sz), "%s Home bottom bar out of bounds" % str(vp_size), fails)
 		_assert_true(not _rects_overlap(h_hearts, h_coins) and not _rects_overlap(h_coins, h_gear), "%s Home top buttons overlap" % str(vp_size), fails)
-		_assert_true(not _rects_overlap(h_gal, h_play) and not _rects_overlap(h_play, h_lb), "%s Home bottom buttons overlap" % str(vp_size), fails)
+		_assert_true(not _rects_overlap(h_gal, h_play) and not _rects_overlap(h_map, h_play) and not _rects_overlap(h_gal, h_map), "%s Home bottom buttons overlap" % str(vp_size), fails)
 
 		home.visible = false
 		var hud := GameHUD.new()

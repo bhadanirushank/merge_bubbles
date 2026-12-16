@@ -41,20 +41,29 @@ void fragment() {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
 
 	if (icon_kind == 0) {
-		// 3D Sculpted Pearl & Gold Play Chevron
-		float d = sd_round_tri(p, 0.58, 0.14);
-		float d_sh = sd_round_tri(p - vec2(0.0, 0.06), 0.58, 0.14);
+		// 3D Domed Ivory-Pearl & Sculpted Gold Play Jewel Emblem
+		float d = sd_round_tri(p * 1.04, 0.62, 0.16);
+		float d_sh = sd_round_tri((p - vec2(0.0, 0.075)) * 1.04, 0.62, 0.16);
 		float mask = 1.0 - smoothstep(-0.015, 0.015, d);
-		float sh_mask = (1.0 - smoothstep(-0.02, 0.06, d_sh)) * 0.42 * (1.0 - mask);
+		float sh_mask = (1.0 - smoothstep(-0.025, 0.075, d_sh)) * 0.50 * (1.0 - mask);
 
-		float bezel = smoothstep(-0.14, -0.06, d);
-		float ridge = smoothstep(0.03, 0.0, abs(d + 0.08));
-		float bevel_l = clamp(0.62 - p.y * 0.85 - p.x * 0.25, 0.2, 1.0);
-		vec3 gold = mix(vec3(0.62, 0.41, 0.09), vec3(1.0, 0.92, 0.58), bevel_l);
-		vec3 pearl = mix(vec3(0.84, 0.90, 0.96), vec3(1.0, 0.995, 0.97), clamp(0.65 - p.y * 0.7 - p.x * 0.3, 0.0, 1.0));
-		float spec = exp(-pow(length(p - vec2(-0.22, -0.22)) / 0.19, 2.0)) * 0.45;
-		vec3 col = mix(pearl, gold, bezel) + vec3(1.0, 0.97, 0.88) * (ridge * 0.32 + spec);
-		col = mix(vec3(0.05, 0.08, 0.04), col, mask);
+		// Thick outer burnished gold rim + recessed inner groove + plump curved pearl facet
+		float bezel = smoothstep(-0.18, -0.07, d);
+		float inner_rim = smoothstep(0.028, 0.0, abs(d + 0.13));
+		float dome = clamp(-d * 2.1, 0.0, 1.0);
+		float bevel_l = clamp(0.66 - p.y * 0.90 - p.x * 0.35, 0.12, 1.0);
+		vec3 gold = mix(vec3(0.56, 0.34, 0.06), vec3(1.0, 0.94, 0.56), bevel_l);
+		gold = mix(gold, vec3(0.32, 0.18, 0.03), smoothstep(-0.02, 0.01, d) * 0.45);
+
+		vec3 pearl_bot = vec3(0.84, 0.93, 0.92);
+		vec3 pearl_top = vec3(1.0, 0.998, 0.96);
+		vec3 pearl = mix(pearl_bot, pearl_top, clamp(0.45 + dome * 0.45 - p.y * 0.55 - p.x * 0.25, 0.0, 1.0));
+		float spec_arc = exp(-pow((p.y + 0.22 + p.x * 0.25) / 0.13, 2.0)) * smoothstep(0.42, 0.0, abs(p.x)) * 0.38;
+		float spark = exp(-pow(length(p - vec2(-0.18, -0.24)) / 0.12, 2.0)) * 0.55;
+
+		vec3 col = mix(pearl + vec3(1.0) * (spec_arc + spark), gold, bezel);
+		col = mix(col, vec3(0.42, 0.26, 0.05), inner_rim * 0.35);
+		col = mix(vec3(0.02, 0.09, 0.05), col, mask);
 		COLOR = vec4(col, clamp(mask + sh_mask, 0.0, 1.0));
 	} else if (icon_kind == 1) {
 		// Ornate Gold & Amethyst Padlock

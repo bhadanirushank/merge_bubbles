@@ -68,12 +68,10 @@ func _run() -> void:
 	_check((home.get("_coins_lbl") as Label).text == "1500", "Home coins display real GameManager state")
 	_check((home.get("_hearts_lbl") as Label).text == "4", "Home hearts display real GameManager state")
 
-	# 2. Locked Leaderboard feedback (Level < 21)
-	main.call("_on_leaderboard_pressed")
-	await _wait_seconds(0.08)
-	_check(not modals.has_open_modal(), "Locked leaderboard does not open full modal")
-	var toast_layer := modals.get("_toast_layer") as Control
-	_check(toast_layer.get_child_count() > 0, "Locked leaderboard displays centered notice")
+	# 2. Verify Explorer Hub / Leaderboard shortcuts removed cleanly from HomeView
+	_check(home.find_child("ProfileButton", true, false) == null, "Explorer Hub button removed cleanly from HomeView")
+	_check(home.find_child("LeaderboardButton", true, false) == null, "Leaderboard button removed cleanly from HomeView")
+	_check(home.find_child("AdventureMapButton", true, false) != null and home.find_child("GalleryButton", true, false) != null, "Gallery and AdventureMap remain present on HomeView")
 
 	# 3. Home Navigation & Menu Settings toggles + persistence
 	var gear_btn := home.find_child("HomeSettingsButton", true, false) as BaseButton

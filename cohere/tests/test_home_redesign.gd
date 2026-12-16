@@ -1,11 +1,11 @@
 extends SceneTree
 
-## Verification Suite for the Redesigned Premium Home Screen UI/UX:
-## - Custom 3D icon assets & shader presence
-## - Signal wiring & button responsiveness across all 9 Home interactive controls
-## - 4-kingdom material accents & Hero/Cameo mascot synchronization
-## - Lock/Unlock visual state transitions at Level 1 vs Level 21+
-## - Multi-resolution non-overlap & hierarchy dominance across phone (390x844, 540x960) & tablet (800x1280)
+## Verification Suite for Refined Main Level CTA + Leaderboard / Explorer Hub Removal:
+## - Custom 3D icon assets & PlayButtonJewelPlinth shader (mode=4) verification
+## - Clean removal of ProfileButton (Explorer Hub) and LeaderboardButton from HomeView
+## - Preservation of Hearts, Coins, Settings, HeroMascotDisplay, Gallery, AdventureMap
+## - Signal wiring & interactive Play CTA press/release juice + return to resting scale
+## - 4-kingdom accent sync + multi-resolution symmetric non-overlap (390x844, 540x960, 800x1280)
 
 var _passed := 0
 var _failed := 0
@@ -39,9 +39,7 @@ func _run() -> void:
 		"res://assets/textures/ui_home/ui_gear_medallion.png",
 		"res://assets/textures/ui_home/ui_gallery_frame.png",
 		"res://assets/textures/ui_home/ui_map_scroll.png",
-		"res://assets/textures/ui_home/ui_trophy_chalice.png",
 		"res://assets/textures/ui_home/ui_play_chevron.png",
-		"res://assets/textures/ui_home/ui_lock_gold.png",
 		"res://assets/textures/ui_home/ui_plus_gem.png",
 	]
 	for p in icon_paths:
@@ -62,7 +60,7 @@ func _run() -> void:
 		st["coins"] = 777
 		st["hearts"] = 3
 		st["last_heart_refill_unix"] = now_u - 65
-		st["current_level_index"] = 0
+		st["current_level_index"] = 12 # Level 13
 		st["unlocked_themes"] = all_ids
 		gm.set("state", st)
 		gm.set("_heart_state", HeartRules.init_with_data(3, now_u - 65, now_u))
@@ -78,44 +76,55 @@ func _run() -> void:
 	var home := main.get_node("UILayer/HomeView") as HomeView
 	_check(home != null and home.visible, "HomeView mounted cleanly")
 
-	# Required node inventory
-	var prof := home.find_child("ProfileButton", true, false) as BaseButton
+	# Removal checks: Explorer Hub & Leaderboard must be absent
+	_check(home.find_child("ProfileButton", true, false) == null, "ProfileButton (Explorer Hub) cleanly removed")
+	_check(home.find_child("LeaderboardButton", true, false) == null, "LeaderboardButton cleanly removed")
+
+	# Preserved Home node inventory
 	var hearts := home.find_child("HeartsPillButton", true, false) as BaseButton
 	var coins := home.find_child("CoinsPillButton", true, false) as BaseButton
 	var gear := home.find_child("HomeSettingsButton", true, false) as BaseButton
 	var hero := home.find_child("HeroMascotDisplay", true, false) as MascotDisplay
 	var play := home.find_child("PlayLevelButton", true, false) as Button
+	var plinth := home.find_child("PlayButtonJewelPlinth", true, false) as ColorRect
 	var gal := home.find_child("GalleryButton", true, false) as BaseButton
 	var amap := home.find_child("AdventureMapButton", true, false) as BaseButton
-	var lb := home.find_child("LeaderboardButton", true, false) as BaseButton
-	for pair in [["ProfileButton", prof], ["HeartsPillButton", hearts], ["CoinsPillButton", coins], ["HomeSettingsButton", gear], ["HeroMascotDisplay", hero], ["PlayLevelButton", play], ["GalleryButton", gal], ["AdventureMapButton", amap], ["LeaderboardButton", lb]]:
+	for pair in [["HeartsPillButton", hearts], ["CoinsPillButton", coins], ["HomeSettingsButton", gear], ["HeroMascotDisplay", hero], ["PlayLevelButton", play], ["PlayButtonJewelPlinth", plinth], ["GalleryButton", gal], ["AdventureMapButton", amap]]:
 		_check(pair[1] != null and (pair[1] as Control).visible, "%s present and visible" % pair[0])
 
-	# Level 1 state assertions
-	_check(play.text == "Level 1", "Play CTA text displays Level 1")
+	_check(plinth.material is ShaderMaterial and int((plinth.material as ShaderMaterial).get_shader_parameter("mode")) == 4, "PlayButtonJewelPlinth uses mode=4 fantasy jewel CTA shader")
+
+	# Level 13 & counters synced
+	_check(play.text == "Level 13", "Play CTA text displays Level 13")
 	_check((home.get("_coins_lbl") as Label).text == "777", "Coins label synced")
 	_check((home.get("_hearts_lbl") as Label).text == "3", "Hearts label synced")
-	_check((home.get("_prof_badge_lbl") as Label).text == "Lvl 21", "Profile shows Lvl 21 lock badge at Lvl 1")
-	_check((home.get("_lb_badge_lbl") as Label).text == "Lvl 21", "Trophy shows Lvl 21 lock badge at Lvl 1")
-	_check((home.get("_lb_lock_ic") as CanvasItem).visible == true, "Trophy lock icon visible at Lvl 1")
 
-	# Level 21+ unlocked state assertions
+	# Play CTA press/release juice test + navigation integrity
+	var p_mat := plinth.material as ShaderMaterial
+	play.emit_signal("button_down")
+	await create_timer(0.09).timeout
+	await _wait_frames(2)
+	_check(float(p_mat.get_shader_parameter("press_depth")) > 0.75, "Play CTA compresses into 3D plinth on press")
+	_check(play.scale.y < 0.97, "Play CTA applies squash/press scale on button_down")
+	play.emit_signal("button_up")
+	await create_timer(0.28).timeout
+	await _wait_frames(2)
+	_check(float(p_mat.get_shader_parameter("press_depth")) < 0.05, "Play CTA plinth rebounds cleanly on release")
+	_check(is_equal_approx(play.scale.x, 1.0) or absf(play.scale.x - 1.0) <= 0.02, "Play CTA scale returns near resting 1.0 after release")
+
+	# Level 2350 overflow check
 	var st2: Dictionary = gm.get("state")
-	st2["current_level_index"] = 20
-	st2["coins"] = 2345
+	st2["current_level_index"] = 2349
 	st2["hearts"] = 5
 	gm.set("state", st2)
 	gm.set("_heart_state", HeartRules.init_with_data(5, 0, int(Time.get_unix_time_from_system())))
 	gm.call("emit_all")
 	home.refresh()
 	await _wait_frames(3)
-	_check(play.text == "Level 21", "Play CTA updates dynamically to Level 21")
+	_check(play.text == "Level 2350", "Play CTA updates dynamically to Level 2350")
 	_check((home.get("_hearts_timer_lbl") as Label).text == "Full", "Hearts timer displays Full at max hearts")
-	_check((home.get("_prof_badge_lbl") as Label).text == "Hub", "Profile updates to Hub when unlocked")
-	_check((home.get("_lb_badge_lbl") as Label).text == "Rank", "Trophy updates to Rank when unlocked")
-	_check((home.get("_lb_lock_ic") as CanvasItem).visible == false, "Trophy lock icon hides when unlocked")
 
-	# Kingdom switches (Ocean, Fire, Ice, Heaven) update mascot, cameo portrait & accent kingdom_id
+	# Kingdom switches (Ocean, Fire, Ice, Heaven) sync HeroMascotDisplay & Sanctuary halo
 	var kingdoms := [
 		["ocean_coral_lagoon", "ocean", "mascot_ocean_octopus", 0],
 		["fire_ember_valley", "fire", "mascot_fire_dragon", 1],
@@ -128,19 +137,17 @@ func _run() -> void:
 		await _wait_frames(3)
 		_check(str(home.get("_active_kingdom")) == str(kspec[1]), "Active kingdom updated to %s" % kspec[1])
 		_check(hero.get_current_mascot_id() == str(kspec[2]), "Hero mascot updated to %s" % kspec[2])
-		var port := home.get("_prof_portrait") as TextureRect
-		_check(port != null and port.texture != null, "Cameo portrait populated for %s" % kspec[1])
 		var halo := home.get("_sanctuary_halo") as ColorRect
 		_check(int((halo.material as ShaderMaterial).get_shader_parameter("kingdom_id")) == int(kspec[3]), "Sanctuary halo shader kingdom_id == %d" % kspec[3])
 
-	# Multi-viewport responsive non-overlap & visual hierarchy dominance check
+	# Multi-viewport responsive balance, non-overlap & hierarchy dominance check
 	for vp_sz in [Vector2i(390, 844), Vector2i(540, 960), Vector2i(800, 1280)]:
 		root.size = vp_sz
 		home.apply_safe_area(root)
 		home.refresh()
 		await _wait_frames(3)
 		var vp: Vector2 = home.get_viewport_rect().size
-		var ctrls := [prof, hearts, coins, gear, play, gal, amap, lb]
+		var ctrls := [hearts, coins, gear, play, gal, amap]
 		var rects: Array[Rect2] = []
 		for c in ctrls:
 			var r := (c as Control).get_global_rect()
@@ -152,9 +159,12 @@ func _run() -> void:
 		var hero_r := hero.get_global_rect()
 		_check(not hero_r.intersects(play.get_global_rect()) and not hero_r.intersects(coins.get_global_rect()) and not hero_r.intersects(hearts.get_global_rect()),
 			"HeroMascotDisplay clears HUD & Play button at %s" % str(vp_sz))
+		# Balanced 2-button dock centering check (Gallery & Map centered symmetrically under PlayLevelButton)
+		var dock_mid_x: float = (gal.position.x + amap.position.x + amap.size.x) * 0.5
+		_check(absf(dock_mid_x - vp.x * 0.5) <= 2.5, "Gallery & Map dock balanced symmetrically around center at %s" % str(vp_sz))
 		var play_area := play.size.x * play.size.y
 		var gal_area := gal.size.x * gal.size.y
-		_check(play_area > gal_area * 1.45, "PlayLevelButton visually dominates utility buttons at %s (%.0f vs %.0f)" % [str(vp_sz), play_area, gal_area])
+		_check(play_area > gal_area * 1.75, "PlayLevelButton strongly dominates utility buttons at %s (%.0f vs %.0f)" % [str(vp_sz), play_area, gal_area])
 
 	print("HOME_REDESIGN_TESTS passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

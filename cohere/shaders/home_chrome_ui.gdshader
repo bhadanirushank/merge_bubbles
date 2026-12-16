@@ -11,6 +11,8 @@ uniform int kingdom_id = 0;
 uniform float shimmer_phase = 0.0;
 uniform float corner_norm = 0.28;
 uniform float press_glow = 0.0;
+uniform float press_depth = 0.0;
+uniform vec2 banner_aspect = vec2(3.2, 1.0);
 uniform vec4 primary_tint : source_color = vec4(0.18, 0.72, 0.88, 1.0);
 uniform vec4 accent_gold : source_color = vec4(0.98, 0.80, 0.36, 1.0);
 uniform vec4 rim_tint : source_color = vec4(0.92, 0.98, 1.0, 1.0);
@@ -124,7 +126,7 @@ void fragment() {
 		vec3 final_rgb = mix(vec3(0.02, 0.03, 0.07), mix(jewel_col, gold_col, clamp(frame_band, 0.0, 1.0)) + rim_tint.rgb * inner_line, outer);
 		float final_a = clamp(outer * 0.96 + shadow, 0.0, 0.98);
 		COLOR = vec4(final_rgb, final_a);
-	} else {
+	} else if (mode == 3) {
 		// Circular Mascot Portrait Cameo Mask with inner gold bezel lip
 		vec2 p = uv - vec2(0.5);
 		float r = length(p);
@@ -135,5 +137,79 @@ void fragment() {
 		vec3 rgb = mix(tex.rgb, primary_tint.rgb * 0.30, vig);
 		rgb = mix(rgb, mix(accent_gold.rgb, vec3(1.0), 0.28), inner_bezel);
 		COLOR = vec4(rgb, tex.a * mask);
+	} else {
+		// Mode 4: Royal 3D Emerald-Teal Fantasy Play CTA Banner with Extruded Plinth & Gold Trim
+		vec2 asp = vec2(max(banner_aspect.x, 1.4), max(banner_aspect.y, 1.0));
+		vec2 p = (uv - vec2(0.5)) * asp;
+		float half_h = 0.385 * asp.y;
+		float half_w = 0.468 * asp.x;
+		float rad = half_h * 0.90;
+
+		float push_y = press_depth * 0.042 * asp.y;
+		vec2 face_c = vec2(0.0, -0.025 * asp.y + push_y);
+		vec2 lip_c = vec2(0.0, 0.052 * asp.y);
+		vec2 sh_c = vec2(0.0, 0.092 * asp.y);
+
+		float d_face = rounded_box_sdf(p - face_c, vec2(half_w, half_h), rad);
+		float d_lip  = rounded_box_sdf(p - lip_c,  vec2(half_w, half_h), rad);
+		float d_sh   = rounded_box_sdf(p - sh_c,   vec2(half_w * 0.99, half_h * 0.98), rad);
+
+		float m_face = 1.0 - smoothstep(-0.012, 0.012, d_face);
+		float m_lip  = 1.0 - smoothstep(-0.012, 0.012, d_lip);
+		float m_sh   = (1.0 - smoothstep(-0.025, 0.095, d_sh)) * 0.56 * (1.0 - max(m_face, m_lip));
+
+		// 3D Extruded Deep Emerald-Gold Plinth Lip
+		float rim_dark = smoothstep(0.0, 0.48 * asp.x, abs(p.x));
+		vec3 plinth_col = mix(vec3(0.03, 0.36, 0.26), vec3(0.015, 0.22, 0.16), rim_dark);
+		// Subtle warm gold trim edge on bottom plinth lip
+		float plinth_edge = smoothstep(0.020, 0.0, abs(d_lip + 0.015)) * 0.42;
+		plinth_col = mix(plinth_col, accent_gold.rgb * 0.58, plinth_edge);
+
+		// Sculpted Double-Beveled Metallic Gold Frame Band (-0.068 .. +0.012 around d_face)
+		float gold_band = smoothstep(-0.072, -0.046, d_face) * (1.0 - smoothstep(-0.004, 0.014, d_face));
+		float gold_ridge = smoothstep(0.016, 0.0, abs(d_face + 0.036));
+		float metal_l = clamp(0.60 - (p.y - face_c.y) * 1.15 - p.x * 0.12, 0.14, 1.0);
+		vec3 gold_base = mix(vec3(0.58, 0.36, 0.06), mix(accent_gold.rgb, vec3(1.0, 0.97, 0.80), 0.52), metal_l);
+		gold_base += vec3(1.0, 0.96, 0.78) * gold_ridge * 0.28;
+
+		// Ornamental Side Diamond Studs at left/right waist of frame
+		float stud_x = half_w - 0.032;
+		vec2 d1 = abs(p - face_c - vec2(-stud_x, 0.0));
+		vec2 d2 = abs(p - face_c - vec2( stud_x, 0.0));
+		float sd_stud = min(d1.x + d1.y, d2.x + d2.y) - 0.062;
+		float m_stud = 1.0 - smoothstep(-0.010, 0.010, sd_stud);
+		vec3 stud_col = mix(vec3(0.24, 0.96, 0.72), vec3(0.92, 1.0, 0.96), clamp(0.7 - (p.y - face_c.y) * 5.0, 0.0, 1.0));
+
+		// Rich Vibrant Emerald -> Teal Dome Interior
+		float vy = clamp(0.5 - (p.y - face_c.y) / (2.0 * half_h), 0.0, 1.0);
+		vec3 em_bot = vec3(0.03, 0.44, 0.34);
+		vec3 em_mid = vec3(0.07, 0.76, 0.49);
+		vec3 em_top = vec3(0.32, 0.96, 0.68);
+		vec3 dome_col = mix(em_bot, mix(em_mid, em_top, smoothstep(0.45, 0.98, vy)), smoothstep(0.02, 0.85, vy));
+
+		// Crisp Candy-Glass Gloss Ribbon across top 36% of face + soft inner emerald glow
+		float gloss = smoothstep(0.56, 0.92, vy) * smoothstep(-0.18, -0.075, d_face) * 0.34;
+		float inner_edge_glow = smoothstep(0.032, 0.0, abs(d_face + 0.076)) * 0.44;
+		dome_col += vec3(0.62, 1.0, 0.85) * (gloss + inner_edge_glow);
+
+		// Gentle diagonal starlight sheen sweep inside the emerald dome
+		float cyc = fract(TIME * 0.23);
+		float sw_x = mix(-asp.x * 0.75, asp.x * 0.95, smoothstep(0.0, 0.44, cyc));
+		float diag = p.x * 0.82 - p.y * 0.48 - sw_x;
+		float band = exp(-diag * diag * 16.0) * step(cyc, 0.46) * (1.0 - smoothstep(-0.07, -0.04, d_face));
+		dome_col += mix(vec3(0.88, 1.0, 0.94), accent_gold.rgb, 0.25) * band * 0.32;
+
+		// Top subtle specular glint Sparkle on left gold bezel corner
+		float corner_sp = star_sparkle((p - face_c) - vec2(-half_w * 0.78, -half_h * 0.72), 0.22) * (0.45 + 0.45 * sin(TIME * 2.4));
+		dome_col += vec3(1.0, 0.98, 0.88) * press_glow * 0.26;
+
+		vec3 face_rgb = mix(dome_col, gold_base, gold_band);
+		face_rgb = mix(face_rgb, stud_col, m_stud);
+		face_rgb += vec3(1.0, 0.98, 0.88) * corner_sp * 0.65;
+
+		vec3 solid_rgb = mix(plinth_col, face_rgb, m_face);
+		float body_a = max(m_face, m_lip);
+		vec3 final_rgb = mix(vec3(0.01, 0.04, 0.03), solid_rgb, body_a);
+		COLOR = vec4(final_rgb, clamp(body_a + m_sh, 0.0, 1.0));
 	}
 }

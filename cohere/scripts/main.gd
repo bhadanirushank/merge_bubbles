@@ -176,8 +176,6 @@ func _connect_signals() -> void:
 	_home_view.lives_pressed.connect(func() -> void: _modals.show_lives_modal())
 	_home_view.shop_pressed.connect(func() -> void: _modals.show_shop_modal())
 	_home_view.daily_spin_pressed.connect(func() -> void: _modals.show_daily_spin_modal())
-	_home_view.profile_pressed.connect(func() -> void: _modals.show_profile_modal())
-	_home_view.leaderboard_pressed.connect(_on_leaderboard_pressed)
 
 	_world_map_view.close_pressed.connect(func() -> void: show_home())
 	_world_map_view.open_trail_requested.connect(func(k_filter: String, focus_lvl: int) -> void:

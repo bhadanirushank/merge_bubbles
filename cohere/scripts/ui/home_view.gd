@@ -17,8 +17,6 @@ signal adventure_map_pressed
 signal lives_pressed
 signal shop_pressed
 signal daily_spin_pressed
-signal profile_pressed
-signal leaderboard_pressed
 
 const HOME_CHROME_SHADER := preload("res://shaders/home_chrome_ui.gdshader")
 const TEX_HEART_GEM := "res://assets/textures/ui_home/ui_heart_gem.png"
@@ -92,13 +90,6 @@ const KINGDOM_ACCENTS := {
 
 # Top HUD controls
 var _top_bar: Control
-var _prof_btn: Button
-var _prof_backplate: ColorRect
-var _prof_portrait: TextureRect
-var _prof_shine: ColorRect
-var _prof_badge_panel: PanelContainer
-var _prof_badge_lbl: Label
-var _prof_badge_ic: TextureRect
 
 var _hearts_btn: Button
 var _hearts_lbl: Label
@@ -125,8 +116,10 @@ var _ambient_orbs: Array[Dictionary] = []
 # Bottom Command Deck
 var _bottom_deck: Control
 var _play_btn: Button
+var _play_bg: ColorRect
 var _play_chevron: TextureRect
-var _play_glint: ColorRect
+var _play_press_tw: Tween
+var _play_pressed_down: bool = false
 
 var _gal_btn: Button
 var _gal_backplate: ColorRect
@@ -140,19 +133,11 @@ var _map_ic: TextureRect
 var _map_nameplate: PanelContainer
 var _map_pill_lbl: Label
 
-var _lb_btn: Button
-var _lb_backplate: ColorRect
-var _lb_ic: TextureRect
-var _lb_nameplate: PanelContainer
-var _lb_badge_lbl: Label
-var _lb_lock_ic: TextureRect
-
 var _pulse_time: float = 0.0
 var _safe_top: float = 12.0
 var _safe_bottom: float = 12.0
 var _active_kingdom: String = "ocean"
 var _cached_mascot_id: String = ""
-var _cached_portrait_id: String = ""
 var _last_layout_sig: String = ""
 
 
@@ -198,6 +183,8 @@ func _make_chrome_shader_mat(mode: int, kp: Dictionary, corner_norm: float = 0.3
 	mat.set_shader_parameter("kingdom_id", int(kp.get("kingdom_id", 0)))
 	mat.set_shader_parameter("corner_norm", corner_norm)
 	mat.set_shader_parameter("shimmer_phase", phase)
+	mat.set_shader_parameter("press_depth", 0.0)
+	mat.set_shader_parameter("press_glow", 0.0)
 	mat.set_shader_parameter("primary_tint", kp.get("primary", Color("#22B9D6")))
 	mat.set_shader_parameter("accent_gold", kp.get("gold", Color("#F6CF70")))
 	mat.set_shader_parameter("rim_tint", kp.get("rim", Color("#BDF8FA")))
@@ -230,51 +217,13 @@ func _build_ui() -> void:
 	_hero_stage.add_child(_mascot)
 	_mascot.configure("mascot_ocean_octopus", "idle", Vector2(270.0, 270.0), true)
 
-	# 3. Top Sanctuary HUD Bar
+	# 3. Top Sanctuary HUD Bar (Hearts, Coins, Settings — no Explorer Hub / Profile)
 	_top_bar = Control.new()
 	_top_bar.name = "HomeTopBar"
 	_top_bar.mouse_filter = MOUSE_FILTER_PASS
 	add_child(_top_bar)
 
-	# 3a. Profile Mascot Cameo Medallion
-	_prof_btn = _make_bare_button("ProfileButton", "click", func() -> void: profile_pressed.emit())
-	_top_bar.add_child(_prof_btn)
-
-	_prof_backplate = ColorRect.new()
-	_prof_backplate.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_prof_backplate.mouse_filter = MOUSE_FILTER_IGNORE
-	_prof_backplate.material = _make_chrome_shader_mat(2, init_kp, 0.94, 0.0)
-	_prof_btn.add_child(_prof_backplate)
-
-	_prof_portrait = TextureRect.new()
-	_prof_portrait.name = "ProfilePortrait"
-	_prof_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_prof_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_prof_portrait.mouse_filter = MOUSE_FILTER_IGNORE
-	_prof_portrait.material = _make_chrome_shader_mat(3, init_kp, 1.0, 0.0)
-	_prof_btn.add_child(_prof_portrait)
-
-	_prof_shine = ColorRect.new()
-	_prof_shine.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_prof_shine.mouse_filter = MOUSE_FILTER_IGNORE
-	_prof_shine.material = _make_chrome_shader_mat(1, init_kp, 0.94, 0.15)
-	_prof_btn.add_child(_prof_shine)
-
-	_prof_badge_panel = PanelContainer.new()
-	_prof_badge_panel.mouse_filter = MOUSE_FILTER_IGNORE
-	_prof_btn.add_child(_prof_badge_panel)
-	var p_badge_row := HBoxContainer.new()
-	p_badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	p_badge_row.add_theme_constant_override("separation", 3)
-	p_badge_row.mouse_filter = MOUSE_FILTER_IGNORE
-	_prof_badge_panel.add_child(p_badge_row)
-	_prof_badge_ic = UITheme.make_icon(TEX_LOCK_GOLD, Vector2(12, 12))
-	p_badge_row.add_child(_prof_badge_ic)
-	_prof_badge_lbl = UITheme.make_label("Lvl 21", 11, Color("#FFF7E4"), 2, HORIZONTAL_ALIGNMENT_CENTER, 700)
-	_prof_badge_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-	p_badge_row.add_child(_prof_badge_lbl)
-
-	# 3b. Ruby Heart Capsule
+	# 3a. Ruby Heart Capsule
 	_hearts_btn = _make_styled_button("HeartsPillButton", "click", func() -> void: lives_pressed.emit())
 	_top_bar.add_child(_hearts_btn)
 	_hearts_gem = UITheme.make_icon(TEX_HEART_GEM, Vector2(40, 40))
@@ -326,25 +275,28 @@ func _build_ui() -> void:
 	_bottom_deck.mouse_filter = MOUSE_FILTER_PASS
 	add_child(_bottom_deck)
 
-	# 4a. Primary Focal Action Button: Level N Jewel CTA
+	# 4a. Primary Focal Action Button: Royal 3D Emerald-Teal Jewel CTA
 	_play_btn = Button.new()
 	_play_btn.name = "PlayLevelButton"
 	_play_btn.text = tr("Level %d") % 1
+	_play_btn.flat = false
 	_play_btn.focus_mode = Control.FOCUS_ALL
 	_play_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_play_btn.set_meta(&"ui_sound_override", "play_start")
-	UITheme.attach_press_bounce(_play_btn)
+	_attach_play_button_juice(_play_btn)
 	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
 	_bottom_deck.add_child(_play_btn)
 
-	_play_chevron = UITheme.make_icon(TEX_PLAY_CHEVRON, Vector2(32, 32))
-	_play_btn.add_child(_play_chevron)
+	_play_bg = ColorRect.new()
+	_play_bg.name = "PlayButtonJewelPlinth"
+	_play_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_play_bg.mouse_filter = MOUSE_FILTER_IGNORE
+	_play_bg.show_behind_parent = true
+	_play_bg.material = _make_chrome_shader_mat(4, init_kp, 0.96, 0.0)
+	_play_btn.add_child(_play_bg)
 
-	_play_glint = ColorRect.new()
-	_play_glint.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_play_glint.mouse_filter = MOUSE_FILTER_IGNORE
-	_play_glint.material = _make_chrome_shader_mat(1, init_kp, 0.96, 0.0)
-	_play_btn.add_child(_play_glint)
+	_play_chevron = UITheme.make_icon(TEX_PLAY_CHEVRON, Vector2(36, 36))
+	_play_btn.add_child(_play_chevron)
 
 	# 4b. Utility Medallion 1: Gallery Frame
 	_gal_btn = _make_bare_button("GalleryButton", "click", func() -> void: gallery_pressed.emit())
@@ -376,28 +328,45 @@ func _build_ui() -> void:
 	_map_pill_lbl = UITheme.make_label(tr("Map"), 13, Color("#FFF9ED"), 2, HORIZONTAL_ALIGNMENT_CENTER, 700)
 	_map_nameplate.add_child(_map_pill_lbl)
 
-	# 4d. Utility Medallion 3: Trophy Rank / Leaderboard
-	_lb_btn = _make_bare_button("LeaderboardButton", "click", func() -> void: leaderboard_pressed.emit())
-	_bottom_deck.add_child(_lb_btn)
-	_lb_backplate = ColorRect.new()
-	_lb_backplate.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_lb_backplate.mouse_filter = MOUSE_FILTER_IGNORE
-	_lb_backplate.material = _make_chrome_shader_mat(2, init_kp, 0.28, 0.0)
-	_lb_btn.add_child(_lb_backplate)
-	_lb_ic = UITheme.make_icon(TEX_TROPHY_CHALICE, Vector2(54, 54))
-	_lb_btn.add_child(_lb_ic)
-	_lb_nameplate = _make_nameplate()
-	_lb_btn.add_child(_lb_nameplate)
-	var lb_row := HBoxContainer.new()
-	lb_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	lb_row.add_theme_constant_override("separation", 3)
-	lb_row.mouse_filter = MOUSE_FILTER_IGNORE
-	_lb_nameplate.add_child(lb_row)
-	_lb_lock_ic = UITheme.make_icon(TEX_LOCK_GOLD, Vector2(13, 13))
-	lb_row.add_child(_lb_lock_ic)
-	_lb_badge_lbl = UITheme.make_label("Lvl 21", 12, Color("#FFF5DE"), 2, HORIZONTAL_ALIGNMENT_CENTER, 700)
-	_lb_badge_lbl.mouse_filter = MOUSE_FILTER_IGNORE
-	lb_row.add_child(_lb_badge_lbl)
+
+func _attach_play_button_juice(btn: Button) -> void:
+	btn.pivot_offset = btn.custom_minimum_size * 0.5
+	btn.resized.connect(func() -> void:
+		btn.pivot_offset = btn.size * 0.5
+	)
+	btn.button_down.connect(func() -> void:
+		_play_pressed_down = true
+		var am := btn.get_node_or_null("/root/AudioManager")
+		if am != null:
+			am.call("play_ui", "play_start")
+		var hm := btn.get_node_or_null("/root/HapticManager")
+		if hm != null and hm.has_method("pulse_button"):
+			hm.call("pulse_button")
+		if is_instance_valid(_play_press_tw):
+			_play_press_tw.kill()
+		_play_press_tw = btn.create_tween().set_parallel(true)
+		_play_press_tw.tween_property(btn, "scale", Vector2(0.955, 0.925), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(_play_bg) and _play_bg.material is ShaderMaterial:
+			var sm := _play_bg.material as ShaderMaterial
+			_play_press_tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("press_depth", v), float(sm.get_shader_parameter("press_depth")), 1.0, 0.07)
+			_play_press_tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("press_glow", v), float(sm.get_shader_parameter("press_glow")), 0.65, 0.07)
+	)
+	var release_fn := func(bounce: bool) -> void:
+		_play_pressed_down = false
+		if is_instance_valid(_play_press_tw):
+			_play_press_tw.kill()
+		_play_press_tw = btn.create_tween().set_parallel(true)
+		var trans := Tween.TRANS_BACK if bounce else Tween.TRANS_QUAD
+		_play_press_tw.tween_property(btn, "scale", Vector2.ONE, 0.16).set_trans(trans).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(_play_bg) and _play_bg.material is ShaderMaterial:
+			var sm := _play_bg.material as ShaderMaterial
+			_play_press_tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("press_depth", v), float(sm.get_shader_parameter("press_depth")), 0.0, 0.14)
+			_play_press_tw.tween_method(func(v: float) -> void: sm.set_shader_parameter("press_glow", v), float(sm.get_shader_parameter("press_glow")), 0.0, 0.24)
+	btn.button_up.connect(func() -> void: release_fn.call(true))
+	btn.mouse_exited.connect(func() -> void:
+		if btn.scale != Vector2.ONE:
+			release_fn.call(false)
+	)
 
 
 func _make_bare_button(node_name: String, sound_key: String, on_press: Callable) -> Button:
@@ -465,31 +434,12 @@ func _make_beveled_capsule_style(kp: Dictionary, state: String) -> StyleBoxTextu
 	return sb
 
 
-func _make_play_button_style(kp: Dictionary, state: String) -> StyleBoxTexture:
-	var top_c: Color = kp["play_top"]
-	var mid_c: Color = kp["play_mid"]
-	var bot_c: Color = kp["play_bot"]
-	var lip_c: Color = kp["play_lip"]
-	var rim_c := Color(1.0, 1.0, 0.96, 0.50)
-	var lip_h := 5.0
-	if state == "hover":
-		top_c = top_c.lightened(0.08)
-		mid_c = mid_c.lightened(0.07)
-	elif state == "pressed":
-		top_c = mid_c
-		mid_c = bot_c
-		lip_h = 2.0
-	var tex: ImageTexture = UITheme._build_capsule_texture(top_c, mid_c, bot_c, lip_c, rim_c, 84, 34.0, lip_h, 3.5, kp["gold"], 4.0)
-	var sb := StyleBoxTexture.new()
-	sb.texture = tex
-	sb.texture_margin_left = 36.0
-	sb.texture_margin_right = 36.0
-	sb.texture_margin_top = 16.0
-	sb.texture_margin_bottom = 20.0
-	sb.content_margin_left = 14.0
+func _make_play_button_style(left_pad: float = 42.0, bottom_pad: float = 10.0) -> StyleBoxEmpty:
+	var sb := StyleBoxEmpty.new()
+	sb.content_margin_left = left_pad
 	sb.content_margin_right = 14.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 10.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = bottom_pad
 	return sb
 
 
@@ -569,8 +519,8 @@ func apply_kingdom_theme() -> void:
 	var kp: Dictionary = KINGDOM_ACCENTS[k]
 	var kid: int = int(kp["kingdom_id"])
 
-	# Sync shader materials on chrome, medallion backplates, hero sanctuary & glint
-	for rect_n in [_sanctuary_halo, _prof_backplate, _prof_portrait, _prof_shine, _gear_backplate, _play_glint, _gal_backplate, _map_backplate, _lb_backplate]:
+	# Sync shader materials on chrome, medallion backplates, hero sanctuary & Play jewel plinth
+	for rect_n in [_sanctuary_halo, _gear_backplate, _play_bg, _gal_backplate, _map_backplate]:
 		if is_instance_valid(rect_n) and rect_n.material is ShaderMaterial:
 			_update_shader_kingdom_params(rect_n.material as ShaderMaterial, kp)
 
@@ -581,25 +531,24 @@ func apply_kingdom_theme() -> void:
 			pill_btn.add_theme_stylebox_override("hover", _make_beveled_capsule_style(kp, "hover"))
 			pill_btn.add_theme_stylebox_override("pressed", _make_beveled_capsule_style(kp, "pressed"))
 
-	# Sync Primary CTA style & typography
+	# Sync Primary CTA typography over transparent StyleBox (shader plinth draws 3D bezel & bevel)
 	if is_instance_valid(_play_btn):
-		_play_btn.add_theme_stylebox_override("normal", _make_play_button_style(kp, "normal"))
-		_play_btn.add_theme_stylebox_override("hover", _make_play_button_style(kp, "hover"))
-		_play_btn.add_theme_stylebox_override("pressed", _make_play_button_style(kp, "pressed"))
-		_play_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var empty_sb := _make_play_button_style(42.0, 10.0)
+		_play_btn.add_theme_stylebox_override("normal", empty_sb)
+		_play_btn.add_theme_stylebox_override("hover", empty_sb)
+		_play_btn.add_theme_stylebox_override("pressed", empty_sb)
+		_play_btn.add_theme_stylebox_override("focus", empty_sb)
 		_play_btn.add_theme_font_override("font", UITheme.get_rounded_font(700))
-		_play_btn.add_theme_color_override("font_color", Color.WHITE)
-		_play_btn.add_theme_color_override("font_hover_color", Color("#FFFDF4"))
-		_play_btn.add_theme_color_override("font_pressed_color", Color("#ECFFF6"))
-		_play_btn.add_theme_color_override("font_focus_color", Color.WHITE)
-		_play_btn.add_theme_color_override("font_outline_color", Color(0.02, 0.20, 0.14, 0.85))
-		_play_btn.add_theme_constant_override("outline_size", 4)
-		_play_btn.add_theme_color_override("font_shadow_color", Color(0.01, 0.12, 0.08, 0.65))
-		_play_btn.add_theme_constant_override("shadow_offset_y", 2)
+		_play_btn.add_theme_color_override("font_color", Color("#FFFFF7"))
+		_play_btn.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
+		_play_btn.add_theme_color_override("font_pressed_color", Color("#E6FFF4"))
+		_play_btn.add_theme_color_override("font_focus_color", Color("#FFFFF7"))
+		_play_btn.add_theme_color_override("font_outline_color", Color(0.015, 0.19, 0.13, 0.94))
+		_play_btn.add_theme_constant_override("outline_size", 5)
+		_play_btn.add_theme_color_override("font_shadow_color", Color(0.01, 0.12, 0.08, 0.72))
+		_play_btn.add_theme_constant_override("shadow_offset_y", 3)
 
-	# Sync integrated nameplates on Profile & Dock Medallions
-	if is_instance_valid(_prof_badge_panel):
-		_prof_badge_panel.add_theme_stylebox_override("panel", _make_nameplate_style(kp, false))
+	# Sync integrated nameplates on remaining Dock Medallions (Gallery & Map)
 	if is_instance_valid(_gal_nameplate):
 		_gal_nameplate.add_theme_stylebox_override("panel", _make_nameplate_style(kp, false))
 	if is_instance_valid(_map_nameplate):
@@ -625,27 +574,18 @@ func _sync_active_mascot(tdict: Dictionary) -> void:
 		else:
 			_mascot.transition_to_mascot(mascot_id, "idle")
 
-	if is_instance_valid(_prof_portrait) and mascot_id != _cached_portrait_id:
-		_cached_portrait_id = mascot_id
-		var ptex := MascotCatalog.load_portrait_texture(mascot_id)
-		if ptex == null:
-			ptex = _load_tex("res://assets/textures/icon_home_feature_card.png")
-		_prof_portrait.texture = ptex
-
 
 func refresh() -> void:
 	if not is_instance_valid(_top_bar):
 		return
 	apply_kingdom_theme()
 	var gm := get_node_or_null("/root/GameManager")
-	var kp: Dictionary = KINGDOM_ACCENTS.get(_active_kingdom, KINGDOM_ACCENTS["ocean"])
 
 	var lvl_num: int = 1
 	var coins: int = 0
 	var hearts: int = 5
 	var max_hearts: int = 5
 	var secs: int = 0
-	var theme_id := "ocean_coral_lagoon"
 
 	if gm != null:
 		lvl_num = int(gm.call("get_current_level_number"))
@@ -653,8 +593,6 @@ func refresh() -> void:
 		hearts = int(gm.call("get_hearts"))
 		max_hearts = int(gm.call("get_max_hearts"))
 		secs = int(gm.call("get_seconds_to_next_heart"))
-		if gm.has_method("get_selected_theme"):
-			theme_id = str(gm.call("get_selected_theme"))
 
 	if is_instance_valid(_coins_lbl):
 		_coins_lbl.text = str(coins)
@@ -667,25 +605,10 @@ func refresh() -> void:
 		_play_btn.text = tr("Level %d") % lvl_num
 		_position_play_chevron()
 
-	var unlocked_21: bool = lvl_num >= 21
-	if is_instance_valid(_prof_badge_lbl):
-		_prof_badge_lbl.text = tr("Hub") if unlocked_21 else tr("Lvl %d") % 21
-	if is_instance_valid(_prof_badge_ic):
-		_prof_badge_ic.visible = not unlocked_21
-
 	if is_instance_valid(_gal_pill_lbl):
 		_gal_pill_lbl.text = tr("Gallery")
 	if is_instance_valid(_map_pill_lbl):
 		_map_pill_lbl.text = tr("Map")
-
-	if is_instance_valid(_lb_badge_lbl):
-		_lb_badge_lbl.text = tr("Rank") if unlocked_21 else tr("Lvl %d") % 21
-	if is_instance_valid(_lb_lock_ic):
-		_lb_lock_ic.visible = not unlocked_21
-	if is_instance_valid(_lb_nameplate):
-		_lb_nameplate.add_theme_stylebox_override("panel", _make_nameplate_style(kp, not unlocked_21))
-	if is_instance_valid(_lb_ic):
-		_lb_ic.modulate = Color.WHITE if unlocked_21 else Color(0.86, 0.86, 0.94, 0.88)
 
 	_apply_responsive_layout()
 
@@ -703,44 +626,32 @@ func _apply_responsive_layout() -> void:
 		return
 	_last_layout_sig = sig
 
-	# --- 1. Top Sanctuary Bar ---
-	var side_pad: float = clampf(vis.x * 0.034, 12.0, 28.0)
-	var prof_sz: float = 92.0 if is_tablet else (68.0 if is_narrow else 78.0)
+	# --- 1. Top Sanctuary Bar (Rebalanced Hearts, Coins & Settings) ---
+	var side_pad: float = clampf(vis.x * 0.036, 14.0, 28.0)
 	var gear_sz: float = 68.0 if is_tablet else (52.0 if is_narrow else 60.0)
 	var pill_h: float = 54.0 if is_tablet else (44.0 if is_narrow else 48.0)
-	var bar_h: float = maxf(prof_sz + 8.0, pill_h + 18.0)
+	var bar_h: float = maxf(gear_sz + 8.0, pill_h + 16.0)
 	var top_y: float = maxf(_safe_top + 6.0, 12.0)
 
 	_top_bar.position = Vector2(0.0, top_y)
 	_top_bar.size = Vector2(vis.x, bar_h)
 
-	# Profile Cameo Medallion (left)
-	_prof_btn.position = Vector2(side_pad, (bar_h - prof_sz) * 0.5)
-	_prof_btn.size = Vector2(prof_sz, prof_sz)
-	var inset_p: float = prof_sz * 0.13
-	_prof_portrait.position = Vector2(inset_p, inset_p)
-	_prof_portrait.size = Vector2(prof_sz - inset_p * 2.0, prof_sz - inset_p * 2.0)
-	var pb_w: float = clampf(prof_sz * 0.86, 54.0, 82.0)
-	_prof_badge_panel.position = Vector2((prof_sz - pb_w) * 0.5, prof_sz - 17.0)
-	_prof_badge_panel.size = Vector2(pb_w, 20.0)
-
-	# Settings Medallion (right)
+	# Settings Medallion (right — preserved visually)
 	_gear_btn.position = Vector2(vis.x - side_pad - gear_sz, (bar_h - gear_sz) * 0.5)
 	_gear_btn.size = Vector2(gear_sz, gear_sz)
 	var g_ic_sz: float = gear_sz * 0.72
 	_gear_ic.position = Vector2((gear_sz - g_ic_sz) * 0.5, (gear_sz - g_ic_sz) * 0.5)
 	_gear_ic.size = Vector2(g_ic_sz, g_ic_sz)
 
-	# Center Hearts & Coins Capsules cleanly in the exact gap between Profile & Settings
-	var center_left: float = side_pad + prof_sz + 8.0
-	var center_right: float = vis.x - side_pad - gear_sz - 8.0
-	var gap_r: float = 14.0 if is_tablet else (6.0 if is_narrow else 10.0)
-	var avail_r: float = maxf(center_right - center_left - gap_r, 176.0)
-	var pill_w: float = clampf(avail_r * 0.48, 86.0, 162.0 if is_tablet else 132.0)
-	if pill_w * 2.0 + gap_r > avail_r + 1.0:
+	# Hearts & Coins Capsules cleanly balanced in header gap (left..Settings) without leaving awkward holes
+	var res_right: float = vis.x - side_pad - gear_sz - 12.0
+	var gap_r: float = 18.0 if is_tablet else (8.0 if is_narrow else 16.0)
+	var avail_r: float = maxf(res_right - side_pad - gap_r, 180.0)
+	var pill_w: float = clampf(avail_r * 0.46, 102.0, 182.0 if is_tablet else 150.0)
+	if pill_w * 2.0 + gap_r > avail_r:
 		pill_w = floorf((avail_r - gap_r) * 0.5)
 	var row_w: float = pill_w * 2.0 + gap_r
-	var row_x: float = center_left + (center_right - center_left - row_w) * 0.5
+	var row_x: float = side_pad + maxf((res_right - side_pad - row_w) * 0.5, 0.0)
 	var pill_y: float = (bar_h - pill_h) * 0.5
 
 	_layout_resource_capsule(_hearts_btn, _hearts_gem, _hearts_plus, Vector2(row_x, pill_y), Vector2(pill_w, pill_h), is_narrow)
@@ -760,11 +671,11 @@ func _apply_responsive_layout() -> void:
 	_hearts_timer_lbl.add_theme_font_size_override("font_size", 12 if is_tablet else (10 if is_narrow else 11))
 
 	# --- 2. Bottom Command Deck ---
-	var play_w: float = clampf(vis.x * (0.42 if is_tablet else 0.58), 222.0, 326.0)
-	var play_h: float = 84.0 if is_tablet else (68.0 if is_narrow else 74.0)
-	var tile_w: float = clampf((vis.x - side_pad * 2.0 - 36.0) / 3.2, 86.0, 134.0 if is_tablet else 114.0)
+	var play_w: float = clampf(vis.x * (0.46 if is_tablet else 0.64), 244.0, 356.0)
+	var play_h: float = 96.0 if is_tablet else (76.0 if is_narrow else 84.0)
+	var tile_w: float = clampf((vis.x - side_pad * 2.0 - 48.0) / 3.0, 96.0, 140.0 if is_tablet else 120.0)
 	var tile_h: float = 104.0 if is_tablet else (82.0 if is_narrow else 92.0)
-	var tile_gap: float = clampf(vis.x * 0.036, 12.0, 28.0)
+	var tile_gap: float = clampf(vis.x * 0.056, 20.0, 42.0)
 	var tier_gap: float = 20.0 if is_tablet else (16.0 if is_narrow else 18.0)
 	var deck_h: float = play_h + tier_gap + tile_h
 	var deck_top: float = vis.y - maxf(_safe_bottom + 14.0, 20.0) - deck_h
@@ -776,24 +687,16 @@ func _apply_responsive_layout() -> void:
 	_play_btn.custom_minimum_size = Vector2(play_w, play_h)
 	_play_btn.position = Vector2((vis.x - play_w) * 0.5, 0.0)
 	_play_btn.size = Vector2(play_w, play_h)
+	if is_instance_valid(_play_bg) and _play_bg.material is ShaderMaterial:
+		(_play_bg.material as ShaderMaterial).set_shader_parameter("banner_aspect", Vector2(play_w / maxf(play_h, 1.0), 1.0))
 	_position_play_chevron()
-	var actual_play_h: float = maxf(play_h, _play_btn.get_combined_minimum_size().y)
-	if actual_play_h > play_h:
-		play_h = actual_play_h
-		_play_btn.size = Vector2(play_w, play_h)
-		deck_h = play_h + tier_gap + tile_h
-		deck_top = vis.y - maxf(_safe_bottom + 14.0, 20.0) - deck_h
-		_bottom_deck.position = Vector2(0.0, deck_top)
-		_bottom_deck.size = Vector2(vis.x, deck_h)
-		_position_play_chevron()
 
-	# 3-Medallion Symmetrical Utility Bar
-	var dock_row_w: float = tile_w * 3.0 + tile_gap * 2.0
+	# Rebalanced 2-Medallion Centered Utility Bar (Gallery & Map preserved visually)
+	var dock_row_w: float = tile_w * 2.0 + tile_gap
 	var dock_x: float = (vis.x - dock_row_w) * 0.5
 	var tile_y: float = play_h + tier_gap
 	_layout_utility_medallion(_gal_btn, _gal_ic, _gal_nameplate, Vector2(dock_x, tile_y), Vector2(tile_w, tile_h), is_narrow)
 	_layout_utility_medallion(_map_btn, _map_ic, _map_nameplate, Vector2(dock_x + tile_w + tile_gap, tile_y), Vector2(tile_w, tile_h), is_narrow)
-	_layout_utility_medallion(_lb_btn, _lb_ic, _lb_nameplate, Vector2(dock_x + (tile_w + tile_gap) * 2.0, tile_y), Vector2(tile_w, tile_h), is_narrow)
 
 	# --- 3. Hero Sanctuary Stage ---
 	var corridor_top: float = top_y + bar_h + 12.0
@@ -827,13 +730,19 @@ func _position_play_chevron() -> void:
 	var vis_w: float = get_viewport_rect().size.x if is_inside_tree() else 540.0
 	var is_tablet := vis_w >= 680.0
 	var is_narrow := vis_w < 430.0
-	var play_w: float = maxf(_play_btn.size.x, 222.0)
-	var play_h: float = maxf(_play_btn.size.y, 66.0)
-	var chev_sz: float = 32.0 if is_tablet else (24.0 if is_narrow else 28.0)
-	var chosen_fs: int = UITheme.fit_button_font_size(_play_btn, play_w - 86.0, 26 if is_tablet else (21 if is_narrow else 24), 15)
+	var play_w: float = maxf(_play_btn.size.x, 244.0)
+	var play_h: float = maxf(_play_btn.size.y, 76.0)
+	var chev_sz: float = 36.0 if is_tablet else (28.0 if is_narrow else 32.0)
+	var chosen_fs: int = UITheme.fit_button_font_size(_play_btn, play_w - 92.0, 28 if is_tablet else (23 if is_narrow else 26), 16)
 	var txt_w: float = UITheme.get_rounded_font(700).get_string_size(_play_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, chosen_fs).x
-	var chev_x: float = maxf((play_w - txt_w) * 0.5 - chev_sz - 12.0, 22.0)
-	_play_chevron.position = Vector2(chev_x, (play_h - chev_sz) * 0.5 - 2.0)
+	var gap_px: float = 12.0
+	var combo_left: float = (play_w - (chev_sz + gap_px + txt_w)) * 0.5
+	combo_left = maxf(combo_left, 24.0)
+	var left_margin: float = chev_sz + gap_px
+	var style_e := _make_play_button_style(left_margin, 9.0)
+	for st_name in ["normal", "hover", "pressed", "focus"]:
+		_play_btn.add_theme_stylebox_override(st_name, style_e)
+	_play_chevron.position = Vector2(combo_left, (play_h - chev_sz) * 0.5 - 5.0)
 	_play_chevron.size = Vector2(chev_sz, chev_sz)
 
 
@@ -876,9 +785,10 @@ func _process(delta: float) -> void:
 		orb.position = base + off
 		if orb.material is ShaderMaterial:
 			(orb.material as ShaderMaterial).set_shader_parameter("wobble_phase", t)
-	# Subtle gentle breath on the Play button to draw the eye without distracting
+	# Subtle gentle breath on the Play button (yields cleanly whenever pressed or animating)
 	if is_instance_valid(_play_btn) and _play_btn.scale != Vector2.ZERO:
-		if not _play_btn.button_pressed and not _play_btn.is_hovered():
+		var press_busy := _play_pressed_down or _play_btn.button_pressed or _play_btn.is_hovered() or (is_instance_valid(_play_press_tw) and _play_press_tw.is_running())
+		if not press_busy:
 			var breath := 1.0 + sin(_pulse_time * 2.1) * 0.012
 			_play_btn.pivot_offset = _play_btn.size * 0.5
 			_play_btn.scale = Vector2(breath, breath)

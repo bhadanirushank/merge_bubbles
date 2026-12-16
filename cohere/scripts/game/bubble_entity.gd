@@ -470,11 +470,11 @@ func _process(delta: float) -> void:
 			_mat.set_shader_parameter("squash", Vector2.ONE)
 		else:
 			var impact_suppress: float = clampf(1.0 - absf(_elast_strain) * 14.0, 0.0, 1.0)
-			var spd: float = clampf(velocity.length() / 580.0, 0.0, 0.045) * impact_suppress
+			var eff_spd: float = maxf(velocity.length() - 28.0, 0.0)
+			var spd: float = clampf(eff_spd / 560.0, 0.0, 0.045) * impact_suppress
 			var sx: float = 1.0 - spd * 0.45
 			var sy: float = 1.0 + spd * 0.45
 			_mat.set_shader_parameter("squash", Vector2(sx, sy))
-			_mat.set_shader_parameter("wobble_phase", float(bubble_id) + velocity.length() * 0.01)
 		if absf(_elast_strain - _elast_pushed_strain) > 0.0003 or _elast_axis.distance_squared_to(_elast_pushed_axis) > 0.0001:
 			_mat.set_shader_parameter("impact_axis", _elast_axis)
 			_mat.set_shader_parameter("impact_strain", _elast_strain)
@@ -1036,6 +1036,7 @@ func _refresh_shader_state() -> void:
 		return
 	_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
 	_mat.set_shader_parameter("ember_boost", active_ember_boost)
+	_mat.set_shader_parameter("wobble_phase", float(bubble_id))
 	var is_cat: float = 1.0 if (form == "category_pop" or form == "subcat_transform") else 0.0
 	var is_green: float = 1.0 if (form == "stack" and words.size() >= required_size - 1) else 0.0
 	var is_pink: float = 1.0 if (form == "stack" and words.size() >= 2 and words.size() < required_size - 1) else 0.0

@@ -111,7 +111,7 @@ func test_category_completes_and_auto_pops_releasing_wave() -> bool:
 
 
 func test_subcategory_transforms_in_place_and_scores() -> bool:
-	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(2))
+	var board: Dictionary = MergeRuleEngine.new_board(LevelRepository.get_level(3))
 	_check(_id_with_word(board, "Brioche") == -1, "Brioche should not exist before baking_sub completes")
 	var keep: int = _id_with_word(board, "Flour")
 	for w in ["Sugar", "Butter", "Yeast"]:

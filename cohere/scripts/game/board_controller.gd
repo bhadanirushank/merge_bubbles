@@ -2186,8 +2186,10 @@ func _physics_process(delta: float) -> void:
 
 	var frame_impacts: Dictionary = {}
 	var seen_contacts: Dictionary = {}
+	var near_contacts: Dictionary = {}
 
 	for _step in AnimationConfig.PHYSICS_SUBSTEPS:
+		var pre_solve_y: Dictionary = {}
 		for n in nodes:
 			if n.is_returning:
 				continue
@@ -2228,6 +2230,7 @@ func _physics_process(delta: float) -> void:
 			if n.position.y > floor_y - nr:
 				n.position.y = floor_y - nr
 				seen_contacts[floor_key] = true
+				near_contacts[floor_key] = true
 				if n.velocity.y > 0.0:
 					var vy_in: float = n.velocity.y
 					if vy_in >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(floor_key):
@@ -2238,35 +2241,45 @@ func _physics_process(delta: float) -> void:
 					else:
 						n.velocity.y = -vy_in * AnimationConfig.FLOOR_BOUNCE
 				n.velocity.x *= 0.94
-			elif n.position.y < floor_y - nr - 2.0:
-				_contact_gates.erase(floor_key)
+			elif n.position.y >= floor_y - nr - 2.5:
+				near_contacts[floor_key] = true
 
+			var lw_key: int = -2000000 - nbid
+			var rw_key: int = -3000000 - nbid
 			if n.position.x < left_w + nr:
 				n.position.x = left_w + nr
 				var vx_l: float = absf(n.velocity.x)
-				var lw_key: int = -2000000 - nbid
 				seen_contacts[lw_key] = true
+				near_contacts[lw_key] = true
 				if n.velocity.x < 0.0 and vx_l >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(lw_key):
 					_contact_gates[lw_key] = true
 					_record_frame_impact(frame_impacts, nbid, Vector2.LEFT, vx_l)
 				n.velocity.x = vx_l * AnimationConfig.WALL_BOUNCE
-			elif n.position.x > right_w - nr:
+			elif n.position.x <= left_w + nr + 2.5:
+				near_contacts[lw_key] = true
+
+			if n.position.x > right_w - nr:
 				n.position.x = right_w - nr
 				var vx_r: float = absf(n.velocity.x)
-				var rw_key: int = -3000000 - nbid
 				seen_contacts[rw_key] = true
+				near_contacts[rw_key] = true
 				if n.velocity.x > 0.0 and vx_r >= AnimationConfig.IMPACT_DEFORM_MIN_SPEED * y_scale and not _contact_gates.has(rw_key):
 					_contact_gates[rw_key] = true
 					_record_frame_impact(frame_impacts, nbid, Vector2.RIGHT, vx_r)
 				n.velocity.x = -vx_r * AnimationConfig.WALL_BOUNCE
+			elif n.position.x >= right_w - nr - 2.5:
+				near_contacts[rw_key] = true
 
 			# Prevent upward bounce behind top HUD only after entering play area
 			if n.has_entered_board and n.position.y < play_bounds.position.y + nr and n.velocity.y < 0.0:
 				n.position.y = play_bounds.position.y + nr
 				n.velocity.y = absf(n.velocity.y) * 0.15
 
-		# Mass-weighted soft elastic circle resolution (pure relative velocity impulses — ZERO shared fall braking)
+			pre_solve_y[nbid] = n.position.y
+
+		# Mass-weighted soft elastic circle resolution
 		var count: int = nodes.size()
+		var sub_up_contact: Dictionary = {}
 		for i in count:
 			var a = nodes[i]
 			if a.is_dragging or a.is_returning:
@@ -2282,6 +2295,9 @@ func _physics_process(delta: float) -> void:
 				var diff: Vector2 = b.position - a.position
 				var dist_sq: float = diff.length_squared()
 				var min_dist: float = (float(a.radius) + float(b.radius)) * AnimationConfig.SOFT_OVERLAP_FACTOR
+				var gate_dist: float = min_dist + 2.5
+				if dist_sq < gate_dist * gate_dist:
+					near_contacts[pair_key] = true
 				if dist_sq < min_dist * min_dist:
 					seen_contacts[pair_key] = true
 					var dist: float = sqrt(dist_sq)
@@ -2290,7 +2306,7 @@ func _physics_process(delta: float) -> void:
 
 					var rel_v: Vector2 = b.velocity - a.velocity
 					var vn: float = rel_v.dot(normal)
-					if vn < -34.0 * y_scale or overlap > 3.5 or (overlap > 1.2 and absf(normal.x) > 0.72 and (a.is_sleeping != b.is_sleeping)):
+					if vn < -34.0 * y_scale or overlap > 3.5 or (overlap > 2.4 and vn < -12.0 * y_scale and absf(normal.x) > 0.72 and (a.is_sleeping != b.is_sleeping)):
 						a.wake()
 						b.wake()
 
@@ -2308,6 +2324,10 @@ func _physics_process(delta: float) -> void:
 					var push_vec: Vector2 = normal * (overlap * AnimationConfig.COLLISION_POS_COMPLIANCE)
 					a.position -= push_vec * share_a
 					b.position += push_vec * share_b
+					if normal.y > 0.04 and share_a > 0.0:
+						sub_up_contact[int(a.bubble_id)] = true
+					if normal.y < -0.04 and share_b > 0.0:
+						sub_up_contact[int(b.bubble_id)] = true
 
 					if vn < 0.0:
 						var impact_spd: float = -vn
@@ -2344,9 +2364,19 @@ func _physics_process(delta: float) -> void:
 					if debug_physics_draw and _step == AnimationConfig.PHYSICS_SUBSTEPS - 1:
 						_debug_contacts.append({"a": a.position, "b": b.position, "n": normal})
 
-	# Prune separated contacts from gate table and dispatch strongest visual deformation per bubble this tick
+		# Prevent shallow wedge position-compliance lifts on resting objects from pumping phantom downward gravity velocity
+		for n in nodes:
+			if n.is_sleeping or n.is_dragging or n.is_returning or not n.is_supported:
+				continue
+			var nbid_p: int = int(n.bubble_id)
+			if sub_up_contact.has(nbid_p) and pre_solve_y.has(nbid_p) and n.position.distance_to(n.prev_stable_pos) <= 0.85 * y_scale:
+				var push_dy: float = n.position.y - float(pre_solve_y[nbid_p])
+				if push_dy < -0.0005 and n.velocity.y > 0.0 and n.velocity.y < 120.0 * y_scale:
+					n.velocity.y = maxf(0.0, n.velocity.y + (push_dy / maxf(sub_dt, 0.0001)) * 0.85)
+
+	# Prune separated contacts (with 2.5px hysteresis) from gate table and dispatch genuine visual/audio impacts
 	for g_key in _contact_gates.keys():
-		if not seen_contacts.has(g_key):
+		if not near_contacts.has(g_key):
 			_contact_gates.erase(g_key)
 	var is_ice_active := WordObjectProfile.is_rounded_ice_block_active()
 	var is_stone_active := WordObjectProfile.is_molten_stone_active()

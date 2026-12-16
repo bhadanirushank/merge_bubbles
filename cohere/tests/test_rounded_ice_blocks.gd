@@ -98,6 +98,8 @@ func _run() -> void:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MOLTEN_STONE, "Ember Valley keeps molten_stone profile")
 		elif tid == "ocean_coral_lagoon":
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_OCEAN_PEARL, "Coral Lagoon keeps ocean_pearl profile")
+		elif tid.begins_with("heaven_"):
+			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_MAGICAL_CLOUD, "Heaven theme '%s' uses magical_cloud profile" % tid)
 		else:
 			_check(str(prof["profile_id"]) == WordObjectProfile.PROFILE_GLASS_ORB, "Theme '%s' retains glass_orb" % tid)
 	for oid in other_ice:

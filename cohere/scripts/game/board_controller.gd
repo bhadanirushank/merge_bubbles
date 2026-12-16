@@ -57,6 +57,10 @@ var _ice_shape_map: Dictionary = {} # bubble_id -> shape_id 0..11
 var _ice_shape_bag: Array[int] = []
 var _ice_shape_bag_idx: int = 0
 var _ice_shape_rng := RandomNumberGenerator.new()
+var _cloud_shape_map: Dictionary = {} # bubble_id -> shape_id 0..11
+var _cloud_shape_bag: Array[int] = []
+var _cloud_shape_bag_idx: int = 0
+var _cloud_shape_rng := RandomNumberGenerator.new()
 var _rng := RandomNumberGenerator.new()
 var _base_bubble_radius: float = 48.0
 var _pop_queue: Array[int] = []
@@ -126,7 +130,7 @@ func start_level(index: int) -> void:
 
 	var level: Dictionary = LevelRepository.get_level(index)
 	_rng.seed = int(level.get("seed", index * 97 + 13))
-	_reset_ice_shape_bag(int(_rng.seed), index)
+	_reset_shape_bags(int(_rng.seed), index)
 	board = MergeRuleEngine.new_board(level)
 	_base_radius_from_width()
 
@@ -1037,7 +1041,7 @@ func _release_bubble_free(session: DragSession, drag_ent: BubbleEntity, release_
 	_wake_unsupported_and_near(drag_ent.bubble_id, final_pos, drag_ent.radius * 4.0)
 	_is_board_settled = false
 	_settle_timer = 0.0
-	if WordObjectProfile.is_rounded_ice_block_active() or WordObjectProfile.is_molten_stone_active():
+	if WordObjectProfile.is_rounded_ice_block_active() or WordObjectProfile.is_molten_stone_active() or WordObjectProfile.is_magical_cloud_active():
 		var am_rel := get_node_or_null("/root/AudioManager")
 		if am_rel != null:
 			am_rel.call("play_sfx", "deselect")
@@ -1280,6 +1284,7 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 	var drop_node: BubbleEntity = _entities.get(drop_id)
 	var prev_stage_f: float = clampf(float(maxi(keep_node.words.size(), 1)), 1.0, 4.0) if keep_node != null else 1.0
 	var drop_shape: int = drop_node.get_ice_shape() if drop_node != null else int(_ice_shape_map.get(drop_id, 0))
+	var drop_cloud_shape: int = drop_node.get_cloud_shape() if drop_node != null else int(_cloud_shape_map.get(drop_id, 0))
 	var fusion_dir: Vector2 = (drop_node.position - keep_node.position).normalized() if (drop_node != null and keep_node != null and drop_node.position.distance_squared_to(keep_node.position) > 1.0) else Vector2.RIGHT
 	var handoffs: Array[Dictionary] = []
 	if drop_node != null and keep_node != null:
@@ -1305,9 +1310,11 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 	var is_green_partial := false
 	if keep_node != null:
 		keep_node.play_merge_punch()
+		var next_stage_f := 4.0 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else clampf(float(maxi(keep_node.words.size(), 1)), 1.0, 4.0)
 		if WordObjectProfile.is_rounded_ice_block_active():
-			var next_stage_f := 4.0 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else clampf(float(maxi(keep_node.words.size(), 1)), 1.0, 4.0)
 			keep_node.play_ice_shape_fusion(drop_shape, fusion_dir, prev_stage_f, next_stage_f)
+		elif WordObjectProfile.is_magical_cloud_active():
+			keep_node.play_cloud_shape_fusion(drop_cloud_shape, fusion_dir, prev_stage_f, next_stage_f)
 		is_green_partial = keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
 		var spark_col := Color(0.45, 1.0, 0.68) if is_green_partial else Color(0.88, 0.72, 1.0)
 		_play_object_merge_fx(keep_node, spark_col)
@@ -1332,6 +1339,13 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 			if step_st == 0:
 				step_st = int(board.get("streak_required", 5))
 			am.call("play_stone_merge_stage", merged_wc_s, req_sz_s, step_st)
+		elif WordObjectProfile.is_magical_cloud_active():
+			var merged_wc_c: int = keep_node.words.size() if keep_node != null else 2
+			var req_sz_c: int = keep_node.required_size if keep_node != null else 4
+			var step_c: int = int(board.get("streak", 1))
+			if step_c == 0:
+				step_c = int(board.get("streak_required", 5))
+			am.call("play_cloud_merge_stage", merged_wc_c, req_sz_c, step_c)
 		elif is_green_partial:
 			am.call("play_sfx", "partial_green")
 		else:
@@ -1627,6 +1641,8 @@ func _begin_category_sequence(event: Dictionary) -> void:
 			particles.spawn_pearl_shatter(pop_pos, pop_radius)
 		elif WordObjectProfile.is_rounded_ice_block_active():
 			particles.spawn_ice_shatter(pop_pos, pop_radius)
+		elif WordObjectProfile.is_magical_cloud_active():
+			particles.spawn_cloud_dissolve(pop_pos, pop_radius)
 		else:
 			particles.spawn_sparkle_burst(pop_pos, Color(0.55, 0.94, 1.0), 16)
 			particles.spawn_bubble_fountain(pop_pos, 32)
@@ -2083,36 +2099,52 @@ func _find_phys_node(bid: int) -> Node2D:
 	return null
 
 
-func _reset_ice_shape_bag(seed_val: int, lvl_idx: int) -> void:
+func _reset_shape_bags(seed_val: int, lvl_idx: int) -> void:
 	_ice_shape_map.clear()
 	_ice_shape_bag.clear()
 	_ice_shape_bag_idx = 0
 	_ice_shape_rng.seed = seed_val * 919 + lvl_idx * 37 + 17
+	_cloud_shape_map.clear()
+	_cloud_shape_bag.clear()
+	_cloud_shape_bag_idx = 0
+	_cloud_shape_rng.seed = seed_val * 1237 + lvl_idx * 53 + 29
+
+
+func _draw_balanced_shape_id(bid: int, shape_map: Dictionary, bag: Array[int], bag_idx_ref: int, rng: RandomNumberGenerator, shape_count: int) -> Array[int]:
+	if shape_map.has(bid):
+		return [int(shape_map[bid]), bag_idx_ref]
+	if bag_idx_ref >= bag.size():
+		var last_s: int = bag[-1] if not bag.is_empty() else -1
+		bag.clear()
+		for s in shape_count:
+			bag.append(s)
+		for i in range(bag.size() - 1, 0, -1):
+			var j: int = rng.randi_range(0, i)
+			var tmp: int = bag[i]
+			bag[i] = bag[j]
+			bag[j] = tmp
+		# Avoid boundary consecutive duplicate across bag refill
+		if last_s >= 0 and bag.size() >= 2 and bag[0] == last_s:
+			var t0: int = bag[0]
+			bag[0] = bag[1]
+			bag[1] = t0
+		bag_idx_ref = 0
+	var picked: int = bag[bag_idx_ref]
+	bag_idx_ref += 1
+	shape_map[bid] = picked
+	return [picked, bag_idx_ref]
 
 
 func _assign_ice_shape_for_id(bid: int) -> int:
-	if _ice_shape_map.has(bid):
-		return int(_ice_shape_map[bid])
-	if _ice_shape_bag_idx >= _ice_shape_bag.size():
-		var last_s: int = _ice_shape_bag[-1] if not _ice_shape_bag.is_empty() else -1
-		_ice_shape_bag.clear()
-		for s in BubbleEntity.ICE_SHAPE_COUNT:
-			_ice_shape_bag.append(s)
-		for i in range(_ice_shape_bag.size() - 1, 0, -1):
-			var j: int = _ice_shape_rng.randi_range(0, i)
-			var tmp: int = _ice_shape_bag[i]
-			_ice_shape_bag[i] = _ice_shape_bag[j]
-			_ice_shape_bag[j] = tmp
-		# Avoid boundary consecutive duplicate across bag refill
-		if last_s >= 0 and _ice_shape_bag.size() >= 2 and _ice_shape_bag[0] == last_s:
-			var t0: int = _ice_shape_bag[0]
-			_ice_shape_bag[0] = _ice_shape_bag[1]
-			_ice_shape_bag[1] = t0
-		_ice_shape_bag_idx = 0
-	var picked: int = _ice_shape_bag[_ice_shape_bag_idx]
-	_ice_shape_bag_idx += 1
-	_ice_shape_map[bid] = picked
-	return picked
+	var res := _draw_balanced_shape_id(bid, _ice_shape_map, _ice_shape_bag, _ice_shape_bag_idx, _ice_shape_rng, BubbleEntity.ICE_SHAPE_COUNT)
+	_ice_shape_bag_idx = res[1]
+	return res[0]
+
+
+func _assign_cloud_shape_for_id(bid: int) -> int:
+	var res := _draw_balanced_shape_id(bid, _cloud_shape_map, _cloud_shape_bag, _cloud_shape_bag_idx, _cloud_shape_rng, BubbleEntity.CLOUD_SHAPE_COUNT)
+	_cloud_shape_bag_idx = res[1]
+	return res[0]
 
 
 func _spawn_entity(data: Dictionary, at: Vector2) -> void:
@@ -2120,6 +2152,7 @@ func _spawn_entity(data: Dictionary, at: Vector2) -> void:
 	var spec: Dictionary = board["sets"].get(str(data["set_id"]), {})
 	var ent := BubbleEntity.new()
 	ent.set_ice_shape(_assign_ice_shape_for_id(bid))
+	ent.set_cloud_shape(_assign_cloud_shape_for_id(bid))
 	ent.position = at
 	ent.velocity = Vector2(_rng.randf_range(-34.0, 34.0), _rng.randf_range(90.0, 155.0))
 	ent.has_entered_board = at.y >= play_bounds.position.y + _base_bubble_radius * 0.72
@@ -2380,6 +2413,7 @@ func _physics_process(delta: float) -> void:
 			_contact_gates.erase(g_key)
 	var is_ice_active := WordObjectProfile.is_rounded_ice_block_active()
 	var is_stone_active := WordObjectProfile.is_molten_stone_active()
+	var is_cloud_active := WordObjectProfile.is_magical_cloud_active()
 	var max_profile_floor_spd := 0.0
 	var max_profile_coll_spd := 0.0
 	for imp_id in frame_impacts.keys():
@@ -2389,7 +2423,7 @@ func _physics_process(delta: float) -> void:
 			var imp_nrm: Vector2 = d_imp["normal"]
 			var unscaled_spd: float = float(d_imp["speed"]) / y_scale
 			ent_imp.call("apply_impact_deformation", imp_nrm, unscaled_spd)
-			if (is_ice_active or is_stone_active) and ent_imp is BubbleEntity:
+			if (is_ice_active or is_stone_active or is_cloud_active) and ent_imp is BubbleEntity:
 				var imp_r := float((ent_imp as BubbleEntity).radius)
 				if imp_nrm.y > 0.85 and ent_imp.position.y >= floor_y - imp_r - 8.0:
 					max_profile_floor_spd = maxf(max_profile_floor_spd, unscaled_spd)
@@ -2397,13 +2431,15 @@ func _physics_process(delta: float) -> void:
 					max_profile_coll_spd = maxf(max_profile_coll_spd, unscaled_spd)
 				if is_ice_active and unscaled_spd >= 135.0:
 					particles.spawn_ice_impact_sparkle(ent_imp.position + imp_nrm * (imp_r * 0.72), unscaled_spd)
-	if (is_ice_active or is_stone_active) and (max_profile_floor_spd > 0.0 or max_profile_coll_spd > 0.0):
+				elif is_cloud_active and unscaled_spd >= 120.0:
+					particles.spawn_cloud_impact_mist(ent_imp.position + imp_nrm * (imp_r * 0.72), unscaled_spd)
+	if (is_ice_active or is_stone_active or is_cloud_active) and (max_profile_floor_spd > 0.0 or max_profile_coll_spd > 0.0):
 		var am_imp := get_node_or_null("/root/AudioManager")
 		if am_imp != null:
 			if max_profile_floor_spd > 0.0:
-				am_imp.call("play_ice_land" if is_ice_active else "play_stone_land", max_profile_floor_spd)
+				am_imp.call("play_ice_land" if is_ice_active else ("play_cloud_land" if is_cloud_active else "play_stone_land"), max_profile_floor_spd)
 			if max_profile_coll_spd > 0.0:
-				am_imp.call("play_ice_collision" if is_ice_active else "play_stone_collision", max_profile_coll_spd)
+				am_imp.call("play_ice_collision" if is_ice_active else ("play_cloud_collision" if is_cloud_active else "play_stone_collision"), max_profile_coll_spd)
 
 	# Recompute authoritative floor-rooted support graph AFTER step
 	var supported_graph: Dictionary = _compute_supported_graph(nodes, floor_y, left_w, right_w)
@@ -2548,6 +2584,10 @@ func export_board_snapshot() -> Dictionary:
 	for k in _ice_shape_map.keys():
 		shapes_save[str(k)] = int(_ice_shape_map[k])
 	snap["ice_shapes"] = shapes_save
+	var cloud_shapes_save := {}
+	for ck in _cloud_shape_map.keys():
+		cloud_shapes_save[str(ck)] = int(_cloud_shape_map[ck])
+	snap["cloud_shapes"] = cloud_shapes_save
 	return snap
 
 
@@ -2578,11 +2618,15 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 
 	level_index = int(snap.get("level_index", maxi(int(snap.get("level_id", 1)) - 1, 0)))
 	_rng.seed = int(snap.get("seed", level_index * 97 + 13))
-	_reset_ice_shape_bag(int(_rng.seed), level_index)
+	_reset_shape_bags(int(_rng.seed), level_index)
 	var saved_shapes: Variant = snap.get("ice_shapes", {})
 	if saved_shapes is Dictionary:
 		for sk in (saved_shapes as Dictionary).keys():
 			_ice_shape_map[int(sk)] = int((saved_shapes as Dictionary)[sk])
+	var saved_cloud_shapes: Variant = snap.get("cloud_shapes", {})
+	if saved_cloud_shapes is Dictionary:
+		for csk in (saved_cloud_shapes as Dictionary).keys():
+			_cloud_shape_map[int(csk)] = int((saved_cloud_shapes as Dictionary)[csk])
 	board = MergeRuleEngine.deserialize_board(snap)
 	_base_radius_from_width()
 	var pos_map: Dictionary = snap.get("positions", {})
@@ -2616,6 +2660,11 @@ func _play_object_merge_fx(keep_node: BubbleEntity, spark_col: Color) -> void:
 		var is_charged := keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
 		var merged_wc := 4 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else maxi(keep_node.words.size(), 2)
 		particles.spawn_ice_fusion(keep_node.position, spark_col, is_charged, merged_wc)
+	elif WordObjectProfile.is_magical_cloud_active():
+		keep_node.play_merge_surge()
+		var is_charged_c := keep_node.form == "stack" and keep_node.words.size() >= keep_node.required_size - 1
+		var merged_wc_c := 4 if (keep_node.form == "category_pop" or keep_node.form == "subcat_transform") else maxi(keep_node.words.size(), 2)
+		particles.spawn_cloud_fusion(keep_node.position, spark_col, is_charged_c, merged_wc_c)
 	else:
 		particles.spawn_sparkle_burst(keep_node.position, spark_col, 7)
 
@@ -2628,3 +2677,5 @@ func _play_object_rejection_fx(ent: BubbleEntity) -> void:
 		particles.spawn_pearl_rejection(ent.position)
 	elif WordObjectProfile.is_rounded_ice_block_active():
 		particles.spawn_ice_rejection(ent.position)
+	elif WordObjectProfile.is_magical_cloud_active():
+		particles.spawn_cloud_rejection(ent.position)

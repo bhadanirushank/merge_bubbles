@@ -334,6 +334,111 @@ func spawn_ice_shatter(origin: Vector2, block_radius: float = 65.0) -> void:
 		)
 
 
+func spawn_cloud_impact_mist(contact_pos: Vector2, impact_speed: float) -> void:
+	var n_motes := 5 if impact_speed >= 260.0 else 3
+	for i in n_motes:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = randf_range(0.0, TAU)
+		var col := Color(1.0, 0.96, 0.82) if (i % 2 == 0) else Color(0.86, 0.95, 1.0)
+		m.configure_sparkle(
+			contact_pos + Vector2(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+			Vector2(cos(ang), sin(ang)) * randf_range(28.0, 82.0),
+			randf_range(2.2, 4.4),
+			randf_range(0.22, 0.42),
+			col
+		)
+
+
+func spawn_cloud_fusion(origin: Vector2, stage_color: Color, is_charged_stage: bool = false, merged_words: int = 2) -> void:
+	var mist_col := Color("#9EE2FF") # Stage 2: Sky-blue pastel mist
+	if merged_words >= 4:
+		mist_col = Color("#FFE68A") # Stage 4: Royal golden light
+	elif is_charged_stage or merged_words == 3:
+		mist_col = Color("#E7B8FF") # Stage 3: Lavender-blush celestial shimmer
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, mist_col.lerp(stage_color, 0.22))
+	add_child(wave)
+
+	for p in 4:
+		var ang_p: float = (TAU / 4.0) * float(p) + randf_range(-0.35, 0.35)
+		var puff := _CloudPuffNode.new()
+		puff.configure(
+			origin + Vector2(cos(ang_p), sin(ang_p)) * randf_range(10.0, 22.0),
+			Vector2(cos(ang_p), sin(ang_p)) * randf_range(24.0, 56.0) + Vector2(0.0, -18.0),
+			randf_range(9.0, 15.0),
+			randf_range(0.42, 0.68),
+			mist_col.lerp(Color(1.0, 0.99, 0.96), 0.55)
+		)
+		add_child(puff)
+
+	var mote_cnt := 16 if (is_charged_stage or merged_words >= 3) else 12
+	for i in mote_cnt:
+		var m: _MoteNode = _acquire_mote()
+		var ang: float = (TAU / float(mote_cnt)) * float(i) + randf_range(-0.22, 0.22)
+		var col := Color(1.0, 0.92, 0.64) if (i % 3 == 0) else mist_col.lerp(Color(1.0, 0.98, 0.99), 0.38)
+		m.configure_sparkle(
+			origin + Vector2(cos(ang), sin(ang)) * randf_range(8.0, 24.0),
+			Vector2(cos(ang), sin(ang)) * randf_range(45.0, 130.0) + Vector2(0.0, -24.0),
+			randf_range(3.0, 5.8),
+			randf_range(0.36, 0.68),
+			col
+		)
+
+
+func spawn_cloud_rejection(origin: Vector2) -> void:
+	for p in 3:
+		var ang_p := (TAU / 3.0) * float(p) + randf_range(-0.3, 0.3)
+		var puff := _CloudPuffNode.new()
+		puff.configure(
+			origin + Vector2(cos(ang_p), sin(ang_p)) * 14.0,
+			Vector2(cos(ang_p), sin(ang_p)) * randf_range(28.0, 55.0),
+			randf_range(7.0, 11.0),
+			randf_range(0.28, 0.44),
+			Color(1.0, 0.72, 0.76)
+		)
+		add_child(puff)
+
+
+func spawn_cloud_dissolve(origin: Vector2, cloud_radius: float = 65.0) -> void:
+	# Luminous royal heavenly dissolve: expanding light ring, warm flash, soft drifting cloud puffs & golden stars
+	var wave := _WaveRingNode.new()
+	wave.configure(origin, Color("#FFE488"))
+	add_child(wave)
+	var flash := _IceFlashNode.new()
+	flash.configure(origin, cloud_radius * 1.25, Color(1.0, 0.95, 0.74))
+	add_child(flash)
+
+	var puff_cnt := 14
+	for i in puff_cnt:
+		var ang: float = (TAU / float(puff_cnt)) * float(i) + randf_range(-0.22, 0.22)
+		var dist: float = randf_range(cloud_radius * 0.14, cloud_radius * 0.56)
+		var puff := _CloudPuffNode.new()
+		var tint := Color(1.0, 0.99, 0.97) if (i % 3 != 0) else Color(0.95, 0.89, 1.0)
+		if i % 4 == 0:
+			tint = Color(0.88, 0.96, 1.0)
+		puff.configure(
+			origin + Vector2(cos(ang), sin(ang)) * dist,
+			Vector2(cos(ang), sin(ang)) * randf_range(42.0, 115.0) + Vector2(0.0, -54.0),
+			randf_range(10.0, 19.0),
+			randf_range(0.62, 1.08),
+			tint
+		)
+		add_child(puff)
+
+	for i in 26:
+		var m: _MoteNode = _acquire_mote()
+		var ang_s: float = randf_range(0.0, TAU)
+		var spd_s: float = randf_range(65.0, 210.0)
+		var col := Color(1.0, 0.92, 0.58) if (i % 2 == 0) else Color(0.86, 0.93, 1.0)
+		m.configure_sparkle(
+			origin + Vector2(randf_range(-24.0, 24.0), randf_range(-18.0, 18.0)),
+			Vector2(cos(ang_s), sin(ang_s)) * spd_s + Vector2(0.0, -48.0),
+			randf_range(3.6, 8.2),
+			randf_range(0.58, 1.05),
+			col
+		)
+
+
 func _chain_kingdom_colors(kingdom: String = "") -> Dictionary:
 	var k := kingdom if kingdom != "" else active_kingdom
 	match k:
@@ -962,3 +1067,37 @@ class _IceShardNode extends Node2D:
 			var ring := _pts.duplicate()
 			ring.append(_pts[0])
 			draw_polyline(ring, Color(1.0, 0.99, 0.96, a * 0.94), 1.4, true)
+
+
+class _CloudPuffNode extends Node2D:
+	var _vel := Vector2.ZERO
+	var _life := 0.0
+	var _max_life := 0.8
+	var _rad := 12.0
+	var _tint := Color(1.0, 0.99, 0.97)
+
+	func configure(pos: Vector2, vel: Vector2, rad: float, dur: float, tint: Color = Color(1.0, 0.99, 0.97)) -> void:
+		position = pos
+		_vel = vel
+		_rad = rad
+		_max_life = dur
+		_tint = tint
+		z_index = 8
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		_vel.y -= 28.0 * delta
+		_vel *= 0.965
+		position += _vel * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var t: float = clampf(_life / _max_life, 0.0, 1.0)
+		var a: float = sin(PI * clampf(t * 1.15, 0.0, 1.0)) * (1.0 - t * 0.65)
+		var r: float = _rad * (0.72 + 0.55 * t)
+		draw_circle(Vector2.ZERO, r, Color(_tint.r, _tint.g, _tint.b, a * 0.68))
+		draw_circle(Vector2(-r * 0.34, -r * 0.14), r * 0.64, Color(1.0, 0.99, 0.97, a * 0.58))
+		draw_circle(Vector2(r * 0.32, -r * 0.08), r * 0.58, Color(1.0, 0.96, 0.82, a * 0.52))

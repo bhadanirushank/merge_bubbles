@@ -10,6 +10,7 @@ const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
 const LOCK_TEX := preload("res://assets/textures/icon_lock.png")
 const BASE_WORD_FONT_PX := 28
 const ICE_SHAPE_COUNT := 12
+const CLOUD_SHAPE_COUNT := 12
 
 static var active_kingdom_id: int = 0
 static var active_ember_boost: float = 0.0
@@ -62,10 +63,13 @@ var _cat_title_tween: Tween
 var _cat_mat_tween: Tween
 var _merge_surge_tween: Tween
 var _ice_fuse_tween: Tween
+var _cloud_fuse_tween: Tween
 var _appearance_profile: String = ""
 var _ice_variant_override: int = -1
 var _ice_shape: int = -1
 var _ice_stage_val: float = 1.0
+var _cloud_shape: int = -1
+var _cloud_stage_val: float = 1.0
 var _display_override: String = ""
 var _base_radius: float = 48.0
 var _overlap_dim: float = 1.0
@@ -221,7 +225,7 @@ func _update_proxy_word_dim() -> void:
 
 
 func cancel_active_tweens() -> void:
-	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween, _cat_absorb_tween, _cat_title_tween, _cat_mat_tween, _merge_surge_tween]:
+	for tw in [_state_tween, _punch_tween, _drag_tween, _return_tween, _error_tween, _layout_tween, _cat_tween, _cat_absorb_tween, _cat_title_tween, _cat_mat_tween, _merge_surge_tween, _ice_fuse_tween, _cloud_fuse_tween]:
 		_kill_tween(tw)
 	if _visual_root != null:
 		_visual_root.scale = Vector2.ONE
@@ -322,7 +326,7 @@ func play_merge_punch() -> void:
 
 
 func play_merge_surge() -> void:
-	if _mat == null or (_appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE and _appearance_profile != WordObjectProfile.PROFILE_OCEAN_PEARL and _appearance_profile != WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK):
+	if _mat == null or (_appearance_profile != WordObjectProfile.PROFILE_MOLTEN_STONE and _appearance_profile != WordObjectProfile.PROFILE_OCEAN_PEARL and _appearance_profile != WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK and _appearance_profile != WordObjectProfile.PROFILE_MAGICAL_CLOUD):
 		return
 	_kill_tween(_merge_surge_tween)
 	_mat.set_shader_parameter("merge_surge", 1.0)
@@ -359,13 +363,18 @@ func play_category_transform(title_text: String) -> void:
 	if _mat != null:
 		_cat_mat_tween = create_tween().set_parallel(true)
 		_cat_mat_tween.tween_method(_set_shader_float.bind("category_cyan"), _get_shader_float("category_cyan", 0.0), 1.0, 0.25)
-		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+		if _appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK or _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
 			_cat_mat_tween.tween_method(_set_shader_float.bind("shatter_progress"), 0.0, 0.55, 0.35)
 		if _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
 			var from_st: float = clampf(_get_shader_float("stage_blend", _ice_stage_val), 1.0, 4.0)
 			_ice_stage_val = 4.0
 			_mat.set_shader_parameter("prev_stage_blend", from_st)
 			_cat_mat_tween.tween_method(_set_shader_float.bind("stage_blend"), from_st, 4.0, 0.34)
+		elif _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+			var from_cst: float = clampf(_get_shader_float("stage_blend", _cloud_stage_val), 1.0, 4.0)
+			_cloud_stage_val = 4.0
+			_mat.set_shader_parameter("prev_stage_blend", from_cst)
+			_cat_mat_tween.tween_method(_set_shader_float.bind("stage_blend"), from_cst, 4.0, 0.34)
 
 	_kill_tween(_cat_tween)
 	_kill_tween(_cat_absorb_tween)
@@ -426,7 +435,7 @@ func play_pop_shrink() -> Tween:
 	_kill_tween(_cat_title_tween)
 	var target_node: Node2D = _visual_root if _visual_root != null else self
 	var tw := create_tween().set_parallel(true)
-	if _mat != null and (_appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK):
+	if _mat != null and (_appearance_profile == WordObjectProfile.PROFILE_MOLTEN_STONE or _appearance_profile == WordObjectProfile.PROFILE_OCEAN_PEARL or _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK or _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD):
 		tw.tween_method(_set_shader_float.bind("shatter_progress"), _get_shader_float("shatter_progress", 0.4), 1.0, AnimationConfig.CAT_POP_SHRINK_TIME * 0.75)
 	tw.tween_property(target_node, "scale", Vector2.ZERO, AnimationConfig.CAT_POP_SHRINK_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "modulate:a", 0.0, AnimationConfig.CAT_POP_SHRINK_TIME)
@@ -638,7 +647,8 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 
 	var font: Font = UITheme.get_rounded_font(700)
 	var is_ice_prof := _appearance_profile == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK
-	var safe_r: float = radius * (0.74 if (is_ice_prof and get_ice_shape() == 9 and n >= 3) else (0.80 if is_ice_prof else 0.84))
+	var is_cloud_prof := _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD
+	var safe_r: float = radius * (0.74 if (is_ice_prof and get_ice_shape() == 9 and n >= 3) else (0.80 if (is_ice_prof or is_cloud_prof) else 0.84))
 	var desired_h: float = radius * (0.44 if n == 1 else (0.35 if n == 2 else (0.29 if n == 3 else 0.25)))
 	var max_vertical_span: float = safe_r * (0.0 if n == 1 else (0.72 if n == 2 else (1.12 if n == 3 else 1.38)))
 	var dy: float = 0.0 if n <= 1 else max_vertical_span / float(n - 1)
@@ -655,6 +665,8 @@ func _compute_word_layout_specs() -> Array[Dictionary]:
 		var chord_w: float = 2.0 * sqrt(maxf(safe_r * safe_r - y_i * y_i, 144.0))
 		if is_ice_prof:
 			chord_w *= _ice_shape_safe_width_scale(y_i / maxf(radius, 1.0))
+		elif is_cloud_prof:
+			chord_w *= _cloud_shape_safe_width_scale(y_i / maxf(radius, 1.0))
 		if str_sz.x > 1.0:
 			var fit_s: float = (chord_w * 0.90) / str_sz.x
 			target_scale_f = minf(target_scale_f, fit_s)
@@ -762,6 +774,21 @@ func _animate_word_layout(incoming_handoffs: Array[Dictionary]) -> void:
 		_word_labels[j].modulate.a = 0.0
 
 
+func _apply_label_palette(lbl: Label) -> void:
+	if not is_instance_valid(lbl):
+		return
+	if _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+		lbl.add_theme_color_override("font_color", Color("#231C48"))
+		lbl.add_theme_color_override("font_outline_color", Color(1.0, 0.985, 0.94, 0.96))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.78, 0.66, 0.88, 0.55))
+		lbl.add_theme_constant_override("outline_size", 4)
+	else:
+		lbl.add_theme_color_override("font_color", Color(0.97, 1.0, 0.99))
+		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.14, 0.22, 0.92))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.07, 0.13, 0.72))
+		lbl.add_theme_constant_override("outline_size", 5)
+
+
 func _ensure_slot(idx: int) -> Label:
 	while _word_labels.size() <= idx:
 		var lbl := Label.new()
@@ -771,13 +798,10 @@ func _ensure_slot(idx: int) -> Label:
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
 		lbl.add_theme_font_size_override("font_size", BASE_WORD_FONT_PX)
-		lbl.add_theme_color_override("font_color", Color(0.97, 1.0, 0.99))
-		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.14, 0.22, 0.92))
-		lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.07, 0.13, 0.72))
-		lbl.add_theme_constant_override("outline_size", 5)
 		lbl.add_theme_constant_override("shadow_offset_x", 0)
 		lbl.add_theme_constant_override("shadow_offset_y", 2)
 		lbl.add_theme_constant_override("shadow_outline_size", 2)
+		_apply_label_palette(lbl)
 		lbl.visible = false
 		_word_container.add_child(lbl)
 		_word_labels.append(lbl)
@@ -802,13 +826,10 @@ func _ensure_category_title_label() -> Label:
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.add_theme_font_override("font", UITheme.get_rounded_font(700))
 		lbl.add_theme_font_size_override("font_size", BASE_WORD_FONT_PX)
-		lbl.add_theme_color_override("font_color", Color(0.97, 1.0, 0.99))
-		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.14, 0.22, 0.92))
-		lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.07, 0.13, 0.72))
-		lbl.add_theme_constant_override("outline_size", 5)
 		lbl.add_theme_constant_override("shadow_offset_x", 0)
 		lbl.add_theme_constant_override("shadow_offset_y", 2)
 		lbl.add_theme_constant_override("shadow_outline_size", 2)
+		_apply_label_palette(lbl)
 		lbl.visible = false
 		_word_container.add_child(lbl)
 		_category_title_label = lbl
@@ -894,7 +915,7 @@ func apply_appearance_profile(profile_id: String) -> void:
 	if _mat == null:
 		return
 	var target_pid := WordObjectProfile.PROFILE_GLASS_ORB
-	if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE or profile_id == WordObjectProfile.PROFILE_OCEAN_PEARL or profile_id == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
+	if profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE or profile_id == WordObjectProfile.PROFILE_OCEAN_PEARL or profile_id == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK or profile_id == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
 		target_pid = profile_id
 	if _appearance_profile != target_pid:
 		_appearance_profile = target_pid
@@ -921,9 +942,64 @@ func apply_appearance_profile(profile_id: String) -> void:
 			_mat.set_shader_parameter("fuse_dir", Vector2.RIGHT)
 			_mat.set_shader_parameter("merge_surge", 0.0)
 			_mat.set_shader_parameter("shatter_progress", 0.0)
+		elif target_pid == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+			_mat.set_shader_parameter("cloud_albedo", WordObjectProfile.get_cloud_albedo_texture())
+			_mat.set_shader_parameter("cloud_royal_albedo", WordObjectProfile.get_cloud_royal_albedo_texture())
+			_mat.set_shader_parameter("cloud_relief", WordObjectProfile.get_cloud_relief_texture())
+			_mat.set_shader_parameter("cloud_shape", get_cloud_shape())
+			_mat.set_shader_parameter("fuse_from_shape", get_cloud_shape())
+			_mat.set_shader_parameter("fuse_progress", 1.0)
+			_mat.set_shader_parameter("fuse_dir", Vector2.RIGHT)
+			_mat.set_shader_parameter("merge_surge", 0.0)
+			_mat.set_shader_parameter("shatter_progress", 0.0)
+		for lbl in _word_labels:
+			_apply_label_palette(lbl)
+		_apply_label_palette(_category_title_label)
 		_mat.set_shader_parameter("kingdom_id", active_kingdom_id)
 		_mat.set_shader_parameter("ember_boost", active_ember_boost)
 		_refresh_shader_state()
+
+
+func set_cloud_shape(sid: int) -> void:
+	_cloud_shape = posmod(sid, CLOUD_SHAPE_COUNT)
+	if _mat != null and _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+		_mat.set_shader_parameter("cloud_shape", _cloud_shape)
+	if _word_container != null and _display_override == "":
+		_apply_word_layout_immediate()
+
+
+func get_cloud_shape() -> int:
+	if _cloud_shape >= 0:
+		return _cloud_shape
+	return posmod(bubble_id * 5 + 1, CLOUD_SHAPE_COUNT)
+
+
+func _cloud_shape_safe_width_scale(y_norm: float) -> float:
+	var sid := get_cloud_shape()
+	match sid:
+		1, 5, 6:
+			return 0.96
+		3, 4:
+			return lerpf(0.94, 0.78, clampf(-y_norm * 0.65 + 0.25, 0.0, 1.0))
+		8, 9, 10:
+			return 0.88
+		_:
+			return 0.91
+
+
+func play_cloud_shape_fusion(from_shape: int, contact_dir: Vector2, prev_stage: float, target_stage: float) -> void:
+	if _mat == null or _appearance_profile != WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+		return
+	_kill_tween(_cloud_fuse_tween)
+	var fdir := contact_dir.normalized() if contact_dir.length_squared() > 0.0001 else Vector2.RIGHT
+	_cloud_stage_val = clampf(target_stage, 1.0, 4.0)
+	_mat.set_shader_parameter("fuse_from_shape", posmod(from_shape, CLOUD_SHAPE_COUNT))
+	_mat.set_shader_parameter("fuse_dir", fdir)
+	_mat.set_shader_parameter("prev_stage_blend", clampf(prev_stage, 1.0, 4.0))
+	_mat.set_shader_parameter("stage_blend", _cloud_stage_val)
+	_mat.set_shader_parameter("fuse_progress", 0.0)
+	_cloud_fuse_tween = create_tween()
+	_cloud_fuse_tween.tween_method(_set_shader_float.bind("fuse_progress"), 0.0, 1.0, 0.44).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func set_ice_shape(sid: int) -> void:
@@ -1052,6 +1128,14 @@ func _refresh_shader_state() -> void:
 		if _ice_fuse_tween == null or not _ice_fuse_tween.is_valid():
 			_mat.set_shader_parameter("stage_blend", st_target)
 			_mat.set_shader_parameter("prev_stage_blend", st_target)
+			_mat.set_shader_parameter("fuse_progress", 1.0)
+	elif _appearance_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+		_mat.set_shader_parameter("cloud_shape", get_cloud_shape())
+		var cst_target := 4.0 if (form == "category_pop" or form == "subcat_transform") else clampf(float(maxi(words.size(), 1)), 1.0, 4.0)
+		_cloud_stage_val = cst_target
+		if _cloud_fuse_tween == null or not _cloud_fuse_tween.is_valid():
+			_mat.set_shader_parameter("stage_blend", cst_target)
+			_mat.set_shader_parameter("prev_stage_blend", cst_target)
 			_mat.set_shader_parameter("fuse_progress", 1.0)
 	if _chain_overlay != null and is_instance_valid(_chain_overlay):
 		_chain_overlay.set_kingdom(active_kingdom_id)

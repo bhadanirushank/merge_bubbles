@@ -130,6 +130,14 @@ const PITCH_JITTER := {
 	"stone_shatter": 0.025,
 	"stone_debris_fall": 0.045,
 	"stone_reject": 0.035,
+	"cloud_collide": 0.065,
+	"cloud_grab": 0.04,
+	"cloud_land": 0.05,
+	"cloud_merge_1": 0.03,
+	"cloud_merge_2": 0.03,
+	"cloud_complete": 0.02,
+	"cloud_dissolve": 0.025,
+	"cloud_reject": 0.035,
 }
 
 const ICE_MIN_COLLIDE_SPEED := 72.0
@@ -138,6 +146,9 @@ const ICE_MAX_CONCURRENT_COLLIDES := 2
 const STONE_MIN_COLLIDE_SPEED := 72.0
 const STONE_MIN_LAND_SPEED := 68.0
 const STONE_MAX_CONCURRENT_COLLIDES := 2
+const CLOUD_MIN_COLLIDE_SPEED := 58.0
+const CLOUD_MIN_LAND_SPEED := 54.0
+const CLOUD_MAX_CONCURRENT_COLLIDES := 2
 
 const ICE_STREAMS := {
 	"ice_collide_1": "res://assets/audio/ice/ice_collide_1.wav",
@@ -290,16 +301,84 @@ const STONE_VARIANT_LISTS := {
 	"stone_reject": ["stone_reject_1", "stone_reject_2"],
 }
 
+const CLOUD_STREAMS := {
+	"cloud_collide_1": "res://assets/audio/cloud/cloud_collide_1.wav",
+	"cloud_collide_2": "res://assets/audio/cloud/cloud_collide_2.wav",
+	"cloud_collide_3": "res://assets/audio/cloud/cloud_collide_3.wav",
+	"cloud_collide_4": "res://assets/audio/cloud/cloud_collide_4.wav",
+	"cloud_grab_1": "res://assets/audio/cloud/cloud_grab_1.wav",
+	"cloud_grab_2": "res://assets/audio/cloud/cloud_grab_2.wav",
+	"cloud_land_1": "res://assets/audio/cloud/cloud_land_1.wav",
+	"cloud_land_2": "res://assets/audio/cloud/cloud_land_2.wav",
+	"cloud_land_3": "res://assets/audio/cloud/cloud_land_3.wav",
+	"cloud_merge_1_a": "res://assets/audio/cloud/cloud_merge_1_a.wav",
+	"cloud_merge_1_b": "res://assets/audio/cloud/cloud_merge_1_b.wav",
+	"cloud_merge_1_c": "res://assets/audio/cloud/cloud_merge_1_c.wav",
+	"cloud_merge_2_a": "res://assets/audio/cloud/cloud_merge_2_a.wav",
+	"cloud_merge_2_b": "res://assets/audio/cloud/cloud_merge_2_b.wav",
+	"cloud_merge_2_c": "res://assets/audio/cloud/cloud_merge_2_c.wav",
+	"cloud_complete": "res://assets/audio/cloud/cloud_complete.wav",
+	"cloud_dissolve": "res://assets/audio/cloud/cloud_dissolve.wav",
+	"cloud_reject_1": "res://assets/audio/cloud/cloud_reject_1.wav",
+	"cloud_reject_2": "res://assets/audio/cloud/cloud_reject_2.wav",
+}
+
+const CLOUD_GAIN_DB := {
+	"cloud_collide": -8.0,
+	"cloud_grab": -4.0,
+	"cloud_land": -5.0,
+	"cloud_merge_1": -1.8,
+	"cloud_merge_2": -1.2,
+	"cloud_complete": -0.5,
+	"cloud_dissolve": 0.0,
+	"cloud_reject": -3.0,
+}
+
+const CLOUD_COOLDOWN_MS := {
+	"cloud_collide": 95,
+	"cloud_grab": 55,
+	"cloud_land": 110,
+	"cloud_merge_1": 65,
+	"cloud_merge_2": 65,
+	"cloud_complete": 90,
+	"cloud_dissolve": 140,
+	"cloud_reject": 110,
+}
+
+const CLOUD_PRIORITIES := {
+	"cloud_dissolve": 94,
+	"cloud_complete": 91,
+	"cloud_merge_2": 82,
+	"cloud_merge_1": 78,
+	"cloud_reject": 74,
+	"cloud_land": 56,
+	"cloud_grab": 52,
+	"cloud_collide": 26,
+}
+
+const CLOUD_VARIANT_LISTS := {
+	"cloud_collide": ["cloud_collide_1", "cloud_collide_2", "cloud_collide_3", "cloud_collide_4"],
+	"cloud_grab": ["cloud_grab_1", "cloud_grab_2"],
+	"cloud_land": ["cloud_land_1", "cloud_land_2", "cloud_land_3"],
+	"cloud_merge_1": ["cloud_merge_1_a", "cloud_merge_1_b", "cloud_merge_1_c"],
+	"cloud_merge_2": ["cloud_merge_2_a", "cloud_merge_2_b", "cloud_merge_2_c"],
+	"cloud_complete": ["cloud_complete"],
+	"cloud_dissolve": ["cloud_dissolve"],
+	"cloud_reject": ["cloud_reject_1", "cloud_reject_2"],
+}
+
 var _music_player: AudioStreamPlayer
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _ui_pool: Array[AudioStreamPlayer] = []
 var _cache: Dictionary = {}
 var _ice_cache: Dictionary = {}
 var _stone_cache: Dictionary = {}
+var _cloud_cache: Dictionary = {}
 var _last_play_ms: Dictionary = {}
 var _play_counts: Dictionary = {}
 var _ice_variant_idx: Dictionary = {}
 var _stone_variant_idx: Dictionary = {}
+var _cloud_variant_idx: Dictionary = {}
 var _sound_profile := ""
 var _sfx_rr := 0
 var _ui_rr := 0
@@ -462,13 +541,20 @@ func set_sound_profile(profile_id: String) -> void:
 	_sound_profile = profile_id
 	if profile_id == WordObjectProfile.PROFILE_ROUNDED_ICE_BLOCK:
 		release_stone_streams()
+		release_cloud_streams()
 		_ensure_ice_streams_loaded()
 	elif profile_id == WordObjectProfile.PROFILE_MOLTEN_STONE:
 		release_ice_streams()
+		release_cloud_streams()
 		_ensure_stone_streams_loaded()
+	elif profile_id == WordObjectProfile.PROFILE_MAGICAL_CLOUD:
+		release_ice_streams()
+		release_stone_streams()
+		_ensure_cloud_streams_loaded()
 	else:
 		release_ice_streams()
 		release_stone_streams()
+		release_cloud_streams()
 
 
 func get_sound_profile() -> String:
@@ -481,6 +567,10 @@ func is_ice_sound_profile_active() -> bool:
 
 func is_stone_sound_profile_active() -> bool:
 	return _sound_profile == WordObjectProfile.PROFILE_MOLTEN_STONE
+
+
+func is_cloud_sound_profile_active() -> bool:
+	return _sound_profile == WordObjectProfile.PROFILE_MAGICAL_CLOUD
 
 
 func get_ice_stream_keys() -> Array[String]:
@@ -499,6 +589,14 @@ func get_stone_stream_keys() -> Array[String]:
 	return out
 
 
+func get_cloud_stream_keys() -> Array[String]:
+	var out: Array[String] = []
+	for k in CLOUD_STREAMS.keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
 func has_ice_stream(key: String) -> bool:
 	return _ice_cache.has(key) and _ice_cache[key] != null
 
@@ -507,12 +605,20 @@ func has_stone_stream(key: String) -> bool:
 	return _stone_cache.has(key) and _stone_cache[key] != null
 
 
+func has_cloud_stream(key: String) -> bool:
+	return _cloud_cache.has(key) and _cloud_cache[key] != null
+
+
 func _ensure_ice_streams_loaded() -> void:
 	_ensure_profile_streams_loaded(ICE_STREAMS, _ice_cache)
 
 
 func _ensure_stone_streams_loaded() -> void:
 	_ensure_profile_streams_loaded(STONE_STREAMS, _stone_cache)
+
+
+func _ensure_cloud_streams_loaded() -> void:
+	_ensure_profile_streams_loaded(CLOUD_STREAMS, _cloud_cache)
 
 
 func _ensure_profile_streams_loaded(manifest: Dictionary, cache: Dictionary) -> void:
@@ -532,10 +638,15 @@ func release_stone_streams() -> void:
 	_stone_cache.clear()
 
 
+func release_cloud_streams() -> void:
+	_cloud_cache.clear()
+
+
 func reset_transient_sfx_state() -> void:
 	for k in [
 		"ice_collide", "ice_land", "ice_merge_1", "ice_merge_2", "ice_crack",
-		"stone_collide", "stone_land", "stone_merge_1", "stone_merge_2", "stone_crack"
+		"stone_collide", "stone_land", "stone_merge_1", "stone_merge_2", "stone_crack",
+		"cloud_collide", "cloud_land", "cloud_merge_1", "cloud_merge_2", "cloud_complete"
 	]:
 		_last_play_ms.erase(k)
 	for p in _sfx_pool:
@@ -587,6 +698,28 @@ func play_sfx(key: String, pitch: float = 1.0) -> void:
 		if key == "subcat_transform":
 			_trigger_stone_logical("stone_complete", pitch, 0.0, "subcat_transform")
 			return
+	elif is_cloud_sound_profile_active():
+		if key == "grab":
+			_trigger_cloud_logical("cloud_grab", pitch, 0.0, "grab")
+			return
+		if key == "deselect":
+			_trigger_cloud_logical("cloud_land", pitch, -4.5, "deselect")
+			return
+		if key == "merge":
+			_trigger_cloud_logical("cloud_merge_1", pitch, 0.0, "merge")
+			return
+		if key == "partial_green":
+			_trigger_cloud_logical("cloud_merge_2", pitch, 0.0, "partial_green")
+			return
+		if key == "error":
+			_trigger_cloud_logical("cloud_reject", pitch, 0.0, "error")
+			return
+		if key == "pop":
+			play_cloud_dissolve("pop")
+			return
+		if key == "subcat_transform":
+			_trigger_cloud_logical("cloud_complete", pitch, 0.0, "subcat_transform")
+			return
 	_trigger_pooled(key, pitch, _sfx_pool, true)
 
 
@@ -598,6 +731,9 @@ func play_merge_streak(streak_step: int) -> void:
 		return
 	if is_stone_sound_profile_active():
 		play_stone_merge_stage(2, 4, streak_step)
+		return
+	if is_cloud_sound_profile_active():
+		play_cloud_merge_stage(2, 4, streak_step)
 		return
 	play_sfx("merge", float(scale_factors[idx]))
 
@@ -735,6 +871,49 @@ func _trigger_stone_logical(logical_key: String, pitch: float, db_offset: float 
 		logical_key, pitch, db_offset, alias_count_key,
 		_stone_cache, _stone_variant_idx, STONE_VARIANT_LISTS,
 		STONE_GAIN_DB, STONE_COOLDOWN_MS, STONE_PRIORITIES
+	)
+
+
+func play_cloud_collision(impact_speed: float) -> void:
+	if not is_cloud_sound_profile_active() or impact_speed < CLOUD_MIN_COLLIDE_SPEED:
+		return
+	if _count_active_key_prefix("cloud_collide") >= CLOUD_MAX_CONCURRENT_COLLIDES:
+		return
+	var t := clampf((impact_speed - CLOUD_MIN_COLLIDE_SPEED) / 360.0, 0.0, 1.0)
+	_trigger_cloud_logical("cloud_collide", lerpf(0.96, 1.10, t), lerpf(-7.5, 1.0, t))
+
+
+func play_cloud_land(impact_speed: float) -> void:
+	if not is_cloud_sound_profile_active() or impact_speed < CLOUD_MIN_LAND_SPEED:
+		return
+	var t := clampf((impact_speed - CLOUD_MIN_LAND_SPEED) / 400.0, 0.0, 1.0)
+	_trigger_cloud_logical("cloud_land", lerpf(0.95, 1.06, t), lerpf(-7.0, 1.2, t))
+
+
+func play_cloud_merge_stage(merged_word_count: int, required_size: int = 4, streak_step: int = 1) -> void:
+	if not is_cloud_sound_profile_active():
+		return
+	var pitch_shift := clampf(1.0 + (maxi(streak_step, 1) - 1) * 0.025, 0.96, 1.12)
+	if merged_word_count >= required_size:
+		_trigger_cloud_logical("cloud_complete", pitch_shift, 0.0, "subcat_transform")
+	elif merged_word_count >= required_size - 1:
+		_trigger_cloud_logical("cloud_merge_2", pitch_shift, 0.0, "partial_green")
+	else:
+		_trigger_cloud_logical("cloud_merge_1", pitch_shift, 0.0, "merge")
+
+
+func play_cloud_dissolve(alias_key: String = "pop") -> void:
+	if not is_cloud_sound_profile_active():
+		return
+	_trigger_cloud_logical("cloud_dissolve", 1.0, 0.0, alias_key)
+
+
+func _trigger_cloud_logical(logical_key: String, pitch: float, db_offset: float = 0.0, alias_count_key: String = "") -> void:
+	_ensure_cloud_streams_loaded()
+	_trigger_profile_logical(
+		logical_key, pitch, db_offset, alias_count_key,
+		_cloud_cache, _cloud_variant_idx, CLOUD_VARIANT_LISTS,
+		CLOUD_GAIN_DB, CLOUD_COOLDOWN_MS, CLOUD_PRIORITIES
 	)
 
 

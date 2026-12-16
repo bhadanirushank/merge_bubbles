@@ -105,12 +105,12 @@ func _run() -> void:
 	for _i in 2:
 		await process_frame
 
-	# Start Level 3 -> assert subcategories intro modal opens, dismiss it, then test Link booster swoop
-	main.call("start_level", 2)
+	# Start Level 4 -> assert subcategories intro modal opens, dismiss it, then test Link booster swoop
+	main.call("start_level", 3)
 	for _i in 10:
 		await process_frame
 	if not modals.has_open_modal():
-		push_error("Expected subcategories intro modal on first entry to Level 3")
+		push_error("Expected subcategories intro modal on first entry to Level 4")
 		quit(1)
 		return
 	modals.close_all()
@@ -118,7 +118,7 @@ func _run() -> void:
 		await physics_frame
 	var link_ok: bool = await bc.execute_booster_link()
 	if not link_ok:
-		push_error("Expected Link booster to succeed on Level 3")
+		push_error("Expected Link booster to succeed on Level 4")
 		quit(1)
 		return
 	for _i in 6:

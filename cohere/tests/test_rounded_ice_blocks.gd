@@ -298,8 +298,8 @@ func _run() -> void:
 			_check(rem_ent.is_supported, "Remaining ice block %d settled with valid floor/support (no floating blocks)" % rem_ent.bubble_id)
 
 	# 8. Mechanic Compatibility: Chain Lock + Animal Rescue + Mystery Capsules on Ice Frost Valley
-	var combo_lvl := 59
-	for li in range(59, 120):
+	var combo_lvl := 17
+	for li in range(14, 120):
 		var ld: Dictionary = LevelRepository.get_level(li)
 		var caps_v: Variant = ld.get("capsules", [])
 		var has_caps := (caps_v is Array and not (caps_v as Array).is_empty()) or (caps_v is Dictionary and bool((caps_v as Dictionary).get("enabled", false)))
@@ -319,8 +319,8 @@ func _run() -> void:
 		_check(is_instance_valid(rent) and not rent.rescued, "Animal Rescue prison distinct & intact inside Frost Valley")
 	_check(bc.execute_booster_lightbulb(), "Lightbulb hint booster works cleanly with Rounded Ice Blocks")
 
-	# Check Chain Lock level explicitly (Level 21 / index 20: Tiger has chain_lock_count=1)
-	var chain_lvl := 20
+	# Check Chain Lock level explicitly (Level 3 / index 2: Tiger has chain_lock_count=1)
+	var chain_lvl := 2
 	main.call("start_level", chain_lvl)
 	await _wait_seconds(1.0)
 	var chain_cnt := 0

@@ -186,19 +186,19 @@ func _run() -> void:
 	var hud: GameHUD = main.get_node("UILayer/GameHUD") as GameHUD
 	var modals: Modals = main.get_node("UILayer/Modals") as Modals
 
-	# Start Level 21 (Chain Lock Tutorial: Fruits + Animals with Tiger Lock 1)
-	main.call("start_level", 20)
+	# Start Level 3 (Chain Lock Tutorial: Fruits + Animals with Tiger Lock 1)
+	main.call("start_level", 2)
 	modals.close_all()
 	for _s in 180:
 		if bc.is_board_settled():
 			break
 		await physics_frame
-	_check(bc.is_board_settled(), "Level 21 Chain Lock tutorial settles cleanly")
+	_check(bc.is_board_settled(), "Level 3 Chain Lock tutorial settles cleanly")
 
 	var tiger := _ent_by_word(bc, "Tiger")
 	var lion := _ent_by_word(bc, "Lion")
 	var apple := _ent_by_word(bc, "Apple")
-	_check(tiger != null and tiger.chain_lock_count == 1, "Tiger spawns with chain_lock_count=1 on L21")
+	_check(tiger != null and tiger.chain_lock_count == 1, "Tiger spawns with chain_lock_count=1 on L3")
 	_check(tiger != null and tiger.is_draggable() and not tiger.is_interactable(), "Chained Tiger is draggable but cannot merge")
 
 	# Verify Tiger word label is cleanly ABOVE central padlock (y_word < 0, padlock at +0.28*r, zero overlap)
@@ -213,7 +213,7 @@ func _run() -> void:
 	# Verify tutorial banner displays exact guidance
 	await _wait_phys(4)
 	var tut_sub := hud.find_child("TutorialBody", true, false) as Label
-	_check(tut_sub != null and tut_sub.text.contains("break the chain"), "Level 21 tutorial banner guides player on breaking the chain")
+	_check(tut_sub != null and tut_sub.text.contains("break the chain"), "Level 3 tutorial banner guides player on breaking the chain")
 
 	# Test free dragging & repositioning of locked Tiger into empty upper space + falling back cleanly
 	var m_before_drag := int(bc.board["moves"])
@@ -265,18 +265,18 @@ func _run() -> void:
 	var snap := bc.export_board_snapshot()
 	if gm != null:
 		gm.call("save_in_progress_board", snap)
-		var loaded_snap: Dictionary = gm.call("get_in_progress_board", 21)
+		var loaded_snap: Dictionary = gm.call("get_in_progress_board", 3)
 		_check(not loaded_snap.is_empty(), "In-progress snapshot persisted & retrieved")
 	_check(bc.restore_board_snapshot(snap), "Board snapshot restores cleanly")
 	var tiger_restored := _ent_by_word(bc, "Tiger")
 	_check(tiger_restored != null and tiger_restored.chain_lock_count == 0, "Restored Tiger preserves unlocked state (0)")
 
-	# Restart Level 21 cleanly restores initial Lock 1 on Tiger!
-	main.call("start_level", 20)
+	# Restart Level 3 cleanly restores initial Lock 1 on Tiger!
+	main.call("start_level", 2)
 	modals.close_all()
 	await _wait_phys(10)
 	var tiger_restart := _ent_by_word(bc, "Tiger")
-	_check(tiger_restart != null and tiger_restart.chain_lock_count == 1, "Restarting Level 21 restores initial Lock 1 on Tiger")
+	_check(tiger_restart != null and tiger_restart.chain_lock_count == 1, "Restarting Level 3 restores initial Lock 1 on Tiger")
 
 	# Jumping to Level 1 resets lock state cleanly (zero state leak between levels)
 	main.call("start_level", 0)

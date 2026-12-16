@@ -75,19 +75,23 @@ func _run() -> void:
 	_check(all_lvls.size() == 2350, "Catalog has exactly 2350 levels (got %d)" % all_lvls.size())
 
 	# 2. Verify all 21 representative levels on Phone (540x960) and key milestones on Tablet (720x960)
+	root.size = Vector2i(540, 960)
+	await _wait_phys(2)
 	for lid in REPRESENTATIVE_LEVELS:
-		bc.configure_bounds(Rect2(12.0, 140.0, 516.0, 680.0))
 		main.call("start_level", lid - 1)
 		modals.close_all()
 		await _wait_phys(3)
 		await _verify_board_layout(bc, "Phone_L%d" % lid)
 
+	root.size = Vector2i(720, 960)
+	await _wait_phys(2)
 	for tab_lid in [1, 15, 100, 500, 1500, 2350]:
-		bc.configure_bounds(Rect2(20.0, 140.0, 680.0, 680.0))
 		main.call("start_level", tab_lid - 1)
 		modals.close_all()
 		await _wait_phys(3)
 		await _verify_board_layout(bc, "Tablet_L%d" % tab_lid)
+	root.size = Vector2i(540, 960)
+	await _wait_phys(2)
 
 	# 3. Verify mechanic intros on L11 (frozen), L14 (locked), L17 (hidden), L20 (scrambled)
 	for intro_pair in [[11, "frozen"], [14, "locked"], [17, "hidden"], [20, "scrambled"]]:

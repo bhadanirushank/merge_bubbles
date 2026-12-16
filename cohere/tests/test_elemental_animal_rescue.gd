@@ -223,7 +223,7 @@ func _run() -> void:
 	_check(not bool(LevelSolver.validate_level(lvl_bad)["ok"]), "LevelSolver rejects rescue required_categories > goal")
 
 	# =====================================================================
-	# 5. Scene Integration: Level 31 Tutorial, Drag/Physics/Zero-Move Reject, Theme Switch
+	# 5. Scene Integration: Level 6 Tutorial, Drag/Physics/Zero-Move Reject, Theme Switch
 	# =====================================================================
 	if gm != null:
 		gm.call("select_theme", "ocean_coral_lagoon")
@@ -233,12 +233,12 @@ func _run() -> void:
 	root.add_child(app)
 	await _wait_phys(4)
 
-	# Level 31 must be rescue_intro
-	var lvl31: Dictionary = LevelRepository.get_level(30)
-	_check(bool((lvl31.get("rescue", {}) as Dictionary).get("enabled", false)), "Level 31 has Animal Rescue enabled")
-	_check(str(lvl31.get("tutorial_id", "")) == "rescue_intro", "Level 31 has rescue_intro tutorial_id")
+	# Level 6 must be rescue_intro
+	var lvl6: Dictionary = LevelRepository.get_level(5)
+	_check(bool((lvl6.get("rescue", {}) as Dictionary).get("enabled", false)), "Level 6 has Animal Rescue enabled")
+	_check(str(lvl6.get("tutorial_id", "")) == "rescue_intro", "Level 6 has rescue_intro tutorial_id")
 
-	app.call("start_level", 30) # Level 31
+	app.call("start_level", 5) # Level 6
 	var bc: BoardController = app._board_controller
 	var hud: GameHUD = app._game_hud
 	var tc: TutorialController = app._tutorial_controller
@@ -248,11 +248,11 @@ func _run() -> void:
 			break
 	var rent: RescueBubbleEntity = bc.get_primary_rescue_entity()
 
-	_check(rent != null and is_instance_valid(rent), "Level 31 spawned RescueBubbleEntity")
-	_check(rent.mascot_id == "mascot_ocean_octopus", "Level 31 starts with Coral Lagoon Baby Octopus inside prison")
-	_check(hud._rescue_bar_center != null and hud._rescue_bar_center.visible, "HUD RescueObjectiveBar visible on Level 31")
-	_check(hud._tut_heading_lbl.text == "Animal Rescue", "Level 31 shows Animal Rescue banner")
-	_check(tc._mode == "rescue_intro", "TutorialController active in rescue_intro mode on L31")
+	_check(rent != null and is_instance_valid(rent), "Level 6 spawned RescueBubbleEntity")
+	_check(rent.mascot_id == "mascot_ocean_octopus", "Level 6 starts with Coral Lagoon Baby Octopus inside prison")
+	_check(hud._rescue_bar_center != null and hud._rescue_bar_center.visible, "HUD RescueObjectiveBar visible on Level 6")
+	_check(hud._tut_heading_lbl.text == "Animal Rescue", "Level 6 shows Animal Rescue banner")
+	_check(tc._mode == "rescue_intro", "TutorialController active in rescue_intro mode on L6")
 
 	# Attempt word -> rescue drop: MUST reject with 0 move loss!
 	var moves_before: int = int(bc.board["moves"])
@@ -265,7 +265,7 @@ func _run() -> void:
 	)
 	_drag_drop(bc, w_ent.position, rent.position)
 	await _wait_phys(18)
-	_check(rejected_sig["fired"] and int(rejected_sig["rem"]) == 2, "Dropping word onto rescue prison emits rescue_merge_rejected(2)")
+	_check(rejected_sig["fired"] and int(rejected_sig["rem"]) == 1, "Dropping word onto rescue prison emits rescue_merge_rejected(1)")
 	_check(int(bc.board["moves"]) == moves_before, "Dropping word onto rescue prison loses ZERO moves")
 
 	# Free-drag RescueBubbleEntity itself cleanly into empty upper space & observe gravity re-settle
@@ -295,9 +295,9 @@ func _run() -> void:
 	_check(bc.restore_board_snapshot(snap), "Restoring rescue snapshot succeeds")
 	await _wait_phys(4)
 	var restored_r := bc.get_primary_rescue_entity()
-	_check(restored_r != null and restored_r.remaining_count == 2 and hud._rescue_bar_center.visible, "Restored rescue entity keeps remaining=2 and visible objective bar")
+	_check(restored_r != null and restored_r.remaining_count == 1 and hud._rescue_bar_center.visible, "Restored rescue entity keeps remaining=1 and visible objective bar")
 
-	# Complete Level 31 categories in-scene & verify countdown, escape, win, and single-award rescue_stats!
+	# Complete Level 6 categories in-scene & verify countdown, escape, win, and single-award rescue_stats!
 	var win_sig := {"won": false, "coins": 0}
 	bc.level_won.connect(func(c: int) -> void:
 		win_sig["won"] = true
@@ -321,12 +321,12 @@ func _run() -> void:
 		await _wait_phys(78) # wait for category pop + trail + countdown/escape
 
 	await _wait_phys(75)
-	_check(win_sig["won"], "Level 31 completes cleanly after rescuing animal and clearing 3 categories")
+	_check(win_sig["won"], "Level 6 completes cleanly after rescuing animal and clearing 3 categories")
 	_check(int(gm.call("get_total_animals_rescued")) == 1, "Rescue stat incremented cleanly to 1 after first win (pre=%d)" % int(gm.call("get_total_animals_rescued")))
 
-	# Replaying Level 31 win MUST NOT duplicate rescue count or bonus coins!
+	# Replaying Level 6 win MUST NOT duplicate rescue count or bonus coins!
 	var before_coins := int(gm.call("get_coins"))
-	var replay_res: Dictionary = gm.call("complete_level", 30, 50)
+	var replay_res: Dictionary = gm.call("complete_level", 5, 50)
 	_check(int(replay_res.get("rescue_bonus_coins", 0)) == 0, "Replay of rescue level gives 0 duplicate rescue bonus coins")
 	_check(int(gm.call("get_total_animals_rescued")) == 1, "Replay of rescue level does NOT duplicate total_rescued stat")
 	_check(int(gm.call("get_coins")) == before_coins, "Coins unchanged before claim")
@@ -336,7 +336,7 @@ func _run() -> void:
 	var reloaded: Dictionary = sm.call("load_save", SAVE_PATH, int(Time.get_unix_time_from_system()))
 	_check(int((reloaded.get("rescue_stats", {}) as Dictionary).get("total_rescued", 0)) == 1, "rescue_stats persists across save/load cycle")
 
-	# Verify balanced pacing across all 2,350 levels in levels.json
+	# Verify balanced pacing across all 2,350 levels in levels.json (first at L6, frequent & includes L2350)
 	var rescue_lvl_count := 0
 	var early_rescue := 0
 	var l2350_rescue := false
@@ -345,11 +345,11 @@ func _run() -> void:
 		var rinfo: Dictionary = ld.get("rescue", {})
 		if bool(rinfo.get("enabled", false)):
 			rescue_lvl_count += 1
-			if li + 1 <= 30:
+			if li + 1 <= 5:
 				early_rescue += 1
 			if li + 1 == 2350:
 				l2350_rescue = true
-	_check(early_rescue == 0 and rescue_lvl_count >= 350 and l2350_rescue, "Levels 1..30 clean, %d Rescue levels L31..2350 including L2350" % rescue_lvl_count)
+	_check(early_rescue == 0 and rescue_lvl_count >= 750 and l2350_rescue, "Levels 1..5 clean, %d Rescue levels L6..2350 including L2350" % rescue_lvl_count)
 
 	app.queue_free()
 	await _wait_phys(2)

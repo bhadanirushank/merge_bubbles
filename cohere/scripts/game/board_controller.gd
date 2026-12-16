@@ -2412,7 +2412,9 @@ func _physics_process(delta: float) -> void:
 		n.prev_stable_pos = n.position
 		if spd > max_spd:
 			max_spd = spd
-		if spd < AnimationConfig.SLEEP_SPEED_THRESHOLD * y_scale and pos_delta <= AnimationConfig.SLEEP_POS_DELTA_MAX * y_scale:
+		var is_calm_motion: bool = spd < AnimationConfig.SLEEP_SPEED_THRESHOLD * y_scale and pos_delta <= AnimationConfig.SLEEP_POS_DELTA_MAX * y_scale
+		var is_pinched_still: bool = n.is_supported and pos_delta <= 0.065 * y_scale and spd < 85.0 * y_scale
+		if is_calm_motion or is_pinched_still:
 			n.calm_frames += 1
 			if n.calm_frames >= AnimationConfig.SLEEP_CALM_FRAMES:
 				n.velocity = Vector2.ZERO

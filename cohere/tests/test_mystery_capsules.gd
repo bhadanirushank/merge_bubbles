@@ -229,33 +229,33 @@ func _run() -> void:
 	_check(int(sr["stars"]) == 3, "Optimal capsule solve earns 3 stars (got %d)" % int(sr["stars"]))
 
 	# =====================================================================
-	# 5. Scene Integration: L60 Tutorial, Drag/Collision, 4 Kingdoms, Save/Restart, Map & Layouts
+	# 5. Scene Integration: L9 Tutorial, Drag/Collision, 4 Kingdoms, Save/Restart, Map & Layouts
 	# =====================================================================
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	var app := main_scene.instantiate()
 	root.add_child(app)
 	await _wait_phys(4)
 
-	var lvl60: Dictionary = LevelRepository.get_level(59)
-	_check(str(lvl60.get("tutorial_id", "")) == "capsule_intro", "Level 60 has capsule_intro tutorial_id")
-	_check(not (lvl60.get("capsules", []) as Array).is_empty(), "Level 60 has Mystery Capsule")
-	var meta60 := LevelRepository.get_level_map_summary(59)
-	_check(bool(meta60.get("has_capsules", false)) and int(meta60.get("capsule_count", 0)) == 1, "Map summary reports capsule on Level 60")
+	var lvl9: Dictionary = LevelRepository.get_level(8)
+	_check(str(lvl9.get("tutorial_id", "")) == "capsule_intro", "Level 9 has capsule_intro tutorial_id")
+	_check(not (lvl9.get("capsules", []) as Array).is_empty(), "Level 9 has Mystery Capsule")
+	var meta9 := LevelRepository.get_level_map_summary(8)
+	_check(bool(meta9.get("has_capsules", false)) and int(meta9.get("capsule_count", 0)) == 1, "Map summary reports capsule on Level 9")
 
 	if gm != null:
 		gm.call("select_theme", "ocean_coral_lagoon")
-	app.call("start_level", 59) # Level 60
+	app.call("start_level", 8) # Level 9
 	var bc: BoardController = app._board_controller
 	var hud: GameHUD = app._game_hud
 	for _wt in 180:
 		await _wait_phys(1)
 		if bc.is_board_settled() and hud._tut_heading_lbl.text == "Mystery Capsules":
 			break
-	_check(hud._tut_heading_lbl.text == "Mystery Capsules", "L60 tutorial banner shows Mystery Capsules heading")
-	_check(hud._tutorial_lbl.text == "Complete categories to open Mystery Capsules and release hidden words!", "L60 tutorial body matches prompt")
+	_check(hud._tut_heading_lbl.text == "Mystery Capsules", "L9 tutorial banner shows Mystery Capsules heading")
+	_check(hud._tutorial_lbl.text == "Complete categories to open Mystery Capsules and release hidden words!", "L9 tutorial body matches prompt")
 
 	var cent: MysteryCapsuleEntity = bc.get_primary_capsule_entity()
-	_check(cent != null and cent.remaining_count == 1 and cent.word_count == 2, "L60 spawns 2-word capsule with countdown=1")
+	_check(cent != null and cent.remaining_count == 1 and cent.word_count == 2, "L9 spawns 2-word capsule with countdown=1")
 	_check(cent.kingdom_name == "ocean", "Ocean theme uses Ocean Mystery Seashell")
 
 	# All 4 kingdom themes switch cleanly
@@ -280,10 +280,10 @@ func _run() -> void:
 	_check(bc.play_bounds.grow(8.0).has_point(cent.position), "Dragged capsule settles safely inside play_bounds")
 	_check(orig_cap_pos.distance_to(bc.play_bounds.get_center()) >= 0.0, "Capsule drag completes smoothly")
 
-	# Complete first accessible category on Level 60 -> opens capsule & spawns 2 hidden words cleanly!
-	var first_sid := str((lvl60["sets"][0] as Dictionary)["id"])
+	# Complete first accessible category on Level 9 -> opens capsule & spawns 2 hidden words cleanly!
+	var first_sid := str((lvl9["sets"][0] as Dictionary)["id"])
 	var w_first: Array = []
-	for ws in (lvl60["sets"][0] as Dictionary)["words"]:
+	for ws in (lvl9["sets"][0] as Dictionary)["words"]:
 		w_first.append(str(ws))
 	for wi in range(1, w_first.size()):
 		var k_e := _ent_by_word(bc, str(w_first[0]))
@@ -294,9 +294,9 @@ func _run() -> void:
 		await _wait_phys(1)
 		if MergeRuleEngine.are_all_capsules_opened(bc.board) and not bc.has_active_animations():
 			break
-	_check(MergeRuleEngine.are_all_capsules_opened(bc.board), "L60 capsule automatically opens after 1st category pop")
+	_check(MergeRuleEngine.are_all_capsules_opened(bc.board), "L9 capsule automatically opens after 1st category pop")
 	_check(bc.get_capsule_entities().is_empty(), "Opened capsule collision/visual entity removed cleanly")
-	var cap_words: PackedStringArray = (lvl60["capsules"][0] as Dictionary)["words"]
+	var cap_words: PackedStringArray = (lvl9["capsules"][0] as Dictionary)["words"]
 	for cw in cap_words:
 		var rel_e := _ent_by_word(bc, str(cw))
 		_check(rel_e != null and bc.play_bounds.grow(8.0).has_point(rel_e.position), "Released word '%s' spawned safely inside play_bounds" % str(cw))
@@ -312,29 +312,29 @@ func _run() -> void:
 				count_cw += 1
 	_check(count_cw == 1, "Snapshot restore does not duplicate released hidden word (count=%d)" % count_cw)
 
-	app.call("start_level", 59) # Restart Level 60
+	app.call("start_level", 8) # Restart Level 9
 	await _wait_phys(4)
-	_check(bc.get_capsule_entities().size() == 1 and bc.get_primary_capsule_entity().remaining_count == 1, "Restarting Level 60 resets Mystery Capsule cleanly")
+	_check(bc.get_capsule_entities().size() == 1 and bc.get_primary_capsule_entity().remaining_count == 1, "Restarting Level 9 resets Mystery Capsule cleanly")
 
 	# Map node & Preview modal compact capsule indicator + Tablet bounds check
 	var mln := MapLevelNode.new()
 	root.add_child(mln)
-	var terr60 := MapCatalog.get_territory_for_level(60)
-	mln.bind_level(meta60, terr60, true, false, true, MascotCatalog.DEFAULT_MASCOT_ID, 0)
-	_check(mln._capsule_badge.visible and mln._capsule_lbl.text == "1", "MapLevelNode shows compact Mystery Capsule badge for Level 60")
+	var terr9 := MapCatalog.get_territory_for_level(9)
+	mln.bind_level(meta9, terr9, true, false, true, MascotCatalog.DEFAULT_MASCOT_ID, 0)
+	_check(mln._capsule_badge.visible and mln._capsule_lbl.text == "1", "MapLevelNode shows compact Mystery Capsule badge for Level 9")
 	mln.queue_free()
 
 	var modals: Modals = app._modals
-	modals.show_map_level_preview(59, Callable())
+	modals.show_map_level_preview(8, Callable())
 	await _wait_phys(2)
-	_check(modals.get_open_count() == 1, "Map level preview modal opens cleanly for Level 60")
+	_check(modals.get_open_count() == 1, "Map level preview modal opens cleanly for Level 9")
 	modals.close_all()
 
 	root.size = Vector2i(800, 1280)
 	if root.get_window() != null:
 		root.get_window().size = Vector2i(800, 1280)
 		root.get_window().content_scale_size = Vector2i(800, 1280)
-	app.call("start_level", 59)
+	app.call("start_level", 8)
 	bc.configure_bounds(Rect2(20.0, 140.0, 760.0, 1020.0))
 	for _wt2 in 300:
 		await _wait_phys(1)

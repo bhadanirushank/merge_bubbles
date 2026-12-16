@@ -216,22 +216,22 @@ func _run() -> void:
 	modals.close_all()
 	await _wait_seconds(0.16)
 
-	# Scroll to Frost Valley Level 31 (Rescue level) & verify Rescue node orb & preview show Baby Penguin!
-	trail.scroll_to_level(31, true)
+	# Scroll to Frost Valley Level 32 (Rescue level) & verify Rescue node orb & preview show Baby Penguin!
+	trail.scroll_to_level(32, true)
 	await _wait_frames(3)
-	var n31 := trail.get_node_for_level(31)
-	_check(n31 != null and n31._last_rescue_mid == "mascot_ice_penguin",
-		"Level 31 Rescue orb badge displays Frost Valley's Baby Penguin (got %s)" % (n31._last_rescue_mid if n31 != null else "null"))
-	n31._btn.emit_signal("pressed")
+	var n32 := trail.get_node_for_level(32)
+	_check(n32 != null and n32._last_rescue_mid == "mascot_ice_penguin",
+		"Level 32 Rescue orb badge displays Frost Valley's Baby Penguin (got %s)" % (n32._last_rescue_mid if n32 != null else "null"))
+	n32._btn.emit_signal("pressed")
 	await _wait_frames(3)
-	var r31_card := modals.get_top_card()
-	var r31_lbl := r31_card.find_child("PreviewCompanionLabel", true, false) as Label if r31_card != null else null
-	var r31_txt := ""
-	if r31_card != null:
-		for lb in r31_card.find_children("*", "Label", true, false):
-			r31_txt += (lb as Label).text + " | "
-	_check(r31_lbl != null and r31_lbl.text == "Baby Penguin" and r31_txt.contains("Rescue Baby Penguin"),
-		"Completed Level 31 replay preview shows Baby Penguin + Rescue Baby Penguin")
+	var r32_card := modals.get_top_card()
+	var r32_lbl := r32_card.find_child("PreviewCompanionLabel", true, false) as Label if r32_card != null else null
+	var r32_txt := ""
+	if r32_card != null:
+		for lb in r32_card.find_children("*", "Label", true, false):
+			r32_txt += (lb as Label).text + " | "
+	_check(r32_lbl != null and r32_lbl.text == "Baby Penguin" and r32_txt.contains("Rescue Baby Penguin"),
+		"Completed Level 32 replay preview shows Baby Penguin + Rescue Baby Penguin")
 	modals.close_all()
 	await _wait_frames(3)
 

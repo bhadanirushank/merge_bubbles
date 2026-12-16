@@ -7,6 +7,8 @@ extends SceneTree
 
 const CATALOG_PATH := "res://data/levels/category_word_catalog.json"
 const LEVELS_OUT := "res://data/levels/levels.json"
+const AUDIT_CSV_OUT := "res://../reports/special_mechanics_rebalance/level_audit_2350.csv"
+const AUDIT_JSON_OUT := "res://../reports/special_mechanics_rebalance/level_audit_2350.json"
 
 const EARLY_FAMILIAR_IDS := [
 	"fruits_everyday", "farm_animals", "zoo_animals", "baby_animals",
@@ -180,7 +182,7 @@ func _pick_from_pool(
 	return picked
 
 
-func _assign_waves(sets_list: Array) -> Array:
+func _assign_waves(sets_list: Array, force_compact_w0: bool = false) -> Array:
 	var n := sets_list.size()
 	if n <= 4:
 		var w0: Array = []
@@ -190,7 +192,7 @@ func _assign_waves(sets_list: Array) -> Array:
 				w0.append(w)
 		return [{"index": 0, "trigger_pops": 0, "words": w0}]
 
-	var w0_count := 3 if n == 5 else 4
+	var w0_count := 3 if (n == 5 or force_compact_w0) else 4
 	var waves_sets: Array = [sets_list.slice(0, w0_count)]
 	var idx := w0_count
 	while idx < n:
@@ -265,43 +267,6 @@ func _assign_modifiers(sets_list: Array, mod_plan: Array, rng: RandomNumberGener
 	return modifiers
 
 
-func _chain_lock_profile(lid: int, is_breather: bool, n_cats: int) -> Dictionary:
-	if lid <= 20 or lid == 31 or lid == 60 or is_breather:
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 50:
-		if lid % 5 in [2, 4]:
-			return {"locks": 1, "max_c": 1, "extra": 1}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 100:
-		if lid % 4 in [0, 2] and n_cats >= 4:
-			return {"locks": mini(2, maxi(1, n_cats - 2)), "max_c": 2, "extra": 1}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 250:
-		if lid % 3 != 1:
-			var c1 := 1 + (lid % 3)
-			return {"locks": mini(c1, maxi(1, n_cats - 2)), "max_c": 2, "extra": 1 if c1 == 1 else 2}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 500:
-		if lid % 3 != 1:
-			var c2 := 2 + (lid % 3)
-			return {"locks": mini(c2, maxi(2, n_cats - 2)), "max_c": 3, "extra": 2}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 1000:
-		if lid % 4 != 1:
-			var c3 := 2 + (lid % 4)
-			return {"locks": mini(c3, maxi(2, n_cats - 2)), "max_c": 3, "extra": 2}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid <= 1500:
-		if lid % 4 != 1:
-			var c4 := 3 + (lid % 3)
-			return {"locks": mini(c4, maxi(2, n_cats - 2)), "max_c": 3, "extra": 2}
-		return {"locks": 0, "max_c": 0, "extra": 0}
-	if lid % 4 != 1 or lid == 2350:
-		var c5 := 6 if lid == 2350 else (3 + (lid % 4))
-		return {"locks": mini(c5, maxi(3, n_cats - 2)), "max_c": 3, "extra": 2}
-	return {"locks": 0, "max_c": 0, "extra": 0}
-
-
 func _assign_chain_locks(sets_list: Array, waves: Array, modifiers: Dictionary, lid: int, n_locks: int, max_c: int, rng: RandomNumberGenerator) -> void:
 	if n_locks <= 0:
 		return
@@ -309,15 +274,20 @@ func _assign_chain_locks(sets_list: Array, waves: Array, modifiers: Dictionary, 
 	for w in waves:
 		wave_trigs[int((w as Dictionary)["index"])] = int((w as Dictionary)["trigger_pops"])
 	var cands: Array = []
-	for idx in range(2, sets_list.size()):
+	var start_idx := 1 if (n_locks == 1 and max_c <= 1 and sets_list.size() >= 3) else 2
+	for idx in range(start_idx, sets_list.size()):
 		var s: Dictionary = sets_list[idx]
 		var w_idx := int(s["wave"])
 		var trig := int(wave_trigs.get(w_idx, 0))
 		var pops_present := idx - trig
 		var cap := mini(max_c, pops_present)
 		if cap >= 1:
-			cands.append({"w_prio": 0 if w_idx == 0 else 1, "idx": idx, "s": s, "cap": cap})
+			var has_caps := not (s.get("_cap_words", {}) as Dictionary).is_empty()
+			# Strongly prefer placing chain locks on separate categories from capsules and on Wave 0
+			cands.append({"cap_prio": 1 if has_caps else 0, "w_prio": 0 if w_idx == 0 else 1, "idx": idx, "s": s, "cap": cap})
 	cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["cap_prio"]) != int(b["cap_prio"]):
+			return int(a["cap_prio"]) < int(b["cap_prio"])
 		if int(a["w_prio"]) != int(b["w_prio"]):
 			return int(a["w_prio"]) < int(b["w_prio"])
 		return int(a["idx"]) < int(b["idx"])
@@ -356,78 +326,194 @@ func _assign_chain_locks(sets_list: Array, waves: Array, modifiers: Dictionary, 
 		placed += 1
 
 
-func _rescue_profile(lid: int, is_breather: bool, n_cats: int) -> Dictionary:
-	if lid <= 30 or lid == 60:
-		return {"enabled": false, "targets": []}
-	if lid == 31:
-		return {"enabled": true, "targets": [{"id": "rescue_1", "required_categories": mini(2, n_cats), "mascot_id": ""}]}
-	if is_breather:
-		return {"enabled": false, "targets": []}
-	var req := 0
-	if lid <= 100:
-		if lid % 5 == 1 or lid in [36, 46, 66, 86]:
-			req = 1 if (lid % 2 == 0) else 2
-	elif lid <= 250:
-		if lid % 4 == 3:
-			req = 2 + (lid % 2)
-	elif lid <= 500:
-		if lid % 4 == 3:
-			req = 2 + (lid % 3)
-	elif lid <= 1000:
-		if lid % 4 == 3:
-			req = 3 + (lid % 3)
+func _build_special_plan(lid: int, n_cats: int, is_breather: bool, counts: Dictionary, consec_normal: int, rng: RandomNumberGenerator) -> Dictionary:
+	# Special-mechanic scheduler for L7..2350 (L1..6 & L9 are handled explicitly / handcrafted):
+	# - L3: Chain Lock intro (1 obj)
+	# - L6: Animal Rescue intro (1 obj)
+	# - L9: Mystery Capsule intro (1 obj)
+	# - L11, L14, L17, L20: modifier intro levels kept normal (0 special)
+	# - L15: First double-feature level (Chain Lock + Animal Rescue)
+	# - Max consecutive normal levels strictly <= 2
+	# - Total special objects strictly 0..3; balanced L/R/C representation
+	var out := {"locks": 0, "max_c": 0, "rescue": 0, "rescue_req": 0, "capsules": [], "extra": 0}
+	if lid == 8 or lid == 11 or lid == 14 or lid == 17 or lid == 20:
+		return out
+
+	var pin_locks := -1
+	var pin_rescue := -1
+	var pin_caps := -1
+	if lid == 10:
+		pin_locks = 0; pin_rescue = 1; pin_caps = 0
+	elif lid == 12:
+		pin_locks = 0; pin_rescue = 0; pin_caps = 1
+	elif lid == 15:
+		pin_locks = 1; pin_rescue = 1; pin_caps = 0
+	elif lid == 18:
+		pin_locks = 0; pin_rescue = 1; pin_caps = 1
+	elif lid == 107:
+		pin_locks = 1; pin_rescue = 1; pin_caps = 0 # Preserve double-feature L+R milestone at L107
+	elif lid == 2350:
+		pin_locks = 1; pin_rescue = 1; pin_caps = 1
+
+	var is_pinned := (pin_locks >= 0)
+	if not is_pinned and consec_normal < 2:
+		var norm_p := 0.58 if is_breather else (0.34 if lid <= 30 else 0.25)
+		if rng.randf() < norm_p:
+			return out
+
+	# Determine target distinct mechanics & total special objects per bracket
+	var want_l := 0
+	var want_r := 0
+	var want_c := 0
+	if is_pinned:
+		want_l = pin_locks
+		want_r = pin_rescue
+		want_c = pin_caps
 	else:
-		if lid % 4 == 3 or lid == 2350:
-			req = 6 if lid == 2350 else (3 + (lid % 4))
-	if req <= 0:
-		return {"enabled": false, "targets": []}
-	req = mini(maxi(1, req), n_cats)
-	return {"enabled": true, "targets": [{"id": "rescue_1", "required_categories": req, "mascot_id": ""}]}
+		var diff_mechs := 1
+		var roll := rng.randf()
+		if lid <= 14:
+			diff_mechs = 1
+		elif lid <= 60:
+			diff_mechs = 2 if roll < 0.36 else 1
+		else:
+			if roll < 0.14 and n_cats >= 5:
+				diff_mechs = 3
+			elif roll < 0.50:
+				diff_mechs = 2
+			else:
+				diff_mechs = 1
 
+		# Order mechanics by deficit (lowest appearance count first) with small tie jitter
+		var mechs := [
+			{"k": "L", "c": int(counts["L"]) + rng.randi_range(0, 4)},
+			{"k": "R", "c": int(counts["R"]) + rng.randi_range(0, 4)},
+			{"k": "C", "c": int(counts["C"]) + rng.randi_range(0, 4)},
+		]
+		if n_cats < 3:
+			# Capsules require at least 3 categories so one category can complete before capsule opens
+			for m in mechs:
+				if str(m["k"]) == "C":
+					m["c"] = 9999999
+		mechs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["c"]) < int(b["c"])
+		)
 
-func _capsule_specs(lid: int, is_breather: bool, n_cats: int) -> Array:
-	if lid < 60 or is_breather or n_cats < 4:
-		return []
-	if lid == 60:
-		return [{"req": 1, "size": 2, "mixed": false}]
-	if lid <= 120:
-		if lid in [64, 68, 72, 78, 84, 90, 96, 104, 110, 116]:
-			var sz := 3 if (lid >= 78 and (lid % 3 == 0 or lid == 78)) else 2
-			var rq := 2 if (lid >= 84 and lid % 2 == 0 and n_cats >= 5) else 1
-			return [{"req": rq, "size": sz, "mixed": (lid >= 90 and lid % 6 == 0)}]
-		return []
-	if lid <= 350:
-		if lid % 4 == 0 or lid % 7 == 3:
-			if lid >= 132 and (lid % 8 in [0, 4]) and n_cats >= 6:
-				return [
-					{"req": 1, "size": 2, "mixed": (lid % 3 == 0)},
-					{"req": 2, "size": 3 if (lid >= 180 and lid % 16 == 0) else 2, "mixed": true},
-				]
-			return [{"req": mini(1 + (lid % 2), maxi(1, n_cats - 2)), "size": 3 if (lid % 3 == 0) else 2, "mixed": (lid % 5 == 0)}]
-		return []
-	if lid <= 1000:
-		if lid % 4 == 0 or lid % 9 == 5:
-			if lid % 8 == 0 and n_cats >= 7:
-				return [
-					{"req": 1, "size": 2, "mixed": (lid % 3 == 0)},
-					{"req": 2 + (lid % 2), "size": 3 if (lid % 16 == 0) else 2, "mixed": true},
-				]
-			return [{"req": 1 + (lid % 3), "size": 3 if (lid % 3 != 1) else 2, "mixed": (lid % 2 == 0)}]
-		return []
-	if lid % 4 == 0 or lid % 11 == 5 or lid == 2350:
-		if lid == 2350 or (n_cats >= 10 and lid % 20 == 0):
-			return [
-				{"req": 1, "size": 2, "mixed": false},
-				{"req": 2, "size": 3, "mixed": true},
-				{"req": 4, "size": 3, "mixed": true},
-			]
-		if lid % 8 == 0 and n_cats >= 8:
-			return [
-				{"req": 1 + (lid % 2), "size": 2, "mixed": (lid % 3 == 0)},
-				{"req": 2 + (lid % 3), "size": 3, "mixed": true},
-			]
-		return [{"req": 1 + (lid % 3), "size": 3 if (lid % 2 == 0) else 2, "mixed": (lid % 3 != 0)}]
-	return []
+		if diff_mechs == 1:
+			var k1 := str(mechs[0]["k"])
+			if k1 == "L":
+				if lid <= 14 or n_cats < 4:
+					want_l = 1
+				elif lid <= 60:
+					want_l = 1 if (rng.randf() < 0.60) else 2
+				elif lid <= 250:
+					want_l = 1 + (1 if rng.randf() < 0.45 else 0)
+				else:
+					want_l = 1 + (2 if rng.randf() < 0.25 else (1 if rng.randf() < 0.55 else 0))
+				want_l = mini(want_l, mini(3, maxi(1, n_cats - 1)))
+			elif k1 == "R":
+				want_r = 1
+			else:
+				if lid <= 60:
+					want_c = 1
+				elif lid <= 250:
+					want_c = 2 if (n_cats >= 6 and rng.randf() < 0.32) else 1
+				else:
+					if n_cats >= 7 and rng.randf() < 0.18:
+						want_c = 3
+					elif n_cats >= 6 and rng.randf() < 0.40:
+						want_c = 2
+					else:
+						want_c = 1
+		elif diff_mechs == 2:
+			# Balance pairs (L+R, L+C, R+C); never exceed 3 total objects
+			var k_a := str(mechs[0]["k"])
+			var k_b := str(mechs[1]["k"])
+			if k_b == "C" and n_cats < 3:
+				k_b = "R" if k_a != "R" else "L"
+			for kk in [k_a, k_b]:
+				if kk == "L":
+					want_l = 1
+				elif kk == "R":
+					want_r = 1
+				else:
+					want_c = 1
+			if lid >= 101 and n_cats >= 6 and rng.randf() < 0.30:
+				if want_l == 1 and want_r == 1:
+					want_l = 2
+				elif want_l == 1 and want_c == 1:
+					if rng.randf() < 0.5:
+						want_l = 2
+					else:
+						want_c = 2
+				elif want_r == 1 and want_c == 1 and n_cats >= 7:
+					want_c = 2
+		else:
+			want_l = 1
+			want_r = 1
+			want_c = 1
+
+	# Enforce strict hard cap <= 3 special objects
+	while want_l + want_r + want_c > 3:
+		if want_l > 1:
+			want_l -= 1
+		elif want_c > 1:
+			want_c -= 1
+		else:
+			want_r = 0
+
+	# Populate difficulty-appropriate countdowns & capsule word sizes
+	if want_l > 0:
+		var max_c := 1
+		if lid <= 30:
+			max_c = 1
+		elif lid <= 120:
+			max_c = 2 if n_cats >= 4 else 1
+		elif lid <= 500:
+			max_c = 2 if rng.randf() < 0.6 else 3
+		else:
+			max_c = 3 if rng.randf() < 0.55 else 2
+		max_c = mini(max_c, maxi(1, n_cats - 2))
+		out["locks"] = want_l
+		out["max_c"] = max_c
+		out["extra"] = maxi(int(out["extra"]), 1 if max_c <= 1 else 2)
+
+	if want_r > 0:
+		var rreq := 1
+		if lid <= 30:
+			rreq = 1
+		elif lid <= 100:
+			rreq = 1 if rng.randf() < 0.45 else 2
+		elif lid <= 350:
+			rreq = 2 if rng.randf() < 0.60 else 3
+		elif lid <= 1000:
+			rreq = rng.randi_range(2, 4)
+		else:
+			rreq = 5 if lid == 2350 else rng.randi_range(3, 5)
+		out["rescue"] = 1
+		out["rescue_req"] = mini(maxi(1, rreq), n_cats)
+		out["extra"] = maxi(int(out["extra"]), 1)
+
+	if want_c > 0:
+		var cap_specs: Array = []
+		for ci in want_c:
+			var sz := 2
+			if lid >= 24 and n_cats >= 4:
+				sz = 3 if (ci > 0 or (lid >= 60 and rng.randf() < 0.48)) else 2
+			var creq := 1
+			if lid <= 30:
+				creq = 1
+			elif lid <= 120:
+				creq = 1 if ci == 0 else mini(2, maxi(1, n_cats - 2))
+			elif lid <= 500:
+				creq = mini(1 + ci + (1 if rng.randf() < 0.35 else 0), maxi(1, n_cats - 2))
+			else:
+				creq = mini(1 + ci + rng.randi_range(0, 1), maxi(1, n_cats - 2))
+			cap_specs.append({"req": creq, "size": sz, "mixed": (lid >= 36 and (ci > 0 or rng.randf() < 0.45))})
+		out["capsules"] = cap_specs
+		out["extra"] = maxi(int(out["extra"]), 1)
+
+	return out
 
 
 func _assign_capsules(chosen_sets: Array, waves: Array, specs: Array, rng: RandomNumberGenerator) -> Array:
@@ -443,7 +529,8 @@ func _assign_capsules(chosen_sets: Array, waves: Array, specs: Array, rng: Rando
 		var sz := int(spec["size"])
 		var mixed := bool(spec.get("mixed", false))
 		var eligible: Array = []
-		for idx in range(maxi(2, req), n_cats):
+		var start_e := 1 if (req == 1 and n_cats == 3) else maxi(2, req)
+		for idx in range(start_e, n_cats):
 			eligible.append({"idx": idx, "s": chosen_sets[idx]})
 		if eligible.is_empty():
 			continue
@@ -544,11 +631,6 @@ func _level_spec(lid: int) -> Dictionary:
 	elif lid == 20:
 		tut_id = "scrambled_bubbles"
 		mech_intro = "scrambled"
-	elif lid == 31:
-		tut_id = "rescue_intro"
-	elif lid == 60:
-		tut_id = "capsule_intro"
-		mech_intro = "capsule_intro"
 
 	var n_cats := 2
 	var med_frac := 0.0
@@ -560,7 +642,7 @@ func _level_spec(lid: int) -> Dictionary:
 		med_frac = 0.0
 		extra = 10 - (lid - 4)
 	elif lid <= 10:
-		# Bracket 6-10: 2-3 cats, 100% easy
+		# Bracket 6-10: 2-3 cats, 100% easy (L7 is 2 cats; L8, L10 are 3 cats)
 		n_cats = 2 if lid == 7 else 3
 		med_frac = 0.0
 		extra = 10
@@ -739,31 +821,31 @@ func _handcrafted_levels() -> Dictionary:
 		"modifiers": {},
 		"rescue": {"enabled": false, "targets": []},
 	}
-	# L3: Gentle 2-category Subcategory tutorial (Pastry -> Brioche -> Breakfast, 8 total words)
+	# L3: Introduce Category Chain Lock cleanly (Fruits + Animals with Tiger Lock 1, 16 moves)
 	out[3] = {
-		"id": 3, "name": "Level 3", "moves": 14, "goal": 2,
+		"id": 3, "name": "Level 3", "moves": 16, "goal": 2,
 		"streak_required": 5, "streak_bonus": 1, "spend_move_on_invalid": true,
-		"coin_reward": 50, "seed": 1003, "tutorial_id": "subcategories",
+		"coin_reward": 50, "seed": 1003, "tutorial_id": "chain_lock",
+		"lesson": "", "mechanic_intro": "chain_lock", "hint_charges": 2,
+		"sets": [
+			{"id": "fruits_tut3", "title": "Fruits", "words": ["Apple", "Banana", "Mango", "Orange"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
+			{"id": "animals_tut3", "title": "Animals", "words": ["Dog", "Cat", "Lion", "Tiger"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
+		],
+		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Apple", "Banana", "Mango", "Orange", "Dog", "Cat", "Lion", "Tiger"]}],
+		"modifiers": {"Tiger": {"kind": "chain_lock", "chain_lock_count": 1}},
+		"rescue": {"enabled": false, "targets": []},
+	}
+	# L4: Gentle 2-category Subcategory tutorial (Pastry -> Brioche -> Breakfast, 8 total words)
+	out[4] = {
+		"id": 4, "name": "Level 4", "moves": 15, "goal": 2,
+		"streak_required": 5, "streak_bonus": 1, "spend_move_on_invalid": true,
+		"coin_reward": 50, "seed": 1004, "tutorial_id": "subcategories",
 		"lesson": "", "mechanic_intro": "subcategories", "hint_charges": 2,
 		"sets": [
 			{"id": "baking_sub", "title": "Pastry", "words": ["Flour", "Sugar", "Butter", "Yeast"], "required_size": 4, "is_subcategory": true, "spawn_word": "Brioche", "spawn_set": "breakfast", "wave": 0},
 			{"id": "breakfast", "title": "Breakfast", "words": ["Brioche", "Oatmeal", "Pancake", "Waffle"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
 		],
 		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Flour", "Sugar", "Butter", "Yeast", "Oatmeal", "Pancake", "Waffle"]}],
-		"modifiers": {},
-		"rescue": {"enabled": false, "targets": []},
-	}
-	# L4: 2 everyday categories (Clothes + Furniture, 8 words)
-	out[4] = {
-		"id": 4, "name": "Level 4", "moves": 16, "goal": 2,
-		"streak_required": 5, "streak_bonus": 1, "spend_move_on_invalid": true,
-		"coin_reward": 50, "seed": 1004, "tutorial_id": "",
-		"lesson": "", "mechanic_intro": "", "hint_charges": 2,
-		"sets": [
-			{"id": "clothes_l4", "title": "Clothes", "words": ["Shirt", "Jeans", "Jacket", "Shoes"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
-			{"id": "furniture_l4", "title": "Furniture", "words": ["Chair", "Table", "Bed", "Sofa"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
-		],
-		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Shirt", "Jeans", "Jacket", "Shoes", "Chair", "Table", "Bed", "Sofa"]}],
 		"modifiers": {},
 		"rescue": {"enabled": false, "targets": []},
 	}
@@ -781,12 +863,12 @@ func _handcrafted_levels() -> Dictionary:
 		"modifiers": {},
 		"rescue": {"enabled": false, "targets": []},
 	}
-	# L6: Exact Section 4 example (Colors + Vegetables + Birds, 3 cats, 12 words)
+	# L6: Introduce Elemental Animal Rescue cleanly (Colors + Vegetables + Birds, 12 words, req=1 category)
 	out[6] = {
-		"id": 6, "name": "Level 6", "moves": 19, "goal": 3,
+		"id": 6, "name": "Level 6", "moves": 20, "goal": 3,
 		"streak_required": 5, "streak_bonus": 1, "spend_move_on_invalid": true,
-		"coin_reward": 50, "seed": 1006, "tutorial_id": "",
-		"lesson": "", "mechanic_intro": "", "hint_charges": 2,
+		"coin_reward": 50, "seed": 1006, "tutorial_id": "rescue_intro",
+		"lesson": "", "mechanic_intro": "rescue_intro", "hint_charges": 2,
 		"sets": [
 			{"id": "colors_l6", "title": "Colors", "words": ["Red", "Blue", "Green", "Yellow"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
 			{"id": "veggies_l6", "title": "Vegetables", "words": ["Potato", "Tomato", "Carrot", "Onion"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
@@ -794,22 +876,23 @@ func _handcrafted_levels() -> Dictionary:
 		],
 		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Red", "Blue", "Green", "Yellow", "Potato", "Tomato", "Carrot", "Onion", "Crow", "Eagle", "Parrot", "Pigeon"]}],
 		"modifiers": {},
-		"rescue": {"enabled": false, "targets": []},
+		"rescue": {"enabled": true, "targets": [{"id": "rescue_1", "required_categories": 1, "mascot_id": ""}]},
 	}
-	# L21: Chain Lock tutorial (3 categories = 12 words fitting L21-30 bracket; keeps Fruits + Animals + Tiger Lock 1 intact!)
-	out[21] = {
-		"id": 21, "name": "Level 21", "moves": 19, "goal": 3,
+	# L9: Introduce Mystery Capsule cleanly (10 visible words + 1 Mystery Capsule with 2 hidden words, req=1 category)
+	out[9] = {
+		"id": 9, "name": "Level 9", "moves": 20, "goal": 3,
 		"streak_required": 5, "streak_bonus": 1, "spend_move_on_invalid": true,
-		"coin_reward": 50, "seed": 1021, "tutorial_id": "chain_lock",
-		"lesson": "", "mechanic_intro": "chain_lock", "hint_charges": 2,
+		"coin_reward": 50, "seed": 1009, "tutorial_id": "capsule_intro",
+		"lesson": "", "mechanic_intro": "capsule_intro", "hint_charges": 2,
 		"sets": [
-			{"id": "fruits_tut21", "title": "Fruits", "words": ["Apple", "Banana", "Mango", "Orange"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
-			{"id": "colors_tut21", "title": "Colors", "words": ["Red", "Blue", "Green", "Yellow"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
-			{"id": "animals_tut21", "title": "Animals", "words": ["Dog", "Cat", "Lion", "Tiger"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
+			{"id": "kitchen_l9", "title": "Kitchen Items", "words": ["Spoon", "Fork", "Plate", "Cup"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
+			{"id": "weather_l9", "title": "Weather", "words": ["Sun", "Rain", "Cloud", "Wind"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
+			{"id": "school_l9", "title": "School Items", "words": ["Book", "Pen", "Desk", "Ruler"], "required_size": 4, "is_subcategory": false, "spawn_word": "", "spawn_set": "", "wave": 0},
 		],
-		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Apple", "Banana", "Mango", "Orange", "Red", "Blue", "Green", "Yellow", "Dog", "Cat", "Lion", "Tiger"]}],
-		"modifiers": {"Tiger": {"kind": "chain_lock", "chain_lock_count": 1}},
+		"waves": [{"index": 0, "trigger_pops": 0, "words": ["Spoon", "Fork", "Plate", "Cup", "Sun", "Rain", "Cloud", "Wind", "Book", "Pen"]}],
+		"modifiers": {},
 		"rescue": {"enabled": false, "targets": []},
+		"capsules": [{"id": "cap_1", "required_categories": 1, "words": ["Desk", "Ruler"]}],
 	}
 	return out
 
@@ -850,111 +933,215 @@ func _run() -> void:
 				word_uses[wl] = int(word_uses.get(wl, 0)) + 1
 
 	var levels: Array = []
+	var audit_rows: Array = []
 	var solver_fails := 0
 	var med_acc := 0.0
 	var last_bracket := ""
+	var consec_normal := 0
+	var max_consec_normal := 0
+	var mech_counts := {"L": 0, "R": 0, "C": 0}
+	var first_app := {"L": -1, "R": -1, "C": -1}
+	var totals_summary := {
+		"chain_levels": 0, "rescue_levels": 0, "capsule_levels": 0,
+		"single_feature_levels": 0, "double_feature_levels": 0, "triple_feature_levels": 0,
+		"max_special_per_level": 0, "max_consec_normal_from_l3": 0,
+	}
 
 	for lid in range(1, 2351):
+		var lvl_obj := {}
+		var sres := {}
 		if handcrafted.has(lid):
-			var hl: Dictionary = handcrafted[lid]
-			var hres := LevelSolver.validate_level(hl)
-			if not bool(hres["ok"]):
-				push_error("Handcrafted L%d failed solver: %s" % [lid, str(hres["errors"])])
+			lvl_obj = handcrafted[lid]
+			sres = LevelSolver.validate_level(lvl_obj)
+			if not bool(sres["ok"]):
+				push_error("Handcrafted L%d failed solver: %s" % [lid, str(sres["errors"])])
 				solver_fails += 1
-			levels.append(hl)
-			continue
+		else:
+			var sp := _level_spec(lid)
+			var n_cats := int(sp["n_cats"])
+			var med_frac := float(sp["med_frac"])
+			var extra := int(sp["extra"])
+			var mods_plan: Array = sp["mods"]
+			var tut_id := str(sp["tut_id"])
+			var mech_intro := str(sp["mech_intro"])
+			var is_breather := bool(sp["is_breather"])
 
-		var sp := _level_spec(lid)
-		var n_cats := int(sp["n_cats"])
-		var med_frac := float(sp["med_frac"])
-		var extra := int(sp["extra"])
-		var mods_plan: Array = sp["mods"]
-		var tut_id := str(sp["tut_id"])
-		var mech_intro := str(sp["mech_intro"])
-		var is_breather := bool(sp["is_breather"])
+			# Reset fractional medium error accumulator smoothly at each bracket boundary
+			var bkey := "b31" if lid <= 50 else ("b51" if lid <= 100 else ("b101" if lid <= 250 else ("b251" if lid <= 500 else ("b501" if lid <= 750 else ("b751" if lid <= 1000 else ("b1001" if lid <= 1500 else ("b1501" if lid <= 2000 else "b2001")))))))
+			if bkey != last_bracket:
+				last_bracket = bkey
+				med_acc = 0.0
 
-		# Reset fractional medium error accumulator smoothly at each bracket boundary
-		var bkey := "b31" if lid <= 50 else ("b51" if lid <= 100 else ("b101" if lid <= 250 else ("b251" if lid <= 500 else ("b501" if lid <= 750 else ("b751" if lid <= 1000 else ("b1001" if lid <= 1500 else ("b1501" if lid <= 2000 else "b2001")))))))
-		if bkey != last_bracket:
-			last_bracket = bkey
-			med_acc = 0.0
+			var n_med := 0
+			if med_frac > 0.0:
+				med_acc += float(n_cats) * med_frac
+				n_med = clampi(int(round(med_acc)), 0, n_cats - 1)
+				med_acc -= float(n_med)
+			var n_easy := n_cats - n_med
 
-		var n_med := 0
-		if med_frac > 0.0:
-			med_acc += float(n_cats) * med_frac
-			n_med = clampi(int(round(med_acc)), 0, n_cats - 1)
-			med_acc -= float(n_med)
-		var n_easy := n_cats - n_med
+			var chosen_sets: Array = []
+			var used_cids := {}
+			var used_excl := {}
+			var used_cgs := {}
+			var used_words := {}
 
-		var chosen_sets: Array = []
-		var used_cids := {}
-		var used_excl := {}
-		var used_cgs := {}
-		var used_words := {}
+			var p_med := _pick_from_pool(med_cats, n_med, lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
+			var easy_pool := early_fam_cats if lid <= 20 else easy_cats
+			_pick_from_pool(easy_pool, n_easy + (n_med - p_med), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
+			if chosen_sets.size() < n_cats:
+				_pick_from_pool(easy_cats, n_cats - chosen_sets.size(), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
+			if chosen_sets.size() < n_cats:
+				_pick_from_pool(categories, n_cats - chosen_sets.size(), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
 
-		var p_med := _pick_from_pool(med_cats, n_med, lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
-		var easy_pool := early_fam_cats if lid <= 20 else easy_cats
-		_pick_from_pool(easy_pool, n_easy + (n_med - p_med), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
-		if chosen_sets.size() < n_cats:
-			_pick_from_pool(easy_cats, n_cats - chosen_sets.size(), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
-		if chosen_sets.size() < n_cats:
-			_pick_from_pool(categories, n_cats - chosen_sets.size(), lid, used_cids, used_excl, used_cgs, used_words, cat_last, cat_uses, word_uses, seen_sigs, chosen_sets, rng)
+			# Sort Easy sets before Medium so Wave 0 stays ultra-friendly and approachable
+			chosen_sets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var ta := 0 if str(a.get("_tier", "easy")) == "easy" else 1
+				var tb := 0 if str(b.get("_tier", "easy")) == "easy" else 1
+				return ta < tb
+			)
+			for s in chosen_sets:
+				(s as Dictionary).erase("_tier")
 
-		# Sort Easy sets before Medium so Wave 0 stays ultra-friendly and approachable
-		chosen_sets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var ta := 0 if str(a.get("_tier", "easy")) == "easy" else 1
-			var tb := 0 if str(b.get("_tier", "easy")) == "easy" else 1
-			return ta < tb
-		)
-		for s in chosen_sets:
-			(s as Dictionary).erase("_tier")
+			var plan := _build_special_plan(lid, chosen_sets.size(), is_breather, mech_counts, consec_normal, rng)
+			var compact_w0 := (int(plan["rescue"]) + (plan["capsules"] as Array).size()) >= 1
+			var waves := _assign_waves(chosen_sets, compact_w0)
+			var cap_sp: Array = plan["capsules"]
+			var caps_cfg := _assign_capsules(chosen_sets, waves, cap_sp, rng)
+			var cap_blocked := {}
+			for cc in caps_cfg:
+				for cw in (cc as Dictionary)["words"]:
+					cap_blocked[str(cw)] = true
+			var modifiers := _assign_modifiers(chosen_sets, mods_plan, rng)
+			for bk in cap_blocked.keys():
+				modifiers.erase(bk)
+			# Avoid frozen/locked modifiers on capsule sets so capsule words remain accessible
+			if not caps_cfg.is_empty():
+				for s in chosen_sets:
+					var sd := s as Dictionary
+					if not (sd.get("_cap_words", {}) as Dictionary).is_empty():
+						for w in sd["words"]:
+							var m_entry: Variant = modifiers.get(str(w), null)
+							if m_entry is Dictionary and str((m_entry as Dictionary).get("kind", "")) in ["frozen", "locked"]:
+								modifiers.erase(str(w))
 
-		var waves := _assign_waves(chosen_sets)
-		var cap_sp := _capsule_specs(lid, is_breather, n_cats)
-		var caps_cfg := _assign_capsules(chosen_sets, waves, cap_sp, rng)
-		var cap_blocked := {}
-		for cc in caps_cfg:
-			for cw in (cc as Dictionary)["words"]:
-				cap_blocked[str(cw)] = true
-		var modifiers := _assign_modifiers(chosen_sets, mods_plan, rng)
-		for bk in cap_blocked.keys():
-			modifiers.erase(bk)
-		var cl_prof := _chain_lock_profile(lid, is_breather, n_cats)
-		_assign_chain_locks(chosen_sets, waves, modifiers, lid, int(cl_prof["locks"]), int(cl_prof["max_c"]), rng)
-		for s in chosen_sets:
-			(s as Dictionary).erase("_cap_words")
+			_assign_chain_locks(chosen_sets, waves, modifiers, lid, int(plan["locks"]), int(plan["max_c"]), rng)
+			for s in chosen_sets:
+				(s as Dictionary).erase("_cap_words")
 
-		var rescue_cfg := _rescue_profile(lid, is_breather, n_cats)
-		var min_moves := n_cats * 3
-		var total_moves := min_moves + extra + int(cl_prof["extra"])
+			var rescue_cfg := {"enabled": false, "targets": []}
+			if int(plan["rescue"]) > 0:
+				rescue_cfg = {"enabled": true, "targets": [{"id": "rescue_1", "required_categories": int(plan["rescue_req"]), "mascot_id": ""}]}
+			var min_moves := n_cats * 3
+			var total_moves := min_moves + extra + int(plan["extra"])
 
-		var lvl_obj := {
-			"id": lid,
-			"name": "Level %d" % lid,
-			"moves": total_moves,
-			"goal": n_cats,
-			"streak_required": 5,
-			"streak_bonus": 1,
-			"spend_move_on_invalid": true,
-			"coin_reward": 50 + mini(lid / 100, 10) * 5,
-			"seed": 2000 + lid,
-			"tutorial_id": tut_id,
-			"lesson": "",
-			"mechanic_intro": mech_intro,
-			"hint_charges": 2,
-			"sets": chosen_sets,
-			"waves": waves,
-			"modifiers": modifiers,
-			"rescue": rescue_cfg,
-		}
-		if not caps_cfg.is_empty():
-			lvl_obj["capsules"] = caps_cfg
+			lvl_obj = {
+				"id": lid,
+				"name": "Level %d" % lid,
+				"moves": total_moves,
+				"goal": n_cats,
+				"streak_required": 5,
+				"streak_bonus": 1,
+				"spend_move_on_invalid": true,
+				"coin_reward": 50 + mini(lid / 100, 10) * 5,
+				"seed": 2000 + lid,
+				"tutorial_id": tut_id,
+				"lesson": "",
+				"mechanic_intro": mech_intro,
+				"hint_charges": 2,
+				"sets": chosen_sets,
+				"waves": waves,
+				"modifiers": modifiers,
+				"rescue": rescue_cfg,
+			}
+			if not caps_cfg.is_empty():
+				lvl_obj["capsules"] = caps_cfg
 
-		var sres := LevelSolver.validate_level(lvl_obj)
-		if not bool(sres["ok"]):
-			push_error("Solver rejected L%d: %s" % [lid, str(sres["errors"])])
-			solver_fails += 1
+			sres = LevelSolver.validate_level(lvl_obj)
+			if not bool(sres["ok"]):
+				# Soften blockers cleanly and re-validate before failing
+				for mk in modifiers.keys():
+					var md := modifiers[mk] as Dictionary
+					if str(md.get("kind", "")) in ["frozen", "locked"]:
+						modifiers.erase(mk)
+					elif str(md.get("kind", "")) == "chain_lock":
+						md["chain_lock_count"] = 1
+				if lvl_obj.has("capsules"):
+					for cp in lvl_obj["capsules"]:
+						(cp as Dictionary)["required_categories"] = 1
+				sres = LevelSolver.validate_level(lvl_obj)
+			if not bool(sres["ok"]):
+				push_error("Solver rejected L%d: %s" % [lid, str(sres["errors"])])
+				solver_fails += 1
+
 		levels.append(lvl_obj)
+
+		# Record exact audit row & update live frequency balance counters
+		var mods_d: Dictionary = lvl_obj.get("modifiers", {})
+		var cl_cnt := 0
+		for mk in mods_d.keys():
+			if str((mods_d[mk] as Dictionary).get("kind", "")) == "chain_lock":
+				cl_cnt += 1
+		var res_d: Dictionary = lvl_obj.get("rescue", {})
+		var res_cnt := (res_d.get("targets", []) as Array).size() if bool(res_d.get("enabled", false)) else 0
+		var caps_a: Array = lvl_obj.get("capsules", [])
+		var cap_cnt := caps_a.size()
+		var hid_cnt := 0
+		for cp in caps_a:
+			hid_cnt += ((cp as Dictionary).get("words", []) as Array).size()
+		var vis_cnt := 0
+		for wv in lvl_obj.get("waves", []):
+			vis_cnt += ((wv as Dictionary).get("words", []) as Array).size()
+		var tot_spec := cl_cnt + res_cnt + cap_cnt
+		var n_distinct := (1 if cl_cnt > 0 else 0) + (1 if res_cnt > 0 else 0) + (1 if cap_cnt > 0 else 0)
+
+		if cl_cnt > 0:
+			mech_counts["L"] = int(mech_counts["L"]) + 1
+			totals_summary["chain_levels"] = int(totals_summary["chain_levels"]) + 1
+			if int(first_app["L"]) < 0:
+				first_app["L"] = lid
+		if res_cnt > 0:
+			mech_counts["R"] = int(mech_counts["R"]) + 1
+			totals_summary["rescue_levels"] = int(totals_summary["rescue_levels"]) + 1
+			if int(first_app["R"]) < 0:
+				first_app["R"] = lid
+		if cap_cnt > 0:
+			mech_counts["C"] = int(mech_counts["C"]) + 1
+			totals_summary["capsule_levels"] = int(totals_summary["capsule_levels"]) + 1
+			if int(first_app["C"]) < 0:
+				first_app["C"] = lid
+
+		if n_distinct == 1:
+			totals_summary["single_feature_levels"] = int(totals_summary["single_feature_levels"]) + 1
+		elif n_distinct == 2:
+			totals_summary["double_feature_levels"] = int(totals_summary["double_feature_levels"]) + 1
+		elif n_distinct >= 3:
+			totals_summary["triple_feature_levels"] = int(totals_summary["triple_feature_levels"]) + 1
+		totals_summary["max_special_per_level"] = maxi(int(totals_summary["max_special_per_level"]), tot_spec)
+
+		if lid >= 3:
+			if tot_spec == 0:
+				consec_normal += 1
+				max_consec_normal = maxi(max_consec_normal, consec_normal)
+			else:
+				consec_normal = 0
+
+		audit_rows.append({
+			"level_number": lid,
+			"categories": int(lvl_obj["goal"]),
+			"visible_word_objects": vis_cnt,
+			"chain_lock_count": cl_cnt,
+			"animal_rescue_count": res_cnt,
+			"mystery_capsule_count": cap_cnt,
+			"total_special_objects": tot_spec,
+			"hidden_word_count": hid_cnt,
+			"move_allowance": int(lvl_obj["moves"]),
+			"solver_result": "PASS" if bool(sres.get("ok", false)) else "FAIL",
+		})
+
+	totals_summary["max_consec_normal_from_l3"] = max_consec_normal
+	totals_summary["first_chain_lock_level"] = first_app["L"]
+	totals_summary["first_animal_rescue_level"] = first_app["R"]
+	totals_summary["first_mystery_capsule_level"] = first_app["C"]
 
 	if solver_fails > 0:
 		push_error("REBALANCE ABORTED: %d levels failed solver validation" % solver_fails)
@@ -965,5 +1152,24 @@ func _run() -> void:
 	var fa := FileAccess.open(out_abs, FileAccess.WRITE)
 	fa.store_string(JSON.stringify({"version": 2, "levels": levels}))
 	fa.close()
-	print("REBALANCED_OK levels=%d solver_fails=%d -> %s" % [levels.size(), solver_fails, out_abs])
+
+	var csv_abs := ProjectSettings.globalize_path(AUDIT_CSV_OUT)
+	DirAccess.make_dir_recursive_absolute(csv_abs.get_base_dir())
+	var fcsv := FileAccess.open(csv_abs, FileAccess.WRITE)
+	fcsv.store_line("level_number,categories,visible_word_objects,chain_lock_count,animal_rescue_count,mystery_capsule_count,total_special_objects,hidden_word_count,move_allowance,solver_result")
+	for row_v in audit_rows:
+		var r := row_v as Dictionary
+		fcsv.store_line("%d,%d,%d,%d,%d,%d,%d,%d,%d,%s" % [
+			int(r["level_number"]), int(r["categories"]), int(r["visible_word_objects"]),
+			int(r["chain_lock_count"]), int(r["animal_rescue_count"]), int(r["mystery_capsule_count"]),
+			int(r["total_special_objects"]), int(r["hidden_word_count"]), int(r["move_allowance"]), str(r["solver_result"])
+		])
+	fcsv.close()
+
+	var json_abs := ProjectSettings.globalize_path(AUDIT_JSON_OUT)
+	var fj := FileAccess.open(json_abs, FileAccess.WRITE)
+	fj.store_string(JSON.stringify({"summary": totals_summary, "levels": audit_rows}, "\t"))
+	fj.close()
+
+	print("REBALANCED_OK levels=%d solver_fails=%d summary=%s" % [levels.size(), solver_fails, JSON.stringify(totals_summary)])
 	quit(0)

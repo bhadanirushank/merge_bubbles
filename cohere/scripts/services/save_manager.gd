@@ -22,11 +22,13 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"link": 0,
 			"lightbulb": 0,
 			"compass": 0,
+			"hammer": 0,
 		},
 		"unlocked_boosters": {
 			"link": false,
 			"lightbulb": false,
 			"compass": false,
+			"hammer": false,
 		},
 		"tutorials_seen": {},
 		"unlocked_themes": [ThemeCatalog.DEFAULT_THEME_ID],
@@ -127,13 +129,18 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 
 	var raw_boosters: Variant = raw.get("boosters", {})
 	if raw_boosters is Dictionary:
-		for k in ["link", "lightbulb", "compass"]:
+		for k in ["link", "lightbulb", "compass", "hammer"]:
 			out["boosters"][k] = maxi(int((raw_boosters as Dictionary).get(k, 0)), 0)
 
 	var raw_unlocked: Variant = raw.get("unlocked_boosters", {})
 	if raw_unlocked is Dictionary:
-		for k in ["link", "lightbulb", "compass"]:
+		for k in ["link", "lightbulb", "compass", "hammer"]:
 			out["unlocked_boosters"][k] = bool((raw_unlocked as Dictionary).get(k, false))
+		# Migrate existing saves that passed Level 8 before Hammer existed without disturbing fresh saves
+		if not (raw_unlocked as Dictionary).has("hammer") and out["completed_levels"].size() >= 8:
+			out["unlocked_boosters"]["hammer"] = true
+			if int(out["boosters"].get("hammer", 0)) == 0:
+				out["boosters"]["hammer"] = 1
 
 	if raw.get("tutorials_seen") is Dictionary:
 		out["tutorials_seen"] = (raw["tutorials_seen"] as Dictionary).duplicate(true)

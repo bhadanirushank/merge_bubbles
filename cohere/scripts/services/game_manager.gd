@@ -18,6 +18,7 @@ const REWARD_MILESTONES := [
 	{"level_num": 2, "booster": "link", "amount": 1, "label": "Link"},
 	{"level_num": 4, "booster": "lightbulb", "amount": 1, "label": "Lightbulb"},
 	{"level_num": 7, "booster": "compass", "amount": 1, "label": "Compass"},
+	{"level_num": 8, "booster": "hammer", "amount": 1, "label": "Magic Hammer"},
 ]
 
 var state: Dictionary = {}

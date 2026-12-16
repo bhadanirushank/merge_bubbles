@@ -10,12 +10,14 @@ extends Control
 signal settings_pressed
 signal coins_pressed
 signal booster_pressed(kind: String)
+signal hammer_cancel_pressed
 
 const HUD_SHADER := preload("res://shaders/hud_compass_ui.gdshader")
 const TEX_MOVES_ARROWS := "res://assets/textures/ui_hud/ui_moves_arrows.png"
 const TEX_BOOSTER_LINK := "res://assets/textures/ui_hud/ui_booster_link.png"
 const TEX_BOOSTER_HINT := "res://assets/textures/ui_hud/ui_booster_hint.png"
 const TEX_BOOSTER_SHUFFLE := "res://assets/textures/ui_hud/ui_booster_shuffle.png"
+const TEX_BOOSTER_HAMMER := "res://assets/textures/ui_hud/ui_booster_hammer.png"
 const TEX_STREAK_ON := "res://assets/textures/ui_hud/ui_streak_gem_on.png"
 const TEX_STREAK_OFF := "res://assets/textures/ui_hud/ui_streak_gem_off.png"
 const TEX_COIN := "res://assets/textures/ui_home/ui_coin_medallion.png"
@@ -61,6 +63,10 @@ var _last_streak: int = -1
 var _tutorial_card: PanelContainer
 var _tut_heading_lbl: Label
 var _tutorial_lbl: Label
+var _hammer_banner_card: PanelContainer
+var _hammer_prompt_lbl: Label
+var _hammer_cancel_btn: Button
+var _hammer_banner_tween: Tween
 var _rescue_bar_center: CenterContainer
 var _rescue_pill: PanelContainer
 var _rescue_icon: TextureRect
@@ -169,6 +175,12 @@ func apply_kingdom_theme() -> void:
 
 	if _tutorial_card != null:
 		_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["modal_mid"], kp["modal_border"], 22, 2, 6))
+	if _hammer_banner_card != null:
+		_hammer_banner_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], gold_c, 20, 2, 6))
+	if _hammer_prompt_lbl != null:
+		_hammer_prompt_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
+	if _hammer_cancel_btn != null:
+		UITheme.style_button(_hammer_cancel_btn, "coral", 14, 13)
 	if _rescue_pill != null:
 		_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], gold_c, 16, 2, 4))
 	if _rescue_lbl != null:
@@ -239,32 +251,43 @@ func _apply_responsive_sizes() -> void:
 		_streak_pill.custom_minimum_size = Vector2(right_w, 28.0 if is_tablet else 26.0)
 	if _tutorial_card != null:
 		_tutorial_card.custom_minimum_size.x = clampf(vis.x * 0.84, 290.0, 480.0)
+	if _hammer_banner_card != null:
+		_hammer_banner_card.custom_minimum_size.x = clampf(vis.x * 0.86, 300.0, 460.0)
 
-	# Compact bottom toolbar with 4 evenly balanced controls
+	# Compact bottom toolbar with 5 evenly balanced controls (Settings + 4 Boosters)
 	var m := UITheme.get_safe_margins(get_viewport())
 	var dock_h: float = (102.0 if is_tablet else (82.0 if is_narrow else 88.0)) + float(m["bottom"])
 	if _dock_panel != null:
 		_dock_panel.custom_minimum_size.y = dock_h
-	var gear_sz: float = 64.0 if is_tablet else (56.0 if is_narrow else 60.0)
+	var dock_pad_node := _dock_panel.get_child(1) as MarginContainer if _dock_panel != null and _dock_panel.get_child_count() > 1 else null
+	if dock_pad_node != null:
+		var side_pad := 10 if is_narrow else (20 if is_tablet else 14)
+		dock_pad_node.add_theme_constant_override("margin_left", side_pad)
+		dock_pad_node.add_theme_constant_override("margin_right", side_pad)
+	if _dock_row != null:
+		_dock_row.add_theme_constant_override("separation", 4 if is_narrow else (10 if is_tablet else 6))
+	var gear_sz: float = 66.0 if is_tablet else (50.0 if is_narrow else 58.0)
 	if _gear_btn != null:
 		_gear_btn.custom_minimum_size = Vector2(gear_sz, gear_sz)
-	var b_w: float = 98.0 if is_tablet else (72.0 if is_narrow else 84.0)
-	var b_h: float = 68.0 if is_tablet else (58.0 if is_narrow else 64.0)
-	var ic_sz: float = 42.0 if is_tablet else (34.0 if is_narrow else 38.0)
+	var b_w: float = 96.0 if is_tablet else (58.0 if is_narrow else 78.0)
+	var b_h: float = 68.0 if is_tablet else (56.0 if is_narrow else 64.0)
+	var ic_sz: float = 42.0 if is_tablet else (32.0 if is_narrow else 38.0)
 	for kind in _booster_btns.keys():
 		var btn := _booster_btns[kind] as Button
 		if btn != null:
 			btn.custom_minimum_size = Vector2(b_w, b_h)
+			btn.size = Vector2(b_w, b_h)
 		var slot := btn.get_parent() as Control if btn != null else null
 		if slot != null:
-			slot.custom_minimum_size = Vector2(b_w + 6.0, b_h + 6.0)
+			slot.custom_minimum_size = Vector2(b_w + 5.0, b_h + 6.0)
+			slot.size = Vector2(b_w + 5.0, b_h + 6.0)
 		var lock_ic := _booster_locks.get(kind) as Control
 		if lock_ic != null:
 			lock_ic.position = Vector2(b_w - 14.0, -3.0)
 		var bp := _booster_badge_pills.get(kind) as Control
 		if bp != null:
-			bp.position = Vector2(b_w - 38.0, b_h - 19.0)
-			bp.custom_minimum_size = Vector2(44.0, 20.0)
+			bp.position = Vector2(b_w - 36.0, b_h - 19.0)
+			bp.custom_minimum_size = Vector2(40.0 if is_narrow else 44.0, 20.0)
 		var ic := _booster_icons.get(kind) as Control
 		if ic != null:
 			ic.custom_minimum_size = Vector2(ic_sz, ic_sz)
@@ -429,7 +452,7 @@ func update_economy() -> void:
 	var elem_c: Color = kp.get("pill_border", UITheme.COL_AQUA_GLASS)
 	var fill_c: Color = kp.get("fill_bg", Color("#2CE5AC"))
 
-	for kind in ["link", "lightbulb", "compass"]:
+	for kind in ["link", "lightbulb", "compass", "hammer"]:
 		var unlocked: bool = gm.call("is_booster_unlocked", kind)
 		var charges: int = int(gm.call("get_booster_charges", kind))
 		var affordable: bool = unlocked and (charges > 0 or coins >= b_cost)
@@ -813,6 +836,40 @@ func _build_ui() -> void:
 	_tutorial_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tut_col.add_child(_tutorial_lbl)
 
+	# Magic Hammer Targeting Prompt Banner (shown only during active Hammer selection)
+	var ham_center := CenterContainer.new()
+	ham_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_vbox.add_child(ham_center)
+
+	_hammer_banner_card = PanelContainer.new()
+	_hammer_banner_card.name = "HammerTargetingBanner"
+	_hammer_banner_card.visible = false
+	_hammer_banner_card.custom_minimum_size = Vector2(316, 48)
+	_hammer_banner_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hammer_banner_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PEARL_GOLD, 20, 2, 6))
+	ham_center.add_child(_hammer_banner_card)
+
+	var ham_pad := MarginContainer.new()
+	ham_pad.add_theme_constant_override("margin_left", 12)
+	ham_pad.add_theme_constant_override("margin_right", 10)
+	ham_pad.add_theme_constant_override("margin_top", 7)
+	ham_pad.add_theme_constant_override("margin_bottom", 7)
+	_hammer_banner_card.add_child(ham_pad)
+
+	var ham_row := HBoxContainer.new()
+	ham_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ham_row.add_theme_constant_override("separation", 10)
+	ham_pad.add_child(ham_row)
+	ham_row.add_child(UITheme.make_icon(TEX_BOOSTER_HAMMER, Vector2(28, 28)))
+	_hammer_prompt_lbl = UITheme.make_label(tr("Tap a word to destroy it."), 15, Color.WHITE, 2, HORIZONTAL_ALIGNMENT_LEFT)
+	_hammer_prompt_lbl.name = "HammerPromptLabel"
+	_hammer_prompt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ham_row.add_child(_hammer_prompt_lbl)
+	_hammer_cancel_btn = UITheme.make_button(tr("Cancel"), "coral", Vector2(78, 34), 13, 14)
+	_hammer_cancel_btn.name = "HammerCancelButton"
+	_hammer_cancel_btn.pressed.connect(func() -> void: hammer_cancel_pressed.emit())
+	ham_row.add_child(_hammer_cancel_btn)
+
 	# Board spacer
 	var mid_spacer := Control.new()
 	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -861,11 +918,12 @@ func _build_ui() -> void:
 	_gear_btn.add_child(gc)
 	gc.add_child(UITheme.make_icon(TEX_GEAR, Vector2(40, 40)))
 
-	# Slots 2-4: Swap/Link | Hint/Lightbulb | Shuffle/Compass — large 3D medallions with integrated price/qty pills
+	# Slots 2-5: Link | Hint | Compass | Magic Hammer — large 3D medallions with integrated price/qty pills
 	var boosters := [
 		{"kind": "link", "icon": TEX_BOOSTER_LINK},
 		{"kind": "lightbulb", "icon": TEX_BOOSTER_HINT},
 		{"kind": "compass", "icon": TEX_BOOSTER_SHUFFLE},
+		{"kind": "hammer", "icon": TEX_BOOSTER_HAMMER},
 	]
 	for b in boosters:
 		var kind: String = str(b["kind"])
@@ -926,3 +984,24 @@ func _build_ui() -> void:
 		_booster_badges[kind] = badge
 		_booster_badge_pills[kind] = badge_pill
 		_booster_locks[kind] = lock_ic
+
+
+func set_hammer_targeting(active: bool) -> void:
+	if _hammer_banner_card == null:
+		return
+	if _hammer_banner_tween != null and _hammer_banner_tween.is_valid():
+		_hammer_banner_tween.kill()
+	if not active:
+		_hammer_banner_card.visible = false
+		return
+	if _hammer_prompt_lbl != null:
+		_hammer_prompt_lbl.text = tr("Tap a word to destroy it.")
+	if _hammer_cancel_btn != null:
+		_hammer_cancel_btn.text = tr("Cancel")
+	_hammer_banner_card.visible = true
+	_hammer_banner_card.modulate.a = 0.0
+	_hammer_banner_card.scale = Vector2(0.92, 0.92)
+	_hammer_banner_card.pivot_offset = _hammer_banner_card.size * 0.5
+	_hammer_banner_tween = create_tween().set_parallel(true)
+	_hammer_banner_tween.tween_property(_hammer_banner_card, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hammer_banner_tween.tween_property(_hammer_banner_card, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

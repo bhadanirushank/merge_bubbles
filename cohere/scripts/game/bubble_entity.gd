@@ -50,6 +50,7 @@ var _category_title_label: Label
 var _lock_icon: Sprite2D
 var _chain_overlay: ChainLockOverlay
 var _tut_ring: Node2D
+var _hammer_ring: _HammerHighlightNode
 
 var _state_tween: Tween
 var _punch_tween: Tween
@@ -316,6 +317,30 @@ func set_hint_pulse(active: bool) -> void:
 	_mat.set_shader_parameter("hint_pulse", 1.0 if active else 0.0)
 
 
+func set_hammer_target_state(targeting_active: bool, eligible: bool) -> void:
+	_ensure_visuals()
+	if not targeting_active:
+		modulate = Color.WHITE
+		if _hammer_ring != null:
+			_hammer_ring.visible = false
+		if _mat != null and not is_dragging:
+			_mat.set_shader_parameter("select_glow", 0.0)
+		return
+	if eligible:
+		modulate = Color.WHITE
+		if _hammer_ring != null:
+			_hammer_ring.configure(radius)
+			_hammer_ring.visible = true
+		if _mat != null and not is_dragging:
+			_mat.set_shader_parameter("select_glow", 0.58)
+	else:
+		modulate = Color(0.68, 0.70, 0.78, 0.88)
+		if _hammer_ring != null:
+			_hammer_ring.visible = false
+		if _mat != null and not is_dragging:
+			_mat.set_shader_parameter("select_glow", 0.0)
+
+
 func play_merge_punch() -> void:
 	if _visual_root == null:
 		return
@@ -573,6 +598,13 @@ func _ensure_visuals() -> void:
 		_chain_overlay.visible = false
 		_visual_root.add_child(_chain_overlay)
 
+	if _hammer_ring == null:
+		_hammer_ring = _HammerHighlightNode.new()
+		_hammer_ring.name = "HammerTargetOutline"
+		_hammer_ring.visible = false
+		_hammer_ring.z_index = 9
+		_visual_root.add_child(_hammer_ring)
+
 
 func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> void:
 	_base_radius = base_r
@@ -615,6 +647,9 @@ func _apply_surface_geometry(prev_r: float, smooth_growth: bool) -> void:
 
 	if _chain_overlay != null:
 		_chain_overlay.configure(radius, chain_lock_count, active_kingdom_id)
+
+	if _hammer_ring != null:
+		_hammer_ring.configure(radius)
 
 	if smooth_growth and prev_r > 1.0 and absf(radius - prev_r) > 0.5 and _visual_root != null:
 		_kill_tween(_punch_tween)
@@ -1178,3 +1213,24 @@ func _get_shader_float(param_name: String, fallback: float) -> float:
 		return fallback
 	var v: Variant = _mat.get_shader_parameter(param_name)
 	return float(v) if v != null else fallback
+
+
+class _HammerHighlightNode extends Node2D:
+	var _ring_radius: float = 48.0
+	var _phase: float = 0.0
+
+	func configure(r: float) -> void:
+		_ring_radius = maxf(r, 20.0)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not visible:
+			return
+		_phase += delta * 5.2
+		queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.5 + 0.5 * sin(_phase)
+		var r_outer: float = _ring_radius * (1.03 + 0.05 * pulse)
+		draw_arc(Vector2.ZERO, r_outer, 0.0, TAU, 44, Color(1.0, 0.85, 0.25, 0.28 + 0.22 * pulse), 7.5, true)
+		draw_arc(Vector2.ZERO, r_outer - 1.5, 0.0, TAU, 44, Color(1.0, 0.94, 0.55, 0.86 + 0.14 * pulse), 3.0, true)

@@ -1164,10 +1164,11 @@ func show_shop_modal() -> void:
 		{"kind": "link", "name": "Link Booster x1", "icon": "res://assets/textures/icon_link.png"},
 		{"kind": "lightbulb", "name": "Lightbulb Hint x1", "icon": "res://assets/textures/icon_lightbulb.png"},
 		{"kind": "compass", "name": "Compass Booster x1", "icon": "res://assets/textures/icon_compass.png"},
+		{"kind": "hammer", "name": "Magic Hammer x1", "icon": "res://assets/textures/ui_hud/ui_booster_hammer.png"},
 	]
 	for item in items:
 		var k: String = str(item["kind"])
-		var btn := UITheme.make_button("", "blue", Vector2(288, 54), 15, 22)
+		var btn := UITheme.make_button("", "blue", Vector2(288, 48), 15, 20)
 		btn.disabled = coins < 1200
 		var row_i := HBoxContainer.new()
 		row_i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1592,7 +1593,7 @@ func show_reward_unlock_modal(unlocked: Dictionary, on_claim: Callable) -> void:
 	if _prevent_duplicate_open("reward_unlock"):
 		return
 	var b_kind: String = str(unlocked.get("booster", "link"))
-	var icon_path := "res://assets/textures/icon_%s.png" % b_kind
+	var icon_path := "res://assets/textures/ui_hud/ui_booster_hammer.png" if b_kind == "hammer" else ("res://assets/textures/icon_%s.png" % b_kind)
 	var dlg := _push_card("REWARD", 356.0, false, Callable(), "reward_unlock")
 	var body: VBoxContainer = dlg["body"]
 
@@ -1945,11 +1946,11 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 		bst_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		bst_row.add_theme_constant_override("separation", 8)
 		vb.add_child(bst_row)
-		for bk in ["link", "lightbulb", "compass"]:
+		for bk in ["link", "lightbulb", "compass", "hammer"]:
 			var unl := bool(gm.call("is_booster_unlocked", bk))
 			var chg := int(gm.call("get_booster_charges", bk))
 			var bpill := PanelContainer.new()
-			bpill.custom_minimum_size = Vector2(88, 30)
+			bpill.custom_minimum_size = Vector2(72, 30)
 			bpill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#123952") if unl else Color("#1D2430"), Color("#4CE4DC") if unl else Color("#53617A"), 12, 1))
 			bst_row.add_child(bpill)
 			var bl := UITheme.make_label("%s %s" % [bk.capitalize(), ("x%d" % chg) if unl else "Locked"], 10, Color.WHITE if unl else Color("#8D99AE"), 0)

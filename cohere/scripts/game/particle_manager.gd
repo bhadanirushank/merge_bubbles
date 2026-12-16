@@ -1101,3 +1101,66 @@ class _CloudPuffNode extends Node2D:
 		draw_circle(Vector2.ZERO, r, Color(_tint.r, _tint.g, _tint.b, a * 0.68))
 		draw_circle(Vector2(-r * 0.34, -r * 0.14), r * 0.64, Color(1.0, 0.99, 0.97, a * 0.58))
 		draw_circle(Vector2(r * 0.32, -r * 0.08), r * 0.58, Color(1.0, 0.96, 0.82, a * 0.52))
+
+
+func spawn_hammer_impact(origin: Vector2, obj_radius: float = 60.0, kingdom: String = "ocean") -> void:
+	var flash := _HammerImpactFlashNode.new()
+	flash.configure(origin, maxf(obj_radius * 1.48, 72.0), kingdom)
+	add_child(flash)
+
+	match kingdom:
+		"fire":
+			spawn_stone_shatter(origin, obj_radius)
+		"ice":
+			spawn_ice_shatter(origin, obj_radius)
+		"heaven":
+			spawn_cloud_dissolve(origin, obj_radius)
+			spawn_sparkle_burst(origin, Color("#FFE478"), 18)
+		_:
+			spawn_pearl_shatter(origin, obj_radius)
+			spawn_bubble_fountain(origin, 18)
+
+	# Golden-turquoise arcane mallet burst stars layered over kingdom shatter
+	spawn_sparkle_burst(origin, Color(1.0, 0.90, 0.44), 14)
+
+
+class _HammerImpactFlashNode extends Node2D:
+	var _rad := 80.0
+	var _life := 0.0
+	var _max_life := 0.28
+	var _ring_col := Color("#4CEEF0")
+
+	func configure(pos: Vector2, rad: float, kingdom: String) -> void:
+		position = pos
+		_rad = rad
+		match kingdom:
+			"fire":
+				_ring_col = Color("#FFAA3B")
+			"ice":
+				_ring_col = Color("#8CEFFF")
+			"heaven":
+				_ring_col = Color("#FFE680")
+			_:
+				_ring_col = Color("#54F0EE")
+		z_index = 18
+
+	func _process(delta: float) -> void:
+		_life += delta
+		if _life >= _max_life:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t: float = clampf(_life / _max_life, 0.0, 1.0)
+		var a: float = pow(1.0 - t, 1.7)
+		var r: float = _rad * (0.42 + 0.86 * t)
+		# Outer turquoise/kingdom shockwave + brilliant golden-white core flash
+		draw_arc(Vector2.ZERO, r * 1.15, 0.0, TAU, 40, Color(_ring_col.r, _ring_col.g, _ring_col.b, a * 0.85), lerpf(7.0, 1.5, t), true)
+		draw_circle(Vector2.ZERO, r * 0.72, Color(1.0, 0.92, 0.56, a * 0.48))
+		draw_circle(Vector2.ZERO, r * 0.36, Color(1.0, 0.99, 0.92, a * 0.88))
+		for k in 8:
+			var ang := (TAU / 8.0) * float(k) + 0.18
+			var p1 := Vector2(cos(ang), sin(ang)) * (r * 0.24)
+			var p2 := Vector2(cos(ang), sin(ang)) * (r * (1.28 if k % 2 == 0 else 0.92))
+			draw_line(p1, p2, Color(1.0, 0.95, 0.74, a * 0.90), lerpf(4.2, 1.2, t), true)

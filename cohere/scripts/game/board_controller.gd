@@ -23,6 +23,10 @@ signal rescue_merge_rejected(remaining: int)
 signal capsule_countdown_stepped(capsule_id: String, remaining: int, required: int)
 signal capsule_opened(capsule_id: String, word_count: int)
 signal capsule_merge_rejected(remaining: int)
+signal hammer_targeting_changed(active: bool)
+signal hammer_target_confirmed(bubble_id: int)
+signal hammer_target_rejected(reason: String)
+signal hammer_strike_finished(bubble_id: int)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -72,6 +76,8 @@ var _settle_timer: float = 0.0
 var _active_cat_anims: int = 0
 var _active_rescue_anims: int = 0
 var _active_capsule_anims: int = 0
+var _hammer_targeting: bool = false
+var _hammer_anim_busy: bool = false
 var debug_physics_draw: bool = false
 var _debug_contacts: Array[Dictionary] = []
 var _contact_gates: Dictionary = {}
@@ -91,6 +97,8 @@ func lock_input(locked: bool) -> void:
 	_input_locked = locked
 	if locked:
 		cancel_active_drag(false)
+		if _hammer_targeting:
+			cancel_hammer_targeting(true)
 
 
 func configure_bounds(rect: Rect2) -> void:
@@ -130,6 +138,11 @@ func start_level(index: int) -> void:
 	_is_board_settled = false
 	_settle_timer = 0.0
 	_active_cat_anims = 0
+	_hammer_anim_busy = false
+	cancel_hammer_targeting(true)
+	for vfx_n in get_children():
+		if vfx_n is MagicHammerVFX:
+			vfx_n.queue_free()
 	_contact_gates.clear()
 	var am_rst := get_node_or_null("/root/AudioManager")
 	if am_rst != null:
@@ -241,7 +254,7 @@ func is_board_settled() -> bool:
 
 
 func has_active_animations() -> bool:
-	if drag_session != null or _dragging_rescue != null or _dragging_capsule != null or not _returning_slots.is_empty() or _active_cat_anims > 0 or _active_rescue_anims > 0 or _active_capsule_anims > 0:
+	if drag_session != null or _dragging_rescue != null or _dragging_capsule != null or not _returning_slots.is_empty() or _active_cat_anims > 0 or _active_rescue_anims > 0 or _active_capsule_anims > 0 or _hammer_anim_busy:
 		return true
 	for id in _entities.keys():
 		var ent: BubbleEntity = _entities[id]
@@ -317,9 +330,165 @@ func select_best_tutorial_pair() -> Dictionary:
 	}
 
 
-func execute_booster_link() -> bool:
-	if _input_locked or str(board.get("status", "")) != "playing":
+func is_hammer_targeting() -> bool:
+	return _hammer_targeting
+
+
+func enter_hammer_targeting() -> bool:
+	if _input_locked or _hammer_anim_busy or str(board.get("status", "")) != "playing":
 		return false
+	if not MergeRuleEngine.has_eligible_hammer_target(board):
+		return false
+	cancel_active_drag(true)
+	_clear_hints()
+	_hammer_targeting = true
+	_refresh_hammer_highlights()
+	hammer_targeting_changed.emit(true)
+	return true
+
+
+func cancel_hammer_targeting(emit_sig: bool = true) -> void:
+	var was_on := _hammer_targeting
+	_hammer_targeting = false
+	_refresh_hammer_highlights()
+	if was_on and emit_sig:
+		hammer_targeting_changed.emit(false)
+
+
+func _refresh_hammer_highlights() -> void:
+	var eligible_map: Dictionary = {}
+	if _hammer_targeting and not board.is_empty():
+		for bid in MergeRuleEngine.find_eligible_hammer_ids(board):
+			eligible_map[int(bid)] = true
+	for id in _entities.keys():
+		var ent: BubbleEntity = _entities[id]
+		if is_instance_valid(ent):
+			ent.set_hammer_target_state(_hammer_targeting, eligible_map.has(int(id)))
+	for tid in _rescue_entities.keys():
+		var rent: RescueBubbleEntity = _rescue_entities[tid]
+		if is_instance_valid(rent):
+			rent.set_hammer_dim(_hammer_targeting)
+	for cid in _capsule_entities.keys():
+		var cent: MysteryCapsuleEntity = _capsule_entities[cid]
+		if is_instance_valid(cent):
+			cent.set_hammer_dim(_hammer_targeting)
+
+
+func _handle_hammer_tap(screen_pos: Vector2) -> void:
+	if not _hammer_targeting or _input_locked or _hammer_anim_busy:
+		return
+	var local_pos: Vector2 = to_local(screen_pos)
+	var hit: BubbleEntity = _pick_topmost(local_pos)
+	var hit_rescue: RescueBubbleEntity = _pick_topmost_rescue(local_pos)
+	var hit_capsule: MysteryCapsuleEntity = _pick_topmost_capsule(local_pos)
+	var word_score: float = (hit.position.distance_to(local_pos) - float(hit.z_index) * 10.0) if hit != null else 1e9
+	var rescue_score: float = (hit_rescue.position.distance_to(local_pos) - float(hit_rescue.z_index) * 10.0) if hit_rescue != null else 1e9
+	var capsule_score: float = (hit_capsule.position.distance_to(local_pos) - float(hit_capsule.z_index) * 10.0) if hit_capsule != null else 1e9
+
+	if hit_capsule != null and capsule_score < word_score and capsule_score <= rescue_score:
+		hit_capsule.play_rejected_shake()
+		var am_cr := get_node_or_null("/root/AudioManager")
+		if am_cr != null:
+			am_cr.call("play_ui", "ui_disabled")
+		hammer_target_rejected.emit("Mystery Capsules cannot be destroyed by the Hammer!")
+		return
+	if hit_rescue != null and (hit == null or rescue_score < word_score):
+		hit_rescue.play_rejected_shake()
+		var am_rr := get_node_or_null("/root/AudioManager")
+		if am_rr != null:
+			am_rr.call("play_ui", "ui_disabled")
+		hammer_target_rejected.emit("Animal Rescue prisons cannot be targeted directly!")
+		return
+	if hit == null:
+		return
+
+	var bdata := _find_bubble_data(hit.bubble_id)
+	if not bdata.is_empty() and MergeRuleEngine.is_hammer_eligible_bubble(board, bdata):
+		execute_booster_hammer(hit.bubble_id)
+		return
+
+	hit.play_error_flash()
+	var am_rej := get_node_or_null("/root/AudioManager")
+	if am_rej != null:
+		am_rej.call("play_ui", "ui_disabled")
+	var msg := "Select an unlocked single word!"
+	if hit.chain_lock_count > 0:
+		msg = "Break the Chain Lock first!"
+	elif hit.frozen_layers > 0 or hit.is_locked:
+		msg = "Unlock or thaw this word first!"
+	elif hit.words.size() > 1:
+		msg = "Hammer only destroys single-word objects!"
+	elif MergeRuleEngine.is_hammer_used_on_set(board, hit.set_id):
+		msg = "Already used a Hammer on this category!"
+	else:
+		msg = "Merge the remaining words to finish this category!"
+	hammer_target_rejected.emit(msg)
+
+
+func execute_booster_hammer(target_id: int) -> bool:
+	if _input_locked or _hammer_anim_busy or str(board.get("status", "")) != "playing":
+		return false
+	var bdata := _find_bubble_data(target_id)
+	if bdata.is_empty() or not MergeRuleEngine.is_hammer_eligible_bubble(board, bdata):
+		return false
+	var ent: BubbleEntity = _entities.get(target_id)
+	if ent == null or not is_instance_valid(ent):
+		return false
+
+	var my_lvl := level_index
+	_hammer_targeting = false
+	_hammer_anim_busy = true
+	_input_locked = true
+	_refresh_hammer_highlights()
+	hammer_targeting_changed.emit(false)
+	hammer_target_confirmed.emit(target_id)
+
+	ent.cancel_active_tweens()
+	ent.velocity = Vector2.ZERO
+	ent.is_transforming = true
+	var impact_pos := ent.position
+	var impact_r := ent.radius
+
+	var vfx := MagicHammerVFX.new()
+	vfx.name = "MagicHammerStrikeVFX"
+	add_child(vfx)
+	vfx.play_strike(
+		impact_pos,
+		impact_r,
+		play_bounds,
+		ParticleManager.active_kingdom,
+		particles,
+		func() -> void:
+			if not is_instance_valid(self) or board.is_empty() or level_index != my_lvl:
+				return
+			var res: Dictionary = MergeRuleEngine.apply_booster_hammer(board, target_id)
+			var events: Array = res["events"]
+			if events.is_empty() or str((events[0] as Dictionary).get("type", "")) == "booster_failed":
+				return
+			board = res["board"]
+			_remove_entity(target_id)
+			_wake_unsupported_and_near(target_id, impact_pos, impact_r * 4.5)
+			_wake_all_active()
+			_is_board_settled = false
+			_settle_timer = 0.0
+			_handle_events(events, impact_pos)
+			board_changed.emit(board),
+		func() -> void:
+			if not is_instance_valid(self):
+				return
+			_hammer_anim_busy = false
+			if level_index == my_lvl:
+				_input_locked = false
+			hammer_strike_finished.emit(target_id)
+	)
+	return true
+
+
+func execute_booster_link() -> bool:
+	if _input_locked or _hammer_anim_busy or str(board.get("status", "")) != "playing":
+		return false
+	if _hammer_targeting:
+		cancel_hammer_targeting(true)
 	var res: Dictionary = MergeRuleEngine.apply_booster_link(board)
 	var events: Array = res["events"]
 	if events.is_empty() or str((events[0] as Dictionary)["type"]) == "booster_failed":
@@ -384,8 +553,10 @@ func execute_booster_link() -> bool:
 
 
 func execute_booster_lightbulb() -> bool:
-	if str(board.get("status", "")) != "playing":
+	if _hammer_anim_busy or str(board.get("status", "")) != "playing":
 		return false
+	if _hammer_targeting:
+		cancel_hammer_targeting(true)
 	var hint: Dictionary = MergeRuleEngine.find_lightbulb_hint(board)
 	if hint.is_empty():
 		return false
@@ -405,8 +576,10 @@ func execute_booster_lightbulb() -> bool:
 
 
 func execute_booster_compass() -> bool:
-	if _input_locked or str(board.get("status", "")) != "playing":
+	if _input_locked or _hammer_anim_busy or str(board.get("status", "")) != "playing":
 		return false
+	if _hammer_targeting:
+		cancel_hammer_targeting(true)
 	var res: Dictionary = MergeRuleEngine.apply_booster_compass(board)
 	var events: Array = res["events"]
 	if events.is_empty() or str((events[0] as Dictionary)["type"]) == "booster_failed":
@@ -499,18 +672,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		if st.pressed and not st.canceled:
 			_begin_pointer(st.position, st.index)
-			if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
-				_active_touch_index = st.index
+			if _hammer_targeting or _hammer_anim_busy or drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
+				if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
+					_active_touch_index = st.index
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			_begin_pointer(mb.position, -1)
-			if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
+			if _hammer_targeting or _hammer_anim_busy or drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
 				get_viewport().set_input_as_handled()
 
 
 func _begin_pointer(screen_pos: Vector2, pointer_id: int = -1) -> void:
+	if _hammer_targeting:
+		_handle_hammer_tap(screen_pos)
+		return
 	if drag_session != null or _dragging_rescue != null or _dragging_capsule != null:
 		return
 	var local_pos: Vector2 = to_local(screen_pos)
@@ -2634,6 +2811,11 @@ func restore_board_snapshot(snap: Dictionary) -> bool:
 	_is_board_settled = false
 	_settle_timer = 0.0
 	_active_cat_anims = 0
+	_hammer_anim_busy = false
+	cancel_hammer_targeting(true)
+	for vfx_n in get_children():
+		if vfx_n is MagicHammerVFX:
+			vfx_n.queue_free()
 	_contact_gates.clear()
 	var am_rst := get_node_or_null("/root/AudioManager")
 	if am_rst != null:

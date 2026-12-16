@@ -496,6 +496,12 @@ func cancel_active_tweens() -> void:
 		_visual_root.modulate.a = 1.0
 
 
+func set_hammer_dim(dimmed: bool) -> void:
+	if opened or is_transforming:
+		return
+	modulate = Color(0.66, 0.68, 0.78, 0.88) if dimmed else Color.WHITE
+
+
 func _kill_tween(tw: Tween) -> void:
 	if tw != null and tw.is_valid():
 		tw.kill()

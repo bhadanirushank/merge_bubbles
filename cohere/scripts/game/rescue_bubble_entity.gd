@@ -486,6 +486,12 @@ func _set_prison_float(val: float, param_name: String) -> void:
 			mat.set_shader_parameter(param_name, val)
 
 
+func set_hammer_dim(dimmed: bool) -> void:
+	if rescued or is_transforming:
+		return
+	modulate = Color(0.66, 0.68, 0.78, 0.88) if dimmed else Color.WHITE
+
+
 func _kill_tween(tw: Tween) -> void:
 	if tw != null and tw.is_valid():
 		tw.kill()

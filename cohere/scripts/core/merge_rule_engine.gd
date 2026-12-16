@@ -8,7 +8,7 @@ extends RefCounted
 ##   auto-pops via resolve_category_pop() to increment cleared/displayed pops and release waves.
 ## - Final-move safety: completing the final goal on the last move triggers victory, never fail.
 ## - Supports data-driven modifiers (frozen, locked, hidden, scrambled) and boosters
-##   (link, lightbulb, compass).
+##   (link, lightbulb, compass, hammer).
 
 const DEFAULT_STREAK_NEED := 5
 const DEFAULT_STREAK_BONUS := 1
@@ -110,6 +110,7 @@ static func new_board(raw_level: Dictionary) -> Dictionary:
 		"mechanic_intro": str(level.get("mechanic_intro", "")),
 		"lesson": str(level.get("lesson", "")),
 		"resolved_pop_sets": {},
+		"hammer_credited_words": {},
 		"status": "playing",
 	}
 
@@ -204,9 +205,7 @@ static func merge(board: Dictionary, keep_id: int, drop_id: int) -> Dictionary:
 
 	# Check category completion
 	var spec: Dictionary = next["sets"][str(keep["set_id"])]
-	var needed: PackedStringArray = spec["words"]
-	var req_size: int = int(spec["required_size"])
-	if merged_words.size() >= req_size and _covers(merged_words, needed):
+	if _is_category_satisfied(next, str(keep["set_id"]), merged_words):
 		var cur_i: int = _index_of(next, keep_id)
 		keep = next["bubbles"][cur_i]
 		var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
@@ -345,9 +344,7 @@ static func apply_booster_link(board: Dictionary) -> Dictionary:
 	var keep: Dictionary = next["bubbles"][keep_idx]
 	keep["words"] = combined
 	var spec: Dictionary = next["sets"][target_set]
-	var needed: PackedStringArray = spec["words"]
-	var req_size: int = int(spec["required_size"])
-	var is_complete: bool = combined.size() >= req_size and _covers(combined, needed)
+	var is_complete: bool = _is_category_satisfied(next, target_set, combined)
 	var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
 	if is_complete:
 		keep["form"] = "subcat_transform" if is_subcat else "category_pop"
@@ -446,8 +443,7 @@ static func apply_booster_compass(board: Dictionary) -> Dictionary:
 	})
 
 	var spec: Dictionary = next["sets"][str(keep["set_id"])]
-	var needed: PackedStringArray = spec["words"]
-	if combined.size() >= int(spec["required_size"]) and _covers(combined, needed):
+	if _is_category_satisfied(next, str(keep["set_id"]), combined):
 		var cur_i: int = _index_of(next, keep_id)
 		keep = next["bubbles"][cur_i]
 		var is_subcat: bool = bool(spec.get("is_subcategory", false)) and str(spec.get("spawn_word", "")) != ""
@@ -462,6 +458,152 @@ static func apply_booster_compass(board: Dictionary) -> Dictionary:
 			"spawn_word": str(spec.get("spawn_word", "")),
 			"spawn_set": str(spec.get("spawn_set", "")),
 		})
+	return {"board": next, "events": events}
+
+
+static func get_hammer_credited_words(board: Dictionary, set_id: String) -> PackedStringArray:
+	var hmap: Variant = board.get("hammer_credited_words", {})
+	if not (hmap is Dictionary) or not (hmap as Dictionary).has(set_id):
+		return PackedStringArray()
+	var raw: Variant = (hmap as Dictionary)[set_id]
+	var out := PackedStringArray()
+	if raw is PackedStringArray or raw is Array:
+		for w in raw:
+			out.append(str(w))
+	return out
+
+
+static func is_hammer_used_on_set(board: Dictionary, set_id: String) -> bool:
+	return not get_hammer_credited_words(board, set_id).is_empty()
+
+
+static func _is_category_satisfied(board: Dictionary, set_id: String, merged_words: PackedStringArray) -> bool:
+	var sets_d: Dictionary = board.get("sets", {})
+	if not sets_d.has(set_id):
+		return false
+	var spec: Dictionary = sets_d[set_id]
+	var needed: PackedStringArray = spec["words"]
+	var req_size: int = int(spec["required_size"])
+	var credited := get_hammer_credited_words(board, set_id)
+	var eff := PackedStringArray()
+	for w in merged_words:
+		eff.append(str(w))
+	for cw in credited:
+		if not eff.has(str(cw)):
+			eff.append(str(cw))
+	return eff.size() >= req_size and _covers(eff, needed)
+
+
+static func _count_total_set_sources(board: Dictionary, set_id: String) -> int:
+	var total := 0
+	for b in board.get("bubbles", []):
+		if str((b as Dictionary).get("set_id", "")) == set_id:
+			total += 1
+	var w2s: Dictionary = board.get("word_to_set", {})
+	for w in board.get("waves", []):
+		var wd: Dictionary = w
+		if bool(wd.get("released", false)):
+			continue
+		for word_v in wd.get("words", PackedStringArray()):
+			if str(w2s.get(str(word_v), "")) == set_id:
+				total += 1
+	for c_raw in board.get("capsules", []):
+		var cd: Dictionary = c_raw
+		if bool(cd.get("opened", false)):
+			continue
+		for cw in cd.get("words", PackedStringArray()):
+			if str(w2s.get(str(cw), "")) == set_id:
+				total += 1
+	var resolved: Dictionary = board.get("resolved_pop_sets", {})
+	var sets_d: Dictionary = board.get("sets", {})
+	for other_sid in sets_d.keys():
+		if resolved.has(other_sid):
+			continue
+		var ospec: Dictionary = sets_d[other_sid]
+		if str(ospec.get("spawn_set", "")) == set_id and str(ospec.get("spawn_word", "")) != "":
+			total += 1
+	return total
+
+
+static func is_hammer_eligible_bubble(board: Dictionary, bubble: Dictionary) -> bool:
+	if str(board.get("status", "")) != "playing":
+		return false
+	if str(bubble.get("form", "word")) != "word":
+		return false
+	var bwords: Variant = bubble.get("words", PackedStringArray())
+	var wc: int = 0
+	if bwords is PackedStringArray:
+		wc = (bwords as PackedStringArray).size()
+	elif bwords is Array:
+		wc = (bwords as Array).size()
+	if wc != 1:
+		return false
+	if not is_interactable(bubble):
+		return false
+	var sid := str(bubble.get("set_id", ""))
+	var sets_d: Dictionary = board.get("sets", {})
+	if sid == "" or not sets_d.has(sid):
+		return false
+	if (board.get("resolved_pop_sets", {}) as Dictionary).has(sid):
+		return false
+	if is_hammer_used_on_set(board, sid):
+		return false
+	# Ensure destroying this single word still leaves at least 2 mergeable entities so a merge is required.
+	return _count_total_set_sources(board, sid) >= 3
+
+
+static func find_eligible_hammer_ids(board: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	for b in board.get("bubbles", []):
+		var bd: Dictionary = b
+		if is_hammer_eligible_bubble(board, bd):
+			out.append(int(bd["id"]))
+	return out
+
+
+static func has_eligible_hammer_target(board: Dictionary) -> bool:
+	return not find_eligible_hammer_ids(board).is_empty()
+
+
+static func apply_booster_hammer(board: Dictionary, target_id: int) -> Dictionary:
+	## Magic Hammer Booster: destroys one eligible single-word object and credits that word
+	## to its original category without spending moves or prematurely completing the category.
+	var next: Dictionary = _copy_board(board)
+	var events: Array = []
+	if str(next.get("status", "")) != "playing":
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "not_playing"}]}
+	var idx: int = _index_of(next, target_id)
+	if idx < 0:
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "missing_bubble"}]}
+	var target: Dictionary = next["bubbles"][idx]
+	if not is_hammer_eligible_bubble(next, target):
+		return {"board": next, "events": [{"type": "booster_failed", "reason": "ineligible_target"}]}
+
+	var sid: String = str(target["set_id"])
+	var word_str: String = str((target["words"] as PackedStringArray)[0])
+	var hmap: Dictionary = next.get("hammer_credited_words", {})
+	var arr := PackedStringArray([word_str])
+	hmap[sid] = arr
+	next["hammer_credited_words"] = hmap
+	next["bubbles"].remove_at(idx)
+
+	var mods: Dictionary = next.get("modifiers", {})
+	if mods.has(word_str):
+		mods.erase(word_str)
+		next["modifiers"] = mods
+
+	events.append({
+		"type": "booster_hammer",
+		"id": target_id,
+		"word": word_str,
+		"set_id": sid,
+		"remaining_words": maxi(int(next["sets"][sid]["required_size"]) - arr.size(), 0),
+	})
+
+	var wave_events: Array = _release_eligible_waves(next)
+	for wev in wave_events:
+		events.append(wev)
+
 	return {"board": next, "events": events}
 
 
@@ -824,7 +966,8 @@ static func _pick_link_category(board: Dictionary) -> String:
 		if int(counts[sid]) < 2:
 			continue
 		var spec: Dictionary = board["sets"][sid]
-		if int(word_totals[sid]) >= int(spec["required_size"]):
+		var eff_req: int = maxi(int(spec["required_size"]) - get_hammer_credited_words(board, sid).size(), 1)
+		if int(word_totals[sid]) >= eff_req:
 			full_match = str(sid)
 			break
 		if partial_match == "":
@@ -895,6 +1038,16 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 			"words": cw,
 			"kingdom": str(cs.get("kingdom", "")),
 		})
+	var hammer_copy: Dictionary = {}
+	var raw_hmap: Variant = board.get("hammer_credited_words", {})
+	if raw_hmap is Dictionary:
+		for hk in (raw_hmap as Dictionary).keys():
+			var h_arr := PackedStringArray()
+			var raw_v: Variant = (raw_hmap as Dictionary)[hk]
+			if raw_v is PackedStringArray or raw_v is Array:
+				for hw in raw_v:
+					h_arr.append(str(hw))
+			hammer_copy[str(hk)] = h_arr
 	return {
 		"level_id": int(board["level_id"]),
 		"level_name": str(board["level_name"]),
@@ -926,6 +1079,7 @@ static func _copy_board(board: Dictionary) -> Dictionary:
 		"mechanic_intro": str(board.get("mechanic_intro", "")),
 		"lesson": str(board.get("lesson", "")),
 		"resolved_pop_sets": (board.get("resolved_pop_sets", {}) as Dictionary).duplicate(true),
+		"hammer_credited_words": hammer_copy,
 		"status": str(board["status"]),
 	}
 

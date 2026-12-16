@@ -181,6 +181,12 @@ func _connect_signals() -> void:
 	_game_hud.settings_pressed.connect(_on_in_game_settings)
 	_game_hud.coins_pressed.connect(func() -> void: _modals.show_shop_modal())
 	_game_hud.booster_pressed.connect(_on_booster_pressed)
+	_game_hud.hammer_cancel_pressed.connect(func() -> void:
+		if _board_controller != null:
+			_board_controller.cancel_hammer_targeting(true)
+			if _am != null:
+				_am.call("play_ui", "click")
+	)
 
 	_board_controller.board_changed.connect(_on_board_changed)
 	_board_controller.streak_reward_triggered.connect(_on_streak_reward)
@@ -190,6 +196,9 @@ func _connect_signals() -> void:
 	_board_controller.animal_rescued.connect(_on_animal_rescued)
 	_board_controller.capsule_merge_rejected.connect(_on_capsule_merge_rejected)
 	_board_controller.capsule_opened.connect(_on_capsule_opened)
+	_board_controller.hammer_targeting_changed.connect(_on_hammer_targeting_changed)
+	_board_controller.hammer_target_confirmed.connect(_on_hammer_target_confirmed)
+	_board_controller.hammer_target_rejected.connect(_on_hammer_target_rejected)
 	_board_controller.level_failed.connect(_on_level_failed)
 	_board_controller.level_won.connect(_on_level_won)
 
@@ -209,6 +218,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _modals != null and _modals.get_open_count() > 0:
 			_modals.close_top()
+		elif current_screen == "game" and _board_controller != null and _board_controller.is_hammer_targeting():
+			_board_controller.cancel_hammer_targeting(true)
 		elif current_screen == "kingdom_trail":
 			show_home()
 		elif current_screen == "game":
@@ -546,10 +557,17 @@ func _on_booster_pressed(kind: String) -> void:
 		return
 	if _gm == null:
 		return
+	if kind == "hammer" and _board_controller.is_hammer_targeting():
+		_board_controller.cancel_hammer_targeting(true)
+		if _am != null:
+			_am.call("play_ui", "click")
+		return
+	if _board_controller.is_hammer_targeting():
+		_board_controller.cancel_hammer_targeting(true)
 	if not bool(_gm.call("is_booster_unlocked", kind)):
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
-		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else 8)
+		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else (8 if kind == "compass" else 9))
 		_modals.show_toast("%s Booster unlocks after Level %d!" % [kind.capitalize(), req - 1])
 		return
 
@@ -557,6 +575,16 @@ func _on_booster_pressed(kind: String) -> void:
 	var booster_cost: int = int(_gm.get("BOOSTER_COIN_COST"))
 	if not has_charge and int(_gm.call("get_coins")) < booster_cost:
 		_modals.show_shop_modal()
+		return
+
+	if kind == "hammer":
+		if _board_controller.enter_hammer_targeting():
+			if _am != null:
+				_am.call("play_ui", "click")
+			return
+		if _am != null:
+			_am.call("play_ui", "ui_disabled")
+		_modals.show_toast("No eligible single words for Magic Hammer right now!")
 		return
 
 	var executed := false
@@ -579,6 +607,28 @@ func _on_booster_pressed(kind: String) -> void:
 	else:
 		_gm.call("buy_and_consume_booster", kind)
 	_game_hud.update_economy()
+
+
+func _on_hammer_targeting_changed(active: bool) -> void:
+	if _game_hud != null:
+		_game_hud.set_booster_selected("hammer" if active else "")
+		_game_hud.set_hammer_targeting(active)
+
+
+func _on_hammer_target_confirmed(_bubble_id: int) -> void:
+	if _gm == null:
+		return
+	if int(_gm.call("get_booster_charges", "hammer")) > 0:
+		_gm.call("consume_booster", "hammer")
+	else:
+		_gm.call("buy_and_consume_booster", "hammer")
+	if _game_hud != null:
+		_game_hud.update_economy()
+
+
+func _on_hammer_target_rejected(reason: String) -> void:
+	if _modals != null and reason != "":
+		_modals.show_toast(reason)
 
 
 func resume_saved_attempt(level_index: int) -> bool:

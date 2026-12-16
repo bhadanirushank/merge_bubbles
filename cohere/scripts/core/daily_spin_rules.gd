@@ -13,6 +13,7 @@ static func default_table() -> Array[Dictionary]:
 		{"id": "link_1", "kind": "booster", "booster": "link", "amount": 1, "weight": 16.0, "label": "Link x1"},
 		{"id": "lightbulb_1", "kind": "booster", "booster": "lightbulb", "amount": 1, "weight": 14.0, "label": "Hint x1"},
 		{"id": "compass_1", "kind": "booster", "booster": "compass", "amount": 1, "weight": 10.0, "label": "Compass x1"},
+		{"id": "hammer_1", "kind": "booster", "booster": "hammer", "amount": 1, "weight": 9.0, "label": "Hammer x1"},
 		{"id": "coins_500", "kind": "coins", "amount": 500, "weight": 8.0, "label": "500 Coins"},
 	]
 

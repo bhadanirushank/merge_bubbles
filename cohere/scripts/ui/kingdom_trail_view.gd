@@ -19,6 +19,57 @@ const TERR_POOL_SIZE := 4
 const MAP_ENV_SHADER := preload("res://shaders/map_env.gdshader")
 const TRAIL_PATH_SHADER := preload("res://shaders/map_trail_path.gdshader")
 const SECTION_BG_SHADER := preload("res://shaders/map_section_bg.gdshader")
+const COMPASS_HUD_SHADER := preload("res://shaders/hud_compass_ui.gdshader")
+
+const TEX_WORLD_BACK := "res://assets/textures/ui_hud/ui_world_back.png"
+const TEX_ELEM_ALL := "res://assets/textures/ui_hud/ui_elem_all.png"
+const TEX_ELEM_OCEAN := "res://assets/textures/ui_hud/ui_elem_ocean.png"
+const TEX_ELEM_FIRE := "res://assets/textures/ui_hud/ui_elem_fire.png"
+const TEX_ELEM_ICE := "res://assets/textures/ui_hud/ui_elem_ice.png"
+const TEX_ELEM_HEAVEN := "res://assets/textures/ui_hud/ui_elem_heaven.png"
+
+const COMPASS_FILTER_SPECS := {
+	"all": {
+		"label": "All (30)",
+		"icon": TEX_ELEM_ALL,
+		"top": Color("#145874"), "bot": Color("#072233"),
+		"sel_top": Color("#1FA0B4"), "sel_bot": Color("#0B4B62"),
+		"rim": Color("#FFE094"), "accent": Color("#62F4EB"), "glow": Color("#6BFFEC"),
+		"text_sel": Color("#FFFFFF"), "text_unsel": Color("#D8F4F6"),
+	},
+	"ocean": {
+		"label": "Ocean",
+		"icon": TEX_ELEM_OCEAN,
+		"top": Color("#0C667A"), "bot": Color("#052E3C"),
+		"sel_top": Color("#16A8B8"), "sel_bot": Color("#07586A"),
+		"rim": Color("#B8FAF2"), "accent": Color("#5EF4EC"), "glow": Color("#74FFF8"),
+		"text_sel": Color("#FFFFFF"), "text_unsel": Color("#CCF5F4"),
+	},
+	"fire": {
+		"label": "Fire",
+		"icon": TEX_ELEM_FIRE,
+		"top": Color("#7E2B14"), "bot": Color("#381108"),
+		"sel_top": Color("#D1541E"), "sel_bot": Color("#7A230C"),
+		"rim": Color("#FFC96E"), "accent": Color("#FF9A3C"), "glow": Color("#FFB648"),
+		"text_sel": Color("#FFF8EC"), "text_unsel": Color("#F5D7C4"),
+	},
+	"ice": {
+		"label": "Ice",
+		"icon": TEX_ELEM_ICE,
+		"top": Color("#1D527C"), "bot": Color("#0B2542"),
+		"sel_top": Color("#338CC4"), "sel_bot": Color("#144B7A"),
+		"rim": Color("#D8F5FF"), "accent": Color("#7FE4FF"), "glow": Color("#9CF2FF"),
+		"text_sel": Color("#FFFFFF"), "text_unsel": Color("#D2EEFF"),
+	},
+	"heaven": {
+		"label": "Heaven",
+		"icon": TEX_ELEM_HEAVEN,
+		"top": Color("#6D598E"), "bot": Color("#3A2D56"),
+		"sel_top": Color("#E4BF64"), "sel_bot": Color("#9E7426"),
+		"rim": Color("#FFF5D4"), "accent": Color("#FFE69A"), "glow": Color("#FFF0A8"),
+		"text_sel": Color("#2E1900"), "text_unsel": Color("#F6ECFF"),
+	},
+}
 
 var _gm: Node
 var _kingdom_filter: String = "all" # "all" | "ocean" | "fire" | "ice" | "heaven"
@@ -33,10 +84,18 @@ var _drag_total_dist: float = 0.0
 var _scroll_tween: Tween
 
 var _top_margin: MarginContainer
+var _compass_panel: PanelContainer
+var _compass_bg: ColorRect
 var _viewport_area: Control
 var _path_canvas: _TrailPathCanvas
 var _filter_btns: Dictionary = {}
+var _filter_bgs: Dictionary = {}
+var _filter_lbls: Dictionary = {}
 var _current_btn: Button
+var _realms_btn: Button
+var _realms_bg: ColorRect
+var _star_pill_bg: ColorRect
+var _coin_pill_bg: ColorRect
 var _coins_lbl: Label
 var _stars_lbl: Label
 var _jump_overlay: Control
@@ -160,13 +219,69 @@ func refresh() -> void:
 			_stars_lbl.text = "%d/%d" % [int(sp.get("earned", 0)), int(sp.get("max", 7050))]
 		if _current_btn != null:
 			_current_btn.text = tr("Lvl %d") % _get_current_level_num()
-	for kf in _filter_btns.keys():
-		var btn: Button = _filter_btns[kf]
-		var sel: bool = (str(kf) == _kingdom_filter)
-		UITheme.style_button(btn, "aqua" if sel else "violet", 12, 12)
-		UITheme.fit_button_font_size(btn, maxf(btn.size.x, 72.0), 13, 10)
+	_refresh_compass_hud_styles()
 	_sync_companion_identity()
 	_sync_visible()
+
+
+func _make_compass_mat(mode: int, corner_norm: float, aspect: Vector2) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = COMPASS_HUD_SHADER
+	mat.set_shader_parameter("mode", mode)
+	mat.set_shader_parameter("corner_norm", corner_norm)
+	mat.set_shader_parameter("rect_aspect", aspect)
+	return mat
+
+
+func _sync_compass_mat(bg: ColorRect, top_c: Color, bot_c: Color, rim_c: Color, acc_c: Color, glow_c: Color, sel: float) -> void:
+	if bg == null or not is_instance_valid(bg) or not (bg.material is ShaderMaterial):
+		return
+	var m := bg.material as ShaderMaterial
+	m.set_shader_parameter("base_top", top_c)
+	m.set_shader_parameter("base_bot", bot_c)
+	m.set_shader_parameter("gold_rim", rim_c)
+	m.set_shader_parameter("elem_accent", acc_c)
+	m.set_shader_parameter("glow_col", glow_c)
+	m.set_shader_parameter("selected_glow", sel)
+	if bg.size.x > 4.0 and bg.size.y > 4.0:
+		m.set_shader_parameter("rect_aspect", Vector2(bg.size.x / maxf(bg.size.y, 1.0), 1.0))
+
+
+func _refresh_compass_hud_styles() -> void:
+	# Accent the translucent Elemental Compass panel lightly after active filter realm
+	var spec: Dictionary = COMPASS_FILTER_SPECS.get(_kingdom_filter, COMPASS_FILTER_SPECS["all"])
+	var hdr_top := Color(spec["bot"]).lightened(0.06)
+	hdr_top.a = 0.80
+	var hdr_bot := Color(spec["bot"]).darkened(0.18)
+	hdr_bot.a = 0.86
+	_sync_compass_mat(_compass_bg, hdr_top, hdr_bot, spec["rim"], spec["accent"], spec["glow"], 0.25)
+	_sync_compass_mat(_realms_bg, Color("#114D66", 0.94), Color("#072434", 0.96), Color("#FFE094"), Color("#5EE8DF"), Color("#78FFF2"), 0.30)
+	_sync_compass_mat(_star_pill_bg, Color("#103A58", 0.92), Color("#071C2D", 0.96), Color("#FFE070"), Color("#FFD24D"), Color("#FFE684"), 0.12)
+	_sync_compass_mat(_coin_pill_bg, Color("#103A58", 0.92), Color("#071C2D", 0.96), Color("#FFE070"), Color("#FFD24D"), Color("#FFE684"), 0.12)
+
+	for kf in _filter_btns.keys():
+		var f_id := str(kf)
+		var fspec: Dictionary = COMPASS_FILTER_SPECS.get(f_id, COMPASS_FILTER_SPECS["all"])
+		var sel := (f_id == _kingdom_filter)
+		var fb := _filter_btns[f_id] as Button
+		var fbg := _filter_bgs.get(f_id) as ColorRect
+		var flbl := _filter_lbls.get(f_id) as Label
+		if fbg != null:
+			_sync_compass_mat(
+				fbg,
+				Color(fspec["sel_top"] if sel else fspec["top"], 0.98 if sel else 0.86),
+				Color(fspec["sel_bot"] if sel else fspec["bot"], 0.99 if sel else 0.92),
+				fspec["rim"] if sel else Color(fspec["rim"]).darkened(0.32),
+				fspec["accent"],
+				fspec["glow"],
+				1.0 if sel else 0.0
+			)
+		if flbl != null:
+			var tcol: Color = fspec["text_sel"] if sel else fspec["text_unsel"]
+			flbl.add_theme_color_override("font_color", tcol)
+			flbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.98, 0.86, 0.45) if (sel and f_id == "heaven") else Color(0.015, 0.08, 0.14, 0.72))
+		if fb != null:
+			fb.modulate = Color.WHITE if sel else Color(0.88, 0.91, 0.96, 0.92)
 
 
 func get_active_pool_counts() -> Dictionary:
@@ -327,7 +442,7 @@ func _build_ui() -> void:
 	_fx.z_index = 20
 	add_child(_fx)
 
-	# Compact Floating Translucent Top Navigation & Kingdom Filter Bar
+	# Elemental Compass HUD — Compact Translucent Glass & Antique Gold Navigation Bar
 	var hud_vbox := VBoxContainer.new()
 	hud_vbox.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hud_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -341,27 +456,58 @@ func _build_ui() -> void:
 	_top_margin.add_theme_constant_override("margin_top", 6)
 	hud_vbox.add_child(_top_margin)
 
-	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.03, 0.12, 0.21, 0.78), Color("#5CE8DF", 0.90), 18, 2, 5))
-	_top_margin.add_child(header_panel)
+	var empty_sb := StyleBoxEmpty.new()
+	_compass_panel = PanelContainer.new()
+	_compass_panel.name = "ElementalCompassHUD"
+	_compass_panel.add_theme_stylebox_override("panel", empty_sb)
+	_top_margin.add_child(_compass_panel)
+
+	_compass_bg = ColorRect.new()
+	_compass_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_compass_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compass_bg.material = _make_compass_mat(3, 0.24, Vector2(5.2, 1.0))
+	_compass_panel.add_child(_compass_bg)
 
 	var hdr_pad := MarginContainer.new()
-	hdr_pad.add_theme_constant_override("margin_left", 7)
-	hdr_pad.add_theme_constant_override("margin_right", 7)
-	hdr_pad.add_theme_constant_override("margin_top", 5)
-	hdr_pad.add_theme_constant_override("margin_bottom", 6)
-	header_panel.add_child(hdr_pad)
+	hdr_pad.add_theme_constant_override("margin_left", 9)
+	hdr_pad.add_theme_constant_override("margin_right", 9)
+	hdr_pad.add_theme_constant_override("margin_top", 7)
+	hdr_pad.add_theme_constant_override("margin_bottom", 8)
+	_compass_panel.add_child(hdr_pad)
 
 	var hdr_col := VBoxContainer.new()
-	hdr_col.add_theme_constant_override("separation", 4)
+	hdr_col.add_theme_constant_override("separation", 6)
 	hdr_pad.add_child(hdr_col)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 3)
+	row1.add_theme_constant_override("separation", 5)
 	hdr_col.add_child(row1)
 
-	var back_btn := UITheme.make_button("< World", "violet", Vector2(78, 36), 12, 14)
+	# 1. Back / World Icon Button
+	var back_btn := Button.new()
 	back_btn.name = "TrailBackWorldButton"
+	back_btn.custom_minimum_size = Vector2(84, 38)
+	back_btn.focus_mode = Control.FOCUS_ALL
+	back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	back_btn.add_theme_stylebox_override("normal", empty_sb)
+	back_btn.add_theme_stylebox_override("hover", empty_sb)
+	back_btn.add_theme_stylebox_override("pressed", empty_sb)
+	back_btn.add_theme_stylebox_override("focus", empty_sb)
+	UITheme.attach_press_bounce(back_btn)
+	var back_bg := ColorRect.new()
+	back_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back_bg.material = _make_compass_mat(4, 0.56, Vector2(84.0 / 38.0, 1.0))
+	_sync_compass_mat(back_bg, Color("#185C7E", 0.94), Color("#0A2C44", 0.96), Color("#FFE094"), Color("#56E8DF"), Color("#74FFF4"), 0.16)
+	back_btn.add_child(back_bg)
+	var back_row := HBoxContainer.new()
+	back_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	back_row.add_theme_constant_override("separation", 4)
+	back_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back_btn.add_child(back_row)
+	back_row.add_child(UITheme.make_icon(TEX_WORLD_BACK, Vector2(20, 20)))
+	back_row.add_child(UITheme.make_label(tr("World"), 12, Color("#FFFDF5"), 1))
 	back_btn.pressed.connect(func() -> void:
 		_cancel_celebration_sequence()
 		if _gm != null:
@@ -370,7 +516,8 @@ func _build_ui() -> void:
 	)
 	row1.add_child(back_btn)
 
-	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(82, 36), 12, 17)
+	# 2. Prominent Current-Level Emerald Shortcut
+	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(78, 38), 12, 18)
 	_current_btn.name = "TrailJumpCurrentButton"
 	_current_btn.pressed.connect(func() -> void:
 		_cancel_celebration_sequence()
@@ -381,57 +528,115 @@ func _build_ui() -> void:
 	)
 	row1.add_child(_current_btn)
 
-	var jump_btn := UITheme.make_button("Realms", "aqua", Vector2(78, 36), 13, 14)
-	jump_btn.name = "TrailJumpTerritoryButton"
-	jump_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	jump_btn.pressed.connect(_open_jump_picker)
-	row1.add_child(jump_btn)
+	# 3. Prominent Realms Compass Navigation Button (sleek frosted obsidian + antique gold, NO neon cyan slab)
+	_realms_btn = Button.new()
+	_realms_btn.name = "TrailJumpTerritoryButton"
+	_realms_btn.custom_minimum_size = Vector2(90, 38)
+	_realms_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_realms_btn.focus_mode = Control.FOCUS_ALL
+	_realms_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_realms_btn.add_theme_stylebox_override("normal", empty_sb)
+	_realms_btn.add_theme_stylebox_override("hover", empty_sb)
+	_realms_btn.add_theme_stylebox_override("pressed", empty_sb)
+	_realms_btn.add_theme_stylebox_override("focus", empty_sb)
+	UITheme.attach_press_bounce(_realms_btn)
+	_realms_bg = ColorRect.new()
+	_realms_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_realms_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_realms_bg.material = _make_compass_mat(4, 0.56, Vector2(3.0, 1.0))
+	_realms_btn.add_child(_realms_bg)
+	var realms_row := HBoxContainer.new()
+	realms_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	realms_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	realms_row.add_theme_constant_override("separation", 5)
+	realms_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_realms_btn.add_child(realms_row)
+	realms_row.add_child(UITheme.make_icon(TEX_ELEM_ALL, Vector2(18, 18)))
+	realms_row.add_child(UITheme.make_label(tr("Realms"), 13, Color("#FFF7DC"), 2))
+	_realms_btn.pressed.connect(_open_jump_picker)
+	row1.add_child(_realms_btn)
 
+	# 4. Compact Jeweled Star Counter
 	var star_pill := PanelContainer.new()
 	star_pill.name = "TrailStarProgressPill"
-	star_pill.custom_minimum_size = Vector2(78, 36)
-	star_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFE066"), 16, 1, 2))
+	star_pill.custom_minimum_size = Vector2(84, 38)
+	star_pill.add_theme_stylebox_override("panel", empty_sb)
 	row1.add_child(star_pill)
+	_star_pill_bg = ColorRect.new()
+	_star_pill_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_star_pill_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_pill_bg.material = _make_compass_mat(0, 0.72, Vector2(84.0 / 38.0, 1.0))
+	star_pill.add_child(_star_pill_bg)
 	var sr := HBoxContainer.new()
 	sr.alignment = BoxContainer.ALIGNMENT_CENTER
-	sr.add_theme_constant_override("separation", 3)
+	sr.add_theme_constant_override("separation", 4)
 	star_pill.add_child(sr)
-	sr.add_child(UITheme.make_icon("res://assets/textures/icon_star_gold.png", Vector2(15, 15)))
+	sr.add_child(UITheme.make_icon("res://assets/textures/icon_star_gold.png", Vector2(16, 16)))
 	_stars_lbl = UITheme.make_label("0/7050", 12, Color("#FFF4BF"), 1)
 	_stars_lbl.name = "TrailStarProgressLabel"
 	sr.add_child(_stars_lbl)
 
+	# 5. Premium Coin Counter
 	var coin_pill := PanelContainer.new()
-	coin_pill.custom_minimum_size = Vector2(64, 36)
-	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFD96A"), 16, 1, 2))
+	coin_pill.custom_minimum_size = Vector2(70, 38)
+	coin_pill.add_theme_stylebox_override("panel", empty_sb)
 	row1.add_child(coin_pill)
+	_coin_pill_bg = ColorRect.new()
+	_coin_pill_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_coin_pill_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coin_pill_bg.material = _make_compass_mat(0, 0.72, Vector2(70.0 / 38.0, 1.0))
+	coin_pill.add_child(_coin_pill_bg)
 	var cr := HBoxContainer.new()
 	cr.alignment = BoxContainer.ALIGNMENT_CENTER
-	cr.add_theme_constant_override("separation", 3)
+	cr.add_theme_constant_override("separation", 4)
 	coin_pill.add_child(cr)
-	cr.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(16, 16)))
+	cr.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(17, 17)))
 	_coins_lbl = UITheme.make_label("1500", 12, UITheme.COL_PEARL_GOLD, 1)
 	cr.add_child(_coins_lbl)
 
-	# Compact segmented elemental filter bar
+	# Elemental Kingdom Filter Row — Unique 3D Icons + Per-Kingdom Jewel Palettes
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	row2.add_theme_constant_override("separation", 5)
 	hdr_col.add_child(row2)
-	for fspec in [
-		{"id": "all", "label": "All (30)"},
-		{"id": "ocean", "label": "Ocean"},
-		{"id": "fire", "label": "Fire"},
-		{"id": "ice", "label": "Ice"},
-		{"id": "heaven", "label": "Heaven"},
-	]:
-		var fid := str(fspec["id"])
-		var fb := UITheme.make_button(str(fspec["label"]), "violet", Vector2(64, 36), 12, 12)
+	for fid in ["all", "ocean", "fire", "ice", "heaven"]:
+		var fspec: Dictionary = COMPASS_FILTER_SPECS[fid]
+		var fb := Button.new()
 		fb.name = "FilterBtn_%s" % fid
+		fb.custom_minimum_size = Vector2(64, 38)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.clip_contents = true
+		fb.focus_mode = Control.FOCUS_ALL
+		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		fb.add_theme_stylebox_override("normal", empty_sb)
+		fb.add_theme_stylebox_override("hover", empty_sb)
+		fb.add_theme_stylebox_override("pressed", empty_sb)
+		fb.add_theme_stylebox_override("focus", empty_sb)
+		UITheme.attach_press_bounce(fb)
 		fb.pressed.connect(func() -> void: set_kingdom_filter(fid))
 		row2.add_child(fb)
+
+		var fbg := ColorRect.new()
+		fbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fbg.material = _make_compass_mat(4, 0.52, Vector2(2.4, 1.0))
+		fb.add_child(fbg)
+
+		var frow := HBoxContainer.new()
+		frow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		frow.alignment = BoxContainer.ALIGNMENT_CENTER
+		frow.add_theme_constant_override("separation", 4)
+		frow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fb.add_child(frow)
+		frow.add_child(UITheme.make_icon(str(fspec["icon"]), Vector2(18, 18)))
+		var flbl := UITheme.make_label(tr(str(fspec["label"])), 12 if fid != "all" else 11, Color.WHITE, 1)
+		frow.add_child(flbl)
+
 		_filter_btns[fid] = fb
+		_filter_bgs[fid] = fbg
+		_filter_lbls[fid] = flbl
+
+	_refresh_compass_hud_styles()
 
 	# Territory Unlock Celebration Banner (hidden by default)
 	_unlock_banner = PanelContainer.new()

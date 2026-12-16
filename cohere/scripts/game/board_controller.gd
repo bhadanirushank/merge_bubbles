@@ -99,9 +99,24 @@ func configure_bounds(rect: Rect2) -> void:
 
 
 func _base_radius_from_width() -> void:
-	# Anchor physical bubble scale to portrait-equivalent column width so wide/tablet/headless screens never oversize orbs
+	# Anchor physical bubble scale to portrait-equivalent width and adapt cleanly to active
+	# board object count so sparse levels feel bold and well-proportioned while dense /
+	# multi-capsule levels preserve generous drag space and zero overlap.
 	var ref_w: float = minf(play_bounds.size.x, play_bounds.size.y * 0.68)
-	_base_bubble_radius = clampf(ref_w / 10.5, 34.0, 92.0)
+	var eff_count: float = 12.0
+	if not board.is_empty():
+		var w0: int = (board.get("bubbles", []) as Array).size()
+		var rescue_n: int = ((board.get("rescue", {}) as Dictionary).get("targets", []) as Array).size()
+		var caps_arr: Array = board.get("capsules", []) as Array
+		var cap_n: int = caps_arr.size()
+		var peak_n: float = float(w0 + rescue_n + cap_n)
+		if cap_n > 0:
+			peak_n += minf(float(cap_n), 2.0) * 1.5
+		eff_count = clampf(peak_n, 6.0, 20.0)
+	var divisor: float = clampf(8.20 + (eff_count - 8.0) * 0.78, 8.00, 10.5)
+	var min_r: float = clampf(ref_w / 14.5, 34.0, 44.0)
+	var max_r: float = clampf(ref_w / 7.80, 64.0, 84.0)
+	_base_bubble_radius = clampf(ref_w / divisor, min_r, max_r)
 
 
 func start_level(index: int) -> void:
@@ -1697,9 +1712,9 @@ func _spawn_wave_views(bubble_ids: Array) -> void:
 	var max_x: float = play_bounds.end.x - _base_bubble_radius * 1.04
 	var min_sep: float = _base_bubble_radius * 2.06
 
-	# Organic compact cluster geometry matching VID_20261207_162939 (no rigid flat full-width bars)
-	var cluster_cols: int = 2 if total_n <= 4 else (3 if total_n <= 9 else (4 if total_n <= 15 else 5))
-	var width_frac: float = 0.46 if total_n <= 4 else (0.74 if total_n <= 11 else 0.86)
+	# Organic compact cluster geometry adapting column span to board density cleanly
+	var cluster_cols: int = 2 if total_n <= 4 else (3 if total_n <= 8 else (4 if total_n <= 15 else 5))
+	var width_frac: float = 0.50 if total_n <= 4 else (0.76 if total_n <= 11 else 0.88)
 	var span_w: float = minf(play_bounds.size.x * width_frac, float(cluster_cols) * _base_bubble_radius * 2.08)
 	var placed: Array[Vector2] = []
 	var y_scale: float = clampf(play_bounds.size.y / 760.0, 0.70, 3.20)
@@ -2459,10 +2474,13 @@ func _physics_process(delta: float) -> void:
 
 	# Enforce non-negotiable invariant: ONLY floor-connected, calm, position-stable bubbles may sleep
 	var max_spd: float = 0.0
+	var max_strain: float = 0.0
 	var all_ready: bool = not nodes.is_empty() and not has_active_animations()
 	var all_supported: bool = true
 	var all_calm: bool = true
 	for n in nodes:
+		if n.has_method("get_impact_strain"):
+			max_strain = maxf(max_strain, absf(n.get_impact_strain()))
 		var has_support: bool = supported_graph.has(int(n.bubble_id))
 		n.is_supported = has_support
 		if not n.has_entered_board or n.is_dragging or n.is_returning or n.is_transforming:
@@ -2504,7 +2522,7 @@ func _physics_process(delta: float) -> void:
 			all_calm = false
 
 	var settle_limit: float = (28.0 if _is_board_settled else AnimationConfig.SETTLE_SPEED_THRESHOLD) * y_scale
-	if all_ready and all_supported and (all_calm or max_spd <= settle_limit):
+	if all_ready and all_supported and (all_calm or max_spd <= settle_limit) and (_is_board_settled or max_strain < 0.0018):
 		_settle_timer += delta
 		if not _is_board_settled and _settle_timer >= AnimationConfig.SETTLE_HOLD_SECONDS:
 			_is_board_settled = true

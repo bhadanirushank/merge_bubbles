@@ -1,34 +1,63 @@
 class_name GameHUD
 extends Control
 
-## In-game HUD closely matched to reference proportions & Royal Violet palette:
-## - Top bar: MOVES capsule (green swap arrows), stacked Level N + X/Y cyan track capsule,
-##            Coins capsule + 5-slot Streak +1 capsule
-## - Non-blocking tutorial card + animated ghost hand drag guide
-## - Bottom violet dock: Gear (circle) | Link | Lightbulb | Compass (squircles + top-right badges)
+## Redesigned Fantasy Gameplay HUD & Evenly Distributed Kingdom Booster Toolbar:
+## - Top Bar: Prominent Beveled Moves Crest, Stacked Level Plaque + Animated
+##   Elemental Category Progress Meter, Coin Vault Capsule + Connected 5-Gem Streak Meter.
+## - Bottom Dock: Compact Kingdom-Themed Translucent Toolbar with 4 evenly spaced
+##   dimensional medallions (Settings | Link | Hint | Shuffle) and zero empty gap.
 
 signal settings_pressed
 signal coins_pressed
 signal booster_pressed(kind: String)
 
+const HUD_SHADER := preload("res://shaders/hud_compass_ui.gdshader")
+const TEX_MOVES_ARROWS := "res://assets/textures/ui_hud/ui_moves_arrows.png"
+const TEX_BOOSTER_LINK := "res://assets/textures/ui_hud/ui_booster_link.png"
+const TEX_BOOSTER_HINT := "res://assets/textures/ui_hud/ui_booster_hint.png"
+const TEX_BOOSTER_SHUFFLE := "res://assets/textures/ui_hud/ui_booster_shuffle.png"
+const TEX_STREAK_ON := "res://assets/textures/ui_hud/ui_streak_gem_on.png"
+const TEX_STREAK_OFF := "res://assets/textures/ui_hud/ui_streak_gem_off.png"
+const TEX_COIN := "res://assets/textures/ui_home/ui_coin_medallion.png"
+const TEX_PLUS := "res://assets/textures/ui_home/ui_plus_gem.png"
+const TEX_GEAR := "res://assets/textures/ui_home/ui_gear_medallion.png"
+const TEX_LOCK := "res://assets/textures/ui_home/ui_lock_gold.png"
+
 var _top_margin: MarginContainer
 var _top_row: HBoxContainer
 var _dock_panel: PanelContainer
+var _dock_backdrop: ColorRect
+var _dock_row: HBoxContainer
 var _bottom_margin: MarginContainer
+
 var _moves_lbl: Label
 var _moves_title_lbl: Label
 var _moves_pill: PanelContainer
+var _moves_bg: ColorRect
+
 var _level_lbl: Label
 var _goal_lbl: Label
 var _lvl_top_pill: PanelContainer
+var _lvl_top_bg: ColorRect
 var _lvl_pill: PanelContainer
+var _lvl_pill_bg: ColorRect
+
 var _gear_btn: Button
 var _progress_track: PanelContainer
 var _progress_fill: Panel
+var _progress_fill_bg: ColorRect
+var _prog_flash_tw: Tween
+
 var _coins_lbl: Label
 var _coins_btn: Button
-var _streak_pips: Array[Panel] = []
+var _coins_bg: ColorRect
+
+var _streak_gems: Array[TextureRect] = []
+var _streak_conduit: ColorRect
 var _streak_pill: PanelContainer
+var _streak_bg: ColorRect
+var _last_streak: int = -1
+
 var _tutorial_card: PanelContainer
 var _tut_heading_lbl: Label
 var _tutorial_lbl: Label
@@ -45,39 +74,103 @@ var _last_tut_key: String = ""
 var _last_cleared := -1
 
 var _booster_btns: Dictionary = {} # kind -> Button
+var _booster_bgs: Dictionary = {} # kind -> ColorRect (mode=4 shader plate)
 var _booster_badges: Dictionary = {} # kind -> Label
 var _booster_badge_pills: Dictionary = {} # kind -> PanelContainer
 var _booster_locks: Dictionary = {} # kind -> TextureRect
+var _booster_icons: Dictionary = {} # kind -> TextureRect
+var _booster_selected_kind: String = ""
+var _tex_streak_on: Texture2D
+var _tex_streak_off: Texture2D
 var _board_controller: BoardController
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(TEX_STREAK_ON):
+		_tex_streak_on = load(TEX_STREAK_ON) as Texture2D
+	if ResourceLoader.exists(TEX_STREAK_OFF):
+		_tex_streak_off = load(TEX_STREAK_OFF) as Texture2D
 	_build_ui()
 	_apply_responsive_sizes()
+	apply_kingdom_theme()
 	resized.connect(_apply_responsive_sizes)
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
 		gm.connect("settings_changed", Callable(self, "_on_settings_changed"))
 
 
+func _make_hud_shader(mode: int, corner_norm: float, aspect: Vector2) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = HUD_SHADER
+	mat.set_shader_parameter("mode", mode)
+	mat.set_shader_parameter("corner_norm", corner_norm)
+	mat.set_shader_parameter("rect_aspect", aspect)
+	mat.set_shader_parameter("fill_pct", 0.0)
+	mat.set_shader_parameter("flash_boost", 0.0)
+	mat.set_shader_parameter("selected_glow", 0.0)
+	return mat
+
+
+func _add_shader_backdrop(host: Control, mode: int, corner_norm: float, aspect: Vector2) -> ColorRect:
+	var bg := ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.material = _make_hud_shader(mode, corner_norm, aspect)
+	host.add_child(bg)
+	return bg
+
+
+func _sync_shader_palette(bg: ColorRect, top_c: Color, bot_c: Color, rim_c: Color, accent_c: Color, glow_c: Color, selected_glow: float = 0.0) -> void:
+	if bg == null or not is_instance_valid(bg) or not (bg.material is ShaderMaterial):
+		return
+	var mat := bg.material as ShaderMaterial
+	mat.set_shader_parameter("base_top", top_c)
+	mat.set_shader_parameter("base_bot", bot_c)
+	mat.set_shader_parameter("gold_rim", rim_c)
+	mat.set_shader_parameter("elem_accent", accent_c)
+	mat.set_shader_parameter("glow_col", glow_c)
+	mat.set_shader_parameter("selected_glow", selected_glow)
+	if bg.size.x > 4.0 and bg.size.y > 4.0:
+		mat.set_shader_parameter("rect_aspect", Vector2(bg.size.x / maxf(bg.size.y, 1.0), 1.0))
+
+
+func _make_empty_box() -> StyleBoxEmpty:
+	return StyleBoxEmpty.new()
+
+
 func apply_kingdom_theme() -> void:
 	var kp: Dictionary = UITheme.get_kingdom_colors()
-	var pill_sb := UITheme.make_panel_style(kp["pill_bg"], kp["pill_border"], 16, 2, 4)
-	for p in [_moves_pill, _lvl_top_pill, _lvl_pill, _streak_pill]:
-		if p != null:
-			p.add_theme_stylebox_override("panel", pill_sb)
+	var top_glass := Color(kp["pill_bg"], 0.94)
+	var bot_glass := Color(kp["track_bg"], 0.96)
+	var gold_c: Color = kp.get("modal_frame", UITheme.COL_PEARL_GOLD)
+	var elem_c: Color = kp.get("pill_border", UITheme.COL_AQUA_GLASS)
+	var fill_c: Color = kp.get("fill_bg", Color("#2CE5AC"))
+
+	# Top HUD dimensional bevels
+	_sync_shader_palette(_moves_bg, top_glass.lightened(0.06), bot_glass, gold_c, elem_c, fill_c)
+	_sync_shader_palette(_lvl_top_bg, top_glass.lightened(0.10), bot_glass, gold_c, elem_c, fill_c)
+	_sync_shader_palette(_lvl_pill_bg, top_glass, bot_glass, gold_c, elem_c, fill_c)
+	_sync_shader_palette(_streak_bg, top_glass, bot_glass, gold_c, elem_c, fill_c)
+	_sync_shader_palette(_coins_bg, top_glass.lightened(0.08), bot_glass, gold_c, gold_c.lightened(0.16), fill_c)
+
+	if _streak_conduit != null:
+		_streak_conduit.color = Color(gold_c.r, gold_c.g, gold_c.b, 0.58)
+
 	if _progress_track != null:
-		_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["track_bg"], kp["pill_border"], 10, 1))
+		_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(kp["track_bg"], 0.96), Color(gold_c, 0.65), 11, 1))
 	if _progress_fill != null:
-		_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["fill_bg"], kp["fill_border"], 8, 1))
-	if _coins_btn != null:
-		UITheme.style_button(_coins_btn, "violet", 16, 15)
+		_progress_fill.add_theme_stylebox_override("panel", _make_empty_box())
+	if _progress_fill_bg != null:
+		var m_top: Color = Color(fill_c).lightened(0.24)
+		var m_bot: Color = Color(fill_c).darkened(0.22)
+		_sync_shader_palette(_progress_fill_bg, m_top, m_bot, gold_c, kp.get("fill_border", Color.WHITE), Color("#FFF6B8"))
+
 	if _tutorial_card != null:
 		_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["modal_mid"], kp["modal_border"], 22, 2, 6))
 	if _rescue_pill != null:
-		_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], kp["pill_border"], 16, 2, 4))
+		_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["pill_bg"], gold_c, 16, 2, 4))
 	if _rescue_lbl != null:
 		_rescue_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
 	if _rescue_count_lbl != null:
@@ -86,19 +179,25 @@ func apply_kingdom_theme() -> void:
 		_tut_heading_lbl.add_theme_color_override("font_color", kp["heading_accent"])
 	if _tutorial_lbl != null:
 		_tutorial_lbl.add_theme_color_override("font_color", kp["body_offwhite"])
+
 	if _dock_panel != null:
-		var dock_sb := StyleBoxFlat.new()
-		dock_sb.bg_color = kp["dock_bg"]
-		dock_sb.border_color = kp["dock_border"]
-		dock_sb.border_width_top = 2
-		dock_sb.corner_radius_top_left = 26
-		dock_sb.corner_radius_top_right = 26
-		dock_sb.shadow_color = kp["shadow"]
-		dock_sb.shadow_size = 8
-		dock_sb.shadow_offset = Vector2(0, -2)
-		_dock_panel.add_theme_stylebox_override("panel", dock_sb)
+		_dock_panel.add_theme_stylebox_override("panel", _make_empty_box())
+	_sync_shader_palette(
+		_dock_backdrop,
+		Color(kp["dock_bg"], 0.93),
+		Color((kp["track_bg"] as Color).darkened(0.22), 0.97),
+		gold_c,
+		elem_c,
+		fill_c
+	)
 	if _gear_btn != null:
-		UITheme.style_button(_gear_btn, "light_circle", 28, 14)
+		UITheme.style_button(_gear_btn, "light_circle", 29, 14)
+
+	update_economy()
+
+
+func set_booster_selected(kind: String) -> void:
+	_booster_selected_kind = kind
 	update_economy()
 
 
@@ -117,26 +216,71 @@ func _apply_responsive_sizes() -> void:
 	var vis := get_viewport_rect().size
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
+	var is_tablet := vis.x >= 680.0
+	var is_narrow := vis.x < 420.0
+
+	if _moves_pill != null:
+		_moves_pill.custom_minimum_size = Vector2(114.0, 68.0) if is_tablet else (Vector2(82.0, 56.0) if is_narrow else Vector2(96.0, 62.0))
+	if _moves_lbl != null:
+		_moves_lbl.add_theme_font_size_override("font_size", 28 if is_tablet else (23 if is_narrow else 26))
+
+	var lvl_w: float = clampf(vis.x * 0.34, 120.0, 232.0)
 	if _lvl_pill != null:
-		_lvl_pill.custom_minimum_size.x = clampf(vis.x * 0.33, 116.0, 224.0)
+		_lvl_pill.custom_minimum_size = Vector2(lvl_w, 34.0 if is_tablet else 31.0)
+	if _lvl_top_pill != null:
+		_lvl_top_pill.custom_minimum_size = Vector2(clampf(lvl_w * 0.66, 98.0, 152.0), 28.0 if is_tablet else 26.0)
 	if _progress_track != null:
-		_progress_track.custom_minimum_size.x = clampf(vis.x * 0.29, 100.0, 204.0)
-	var coin_w: float = clampf(vis.x * 0.23, 98.0, 128.0)
+		_progress_track.custom_minimum_size = Vector2(clampf(vis.x * 0.30, 104.0, 210.0), 22.0 if is_tablet else 20.0)
+
+	var right_w: float = clampf(vis.x * 0.24, 102.0, 146.0)
 	if _coins_btn != null:
-		_coins_btn.custom_minimum_size.x = coin_w
+		_coins_btn.custom_minimum_size = Vector2(right_w, 36.0 if is_tablet else 34.0)
 	if _streak_pill != null:
-		_streak_pill.custom_minimum_size.x = coin_w
+		_streak_pill.custom_minimum_size = Vector2(right_w, 28.0 if is_tablet else 26.0)
 	if _tutorial_card != null:
 		_tutorial_card.custom_minimum_size.x = clampf(vis.x * 0.84, 290.0, 480.0)
+
+	# Compact bottom toolbar with 4 evenly balanced controls
+	var m := UITheme.get_safe_margins(get_viewport())
+	var dock_h: float = (102.0 if is_tablet else (82.0 if is_narrow else 88.0)) + float(m["bottom"])
 	if _dock_panel != null:
-		var m := UITheme.get_safe_margins(get_viewport())
-		var dock_h: float = clampf(vis.y * 0.092, 82.0, 108.0) + float(m["bottom"])
 		_dock_panel.custom_minimum_size.y = dock_h
+	var gear_sz: float = 64.0 if is_tablet else (56.0 if is_narrow else 60.0)
+	if _gear_btn != null:
+		_gear_btn.custom_minimum_size = Vector2(gear_sz, gear_sz)
+	var b_w: float = 98.0 if is_tablet else (72.0 if is_narrow else 84.0)
+	var b_h: float = 68.0 if is_tablet else (58.0 if is_narrow else 64.0)
+	var ic_sz: float = 42.0 if is_tablet else (34.0 if is_narrow else 38.0)
+	for kind in _booster_btns.keys():
+		var btn := _booster_btns[kind] as Button
+		if btn != null:
+			btn.custom_minimum_size = Vector2(b_w, b_h)
+		var slot := btn.get_parent() as Control if btn != null else null
+		if slot != null:
+			slot.custom_minimum_size = Vector2(b_w + 6.0, b_h + 6.0)
+		var lock_ic := _booster_locks.get(kind) as Control
+		if lock_ic != null:
+			lock_ic.position = Vector2(b_w - 14.0, -3.0)
+		var bp := _booster_badge_pills.get(kind) as Control
+		if bp != null:
+			bp.position = Vector2(b_w - 38.0, b_h - 19.0)
+			bp.custom_minimum_size = Vector2(44.0, 20.0)
+		var ic := _booster_icons.get(kind) as Control
+		if ic != null:
+			ic.custom_minimum_size = Vector2(ic_sz, ic_sz)
+
+	for bg in [_moves_bg, _lvl_top_bg, _lvl_pill_bg, _streak_bg, _coins_bg, _dock_backdrop, _progress_fill_bg]:
+		if bg != null and is_instance_valid(bg) and bg.material is ShaderMaterial and bg.size.x > 4.0:
+			(bg.material as ShaderMaterial).set_shader_parameter("rect_aspect", Vector2(bg.size.x / maxf(bg.size.y, 1.0), 1.0))
+	for bg_b in _booster_bgs.values():
+		var bgr := bg_b as ColorRect
+		if bgr != null and is_instance_valid(bgr) and bgr.material is ShaderMaterial:
+			(bgr.material as ShaderMaterial).set_shader_parameter("rect_aspect", Vector2(b_w / maxf(b_h, 1.0), 1.0))
 
 
 func apply_safe_area(vp: Viewport) -> void:
 	var m := UITheme.get_safe_margins(vp)
-	_top_margin.add_theme_constant_override("margin_top", int(m["top"]) + 2)
+	_top_margin.add_theme_constant_override("margin_top", int(m["top"]) + 4)
 	_bottom_margin.add_theme_constant_override("margin_bottom", 0)
 	_apply_responsive_sizes()
 
@@ -146,8 +290,10 @@ func get_board_play_rect() -> Rect2:
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
 	var m := UITheme.get_safe_margins(get_viewport())
-	var top_y := float(m["top"]) + (126.0 if _has_rescue_objective else 96.0)
-	var dock_h: float = clampf(vis.y * 0.092, 82.0, 108.0) + float(m["bottom"])
+	var top_y := float(m["top"]) + (128.0 if _has_rescue_objective else 96.0)
+	var is_tablet := vis.x >= 680.0
+	var is_narrow := vis.x < 420.0
+	var dock_h: float = (102.0 if is_tablet else (82.0 if is_narrow else 88.0)) + float(m["bottom"])
 	var bot_y := vis.y - dock_h - 4.0
 	if bot_y - top_y < 260.0:
 		bot_y = top_y + 260.0
@@ -183,32 +329,43 @@ func update_board(board: Dictionary) -> void:
 	if moves <= 5:
 		_moves_lbl.add_theme_color_override("font_color", UITheme.COL_CORAL_PINK)
 	else:
-		_moves_lbl.add_theme_color_override("font_color", UITheme.get_kingdom_colors()["body_offwhite"])
+		_moves_lbl.add_theme_color_override("font_color", Color("#FFFFF6"))
 
 	_level_lbl.text = tr("Level %d") % lvl_num
 	_goal_lbl.text = "%d/%d" % [cleared, total]
 	var pct := clampf(float(cleared) / float(total), 0.0, 1.0)
-	var track_w := maxf(_progress_track.size.x - 4.0, 110.0)
-	var target_w := 0.0 if pct <= 0.001 else maxf(track_w * pct, 16.0)
+	var track_w := maxf(_progress_track.size.x - 4.0, 108.0)
+	var target_w := 0.0 if pct <= 0.001 else maxf(track_w * pct, 20.0)
 	var tw := create_tween()
-	tw.tween_property(_progress_fill, "size:x", target_w, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_progress_fill, "size:x", target_w, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _progress_fill_bg != null and _progress_fill_bg.material is ShaderMaterial:
+		(_progress_fill_bg.material as ShaderMaterial).set_shader_parameter("fill_pct", pct)
 
 	if cleared > _last_cleared and _last_cleared >= 0:
 		_progress_track.pivot_offset = _progress_track.size * 0.5
 		var ptw := create_tween()
-		ptw.tween_property(_progress_track, "scale", Vector2(1.06, 1.08), 0.10)
-		ptw.tween_property(_progress_track, "scale", Vector2.ONE, 0.16)
+		ptw.tween_property(_progress_track, "scale", Vector2(1.07, 1.10), 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(_progress_track, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD)
+		if _progress_fill_bg != null and _progress_fill_bg.material is ShaderMaterial:
+			var pmat := _progress_fill_bg.material as ShaderMaterial
+			if _prog_flash_tw != null and _prog_flash_tw.is_valid():
+				_prog_flash_tw.kill()
+			pmat.set_shader_parameter("flash_boost", 1.0)
+			_prog_flash_tw = create_tween()
+			_prog_flash_tw.tween_method(func(v: float) -> void: pmat.set_shader_parameter("flash_boost", v), 1.0, 0.0, 0.42)
 	_last_cleared = cleared
 
-	for i in range(_streak_pips.size()):
+	for i in range(_streak_gems.size()):
+		var gem: TextureRect = _streak_gems[i]
 		var active := i < streak
-		var pip: Panel = _streak_pips[i]
-		var kp_s := UITheme.get_kingdom_colors()
-		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(
-			kp_s["fill_bg"] if active else kp_s["track_bg"],
-			kp_s["fill_border"] if active else kp_s["pill_border"],
-			4, 1
-		))
+		gem.texture = _tex_streak_on if active else _tex_streak_off
+		gem.modulate = Color.WHITE if active else Color(0.84, 0.90, 0.98, 0.78)
+		if active and _last_streak >= 0 and i >= _last_streak:
+			gem.pivot_offset = gem.size * 0.5
+			var gtw := create_tween()
+			gtw.tween_property(gem, "scale", Vector2(1.32, 1.32), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			gtw.tween_property(gem, "scale", Vector2.ONE, 0.16)
+	_last_streak = streak
 
 	_update_rescue_objective(board)
 
@@ -222,7 +379,7 @@ func _update_rescue_objective(board: Dictionary) -> void:
 	_rescue_bar_center.visible = enabled
 	var top_vbox_node := _top_margin.get_child(0) as VBoxContainer if _top_margin != null and _top_margin.get_child_count() > 0 else null
 	if top_vbox_node != null:
-		top_vbox_node.add_theme_constant_override("separation", 8 if enabled else 24)
+		top_vbox_node.add_theme_constant_override("separation", 8 if enabled else 20)
 	if not enabled:
 		return
 	var total_t: int = int(summary.get("total", 0))
@@ -257,25 +414,50 @@ func _update_rescue_objective(board: Dictionary) -> void:
 			_rescue_count_lbl.text = tr("%d Left") % min_rem if total_t == 1 else "%d/%d" % [rescued_n, total_t]
 			_rescue_count_lbl.add_theme_color_override("font_color", kp_r["heading_accent"])
 		if _rescue_pill != null:
-			_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp_r["pill_bg"], kp_r["pill_border"], 16, 2, 4))
+			_rescue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp_r["pill_bg"], kp_r.get("modal_frame", kp_r["pill_border"]), 16, 2, 4))
 
 
 func update_economy() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm == null:
 		return
-	_coins_lbl.text = str(gm.call("get_coins"))
+	var coins: int = int(gm.call("get_coins"))
+	var b_cost: int = int(gm.get("BOOSTER_COIN_COST")) if gm.get("BOOSTER_COIN_COST") != null else 1200
+	_coins_lbl.text = str(coins)
+	var kp: Dictionary = UITheme.get_kingdom_colors()
+	var gold_c: Color = kp.get("modal_frame", UITheme.COL_PEARL_GOLD)
+	var elem_c: Color = kp.get("pill_border", UITheme.COL_AQUA_GLASS)
+	var fill_c: Color = kp.get("fill_bg", Color("#2CE5AC"))
+
 	for kind in ["link", "lightbulb", "compass"]:
 		var unlocked: bool = gm.call("is_booster_unlocked", kind)
-		var charges: int = gm.call("get_booster_charges", kind)
+		var charges: int = int(gm.call("get_booster_charges", kind))
+		var affordable: bool = unlocked and (charges > 0 or coins >= b_cost)
+		var is_sel: bool = unlocked and (_booster_selected_kind == kind)
 		var lock_ic: TextureRect = _booster_locks.get(kind)
 		var badge: Label = _booster_badges.get(kind)
 		var badge_pill: PanelContainer = _booster_badge_pills.get(kind)
 		var btn: Button = _booster_btns.get(kind)
+		var bg: ColorRect = _booster_bgs.get(kind)
+		var b_ic: TextureRect = _booster_icons.get(kind)
+
+		if bg != null:
+			if not unlocked:
+				_sync_shader_palette(bg, Color(kp["sq_locked_bg"]).lightened(0.10), Color(kp["track_bg"], 0.94), Color(gold_c, 0.55), Color(elem_c, 0.40), elem_c, 0.0)
+			elif is_sel:
+				_sync_shader_palette(bg, Color(kp["blue_top"]).lightened(0.06), Color(kp["pill_bg"]), Color("#FFE88A"), Color("#86FFE0"), Color("#4AF7B6"), 1.0)
+			elif charges > 0:
+				_sync_shader_palette(bg, Color(kp["pill_bg"]).lightened(0.16), Color(kp["track_bg"]).lightened(0.05), gold_c, elem_c, fill_c, 0.52)
+			elif affordable:
+				_sync_shader_palette(bg, Color(kp["pill_bg"], 0.95), Color(kp["track_bg"], 0.96), gold_c.darkened(0.10), elem_c, fill_c, 0.16)
+			else:
+				_sync_shader_palette(bg, Color(kp["sq_locked_bg"], 0.90), Color(kp["track_bg"], 0.94), Color("#7F8C9B"), Color("#4B6378"), elem_c, 0.0)
 
 		if btn != null:
-			UITheme.style_button(btn, "squircle_unlocked" if unlocked else "squircle_locked", 18, 13)
-			btn.modulate = Color.WHITE if unlocked else Color(0.90, 0.96, 1.0, 0.95)
+			btn.disabled = false
+			btn.modulate = Color.WHITE if (unlocked and affordable) else (Color(0.84, 0.88, 0.96, 0.88) if unlocked else Color(0.76, 0.82, 0.90, 0.78))
+		if b_ic != null:
+			b_ic.modulate = Color.WHITE if unlocked else Color(0.72, 0.78, 0.88, 0.72)
 		if lock_ic != null:
 			lock_ic.visible = not unlocked
 		if badge_pill != null:
@@ -283,12 +465,16 @@ func update_economy() -> void:
 		if badge != null:
 			if unlocked and charges > 0:
 				badge.text = "x%d" % charges
-				badge.add_theme_color_override("font_color", UITheme.COL_PEARL_WHITE)
-				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#17C884"), Color("#8FFFD1"), 9, 1))
+				badge.add_theme_color_override("font_color", Color("#FFFFFF"))
+				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#12B878"), Color("#94FFCE"), 9, 1))
+			elif unlocked and affordable:
+				badge.text = str(b_cost)
+				badge.add_theme_color_override("font_color", Color("#341800"))
+				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_GOLD, UITheme.COL_GOLD_TOP, 9, 1))
 			elif unlocked:
-				badge.text = "1200"
-				badge.add_theme_color_override("font_color", Color("#042438"))
-				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_GOLD, UITheme.COL_PEARL_GOLD, 9, 1))
+				badge.text = str(b_cost)
+				badge.add_theme_color_override("font_color", Color("#D8E2EE"))
+				badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2D3B4A"), Color("#7B8FA4"), 9, 1))
 
 
 func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> void:
@@ -349,22 +535,24 @@ func set_focus_dim(active: bool, immediate: bool = false) -> void:
 
 
 func _build_ui() -> void:
+	var empty_sb := _make_empty_box()
+
 	var root_vbox := VBoxContainer.new()
 	root_vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root_vbox)
 
-	# Top HUD
+	# --- TOP HUD ---
 	_top_margin = MarginContainer.new()
 	_top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_margin.add_theme_constant_override("margin_left", 8)
-	_top_margin.add_theme_constant_override("margin_right", 8)
+	_top_margin.add_theme_constant_override("margin_left", 10)
+	_top_margin.add_theme_constant_override("margin_right", 10)
 	_top_margin.add_theme_constant_override("margin_top", 8)
 	root_vbox.add_child(_top_margin)
 
 	var top_vbox := VBoxContainer.new()
 	top_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_vbox.add_theme_constant_override("separation", 24)
+	top_vbox.add_theme_constant_override("separation", 20)
 	_top_margin.add_child(top_vbox)
 
 	var top_row := HBoxContainer.new()
@@ -374,25 +562,34 @@ func _build_ui() -> void:
 	top_vbox.add_child(top_row)
 	_top_row = top_row
 
-	# 1. Moves Capsule (Deep Ocean Glass w/ Aqua Pearl rim)
+	# 1. Prominent Beveled Moves Crest (left)
 	_moves_pill = PanelContainer.new()
-	_moves_pill.custom_minimum_size = Vector2(82, 56)
-	_moves_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 20, 2, 4))
+	_moves_pill.custom_minimum_size = Vector2(96, 62)
+	_moves_pill.add_theme_stylebox_override("panel", empty_sb)
 	top_row.add_child(_moves_pill)
+	_moves_bg = _add_shader_backdrop(_moves_pill, 0, 0.44, Vector2(96.0 / 62.0, 1.0))
+
+	var moves_pad := MarginContainer.new()
+	moves_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moves_pad.add_theme_constant_override("margin_left", 8)
+	moves_pad.add_theme_constant_override("margin_right", 8)
+	moves_pad.add_theme_constant_override("margin_top", 4)
+	moves_pad.add_theme_constant_override("margin_bottom", 4)
+	_moves_pill.add_child(moves_pad)
 
 	var moves_col := VBoxContainer.new()
 	moves_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	moves_col.add_theme_constant_override("separation", -2)
-	_moves_pill.add_child(moves_col)
+	moves_pad.add_child(moves_col)
 
 	var moves_top := HBoxContainer.new()
 	moves_top.alignment = BoxContainer.ALIGNMENT_CENTER
-	moves_top.add_theme_constant_override("separation", 4)
+	moves_top.add_theme_constant_override("separation", 5)
 	moves_col.add_child(moves_top)
-	moves_top.add_child(UITheme.make_icon("res://assets/textures/icon_arrows.png", Vector2(20, 20)))
-	_moves_lbl = UITheme.make_label("50", 23, Color.WHITE, 2)
+	moves_top.add_child(UITheme.make_icon(TEX_MOVES_ARROWS, Vector2(24, 24)))
+	_moves_lbl = UITheme.make_label("50", 26, Color("#FFFFF6"), 2)
 	moves_top.add_child(_moves_lbl)
-	_moves_title_lbl = UITheme.make_label(tr("MOVES"), 9, Color.WHITE, 1)
+	_moves_title_lbl = UITheme.make_label(tr("MOVES"), 10, UITheme.COL_PEARL_GOLD, 1)
 	moves_col.add_child(_moves_title_lbl)
 
 	var left_spacer := Control.new()
@@ -400,37 +597,38 @@ func _build_ui() -> void:
 	left_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(left_spacer)
 
-	# 2. Compact Stacked Level Progress Capsule (center, ~34% width)
+	# 2. Stacked Level Nameplate + Animated Elemental Progress Meter (center)
 	var lvl_wrap := VBoxContainer.new()
 	lvl_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lvl_wrap.add_theme_constant_override("separation", -4)
+	lvl_wrap.add_theme_constant_override("separation", -5)
 	lvl_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_row.add_child(lvl_wrap)
 
-	var lvl_top_pill := PanelContainer.new()
-	_lvl_top_pill = lvl_top_pill
-	lvl_top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lvl_top_pill.custom_minimum_size = Vector2(106, 25)
-	lvl_top_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 13, 2, 2))
-	lvl_wrap.add_child(lvl_top_pill)
+	_lvl_top_pill = PanelContainer.new()
+	_lvl_top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lvl_top_pill.custom_minimum_size = Vector2(114, 26)
+	_lvl_top_pill.add_theme_stylebox_override("panel", empty_sb)
+	lvl_wrap.add_child(_lvl_top_pill)
+	_lvl_top_bg = _add_shader_backdrop(_lvl_top_pill, 0, 0.85, Vector2(114.0 / 26.0, 1.0))
 	_level_lbl = UITheme.make_label("Level 1", 14, UITheme.COL_PEARL_WHITE, 2)
-	lvl_top_pill.add_child(_level_lbl)
+	_lvl_top_pill.add_child(_level_lbl)
 
 	_lvl_pill = PanelContainer.new()
 	_lvl_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_lvl_pill.custom_minimum_size = Vector2(176, 30)
-	_lvl_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 15, 2, 4))
+	_lvl_pill.custom_minimum_size = Vector2(180, 31)
+	_lvl_pill.add_theme_stylebox_override("panel", empty_sb)
 	lvl_wrap.add_child(_lvl_pill)
+	_lvl_pill_bg = _add_shader_backdrop(_lvl_pill, 0, 0.86, Vector2(180.0 / 31.0, 1.0))
 
 	var lvl_pad := MarginContainer.new()
-	lvl_pad.add_theme_constant_override("margin_left", 6)
-	lvl_pad.add_theme_constant_override("margin_right", 6)
-	lvl_pad.add_theme_constant_override("margin_top", 4)
-	lvl_pad.add_theme_constant_override("margin_bottom", 4)
+	lvl_pad.add_theme_constant_override("margin_left", 7)
+	lvl_pad.add_theme_constant_override("margin_right", 7)
+	lvl_pad.add_theme_constant_override("margin_top", 5)
+	lvl_pad.add_theme_constant_override("margin_bottom", 5)
 	_lvl_pill.add_child(lvl_pad)
 
 	_progress_track = PanelContainer.new()
-	_progress_track.custom_minimum_size = Vector2(118, 20)
+	_progress_track.custom_minimum_size = Vector2(124, 20)
 	_progress_track.clip_contents = true
 	_progress_track.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#156B84"), 10, 1))
 	lvl_pad.add_child(_progress_track)
@@ -443,8 +641,13 @@ func _build_ui() -> void:
 	_progress_fill = Panel.new()
 	_progress_fill.position = Vector2(2, 2)
 	_progress_fill.size = Vector2(0, 16)
-	_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#2CE5AC"), Color("#A2FFE3"), 8, 1))
+	_progress_fill.add_theme_stylebox_override("panel", empty_sb)
 	track_inner.add_child(_progress_fill)
+	_progress_fill_bg = _add_shader_backdrop(_progress_fill, 1, 0.90, Vector2(4.0, 1.0))
+	_progress_fill.resized.connect(func() -> void:
+		if _progress_fill_bg != null and is_instance_valid(_progress_fill_bg) and _progress_fill_bg.material is ShaderMaterial:
+			(_progress_fill_bg.material as ShaderMaterial).set_shader_parameter("rect_aspect", Vector2(maxf(_progress_fill.size.x, 4.0) / maxf(_progress_fill.size.y, 1.0), 1.0))
+	)
 
 	_goal_lbl = UITheme.make_label("0/6", 13, Color.WHITE, 2)
 	_goal_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -455,7 +658,7 @@ func _build_ui() -> void:
 	right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(right_spacer)
 
-	# 3. Coins + Streak stack (right)
+	# 3. Currency Capsule + Connected 5-Gem Streak Conduit (right)
 	var right_col := VBoxContainer.new()
 	right_col.add_theme_constant_override("separation", 4)
 	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -463,10 +666,17 @@ func _build_ui() -> void:
 
 	_coins_btn = Button.new()
 	_coins_btn.name = "HudCoinsButton"
-	_coins_btn.custom_minimum_size = Vector2(116, 34)
-	UITheme.style_button(_coins_btn, "violet", 16, 15)
+	_coins_btn.custom_minimum_size = Vector2(122, 34)
+	_coins_btn.focus_mode = Control.FOCUS_ALL
+	_coins_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_coins_btn.add_theme_stylebox_override("normal", empty_sb)
+	_coins_btn.add_theme_stylebox_override("hover", empty_sb)
+	_coins_btn.add_theme_stylebox_override("pressed", empty_sb)
+	_coins_btn.add_theme_stylebox_override("focus", empty_sb)
+	UITheme.attach_press_bounce(_coins_btn)
 	_coins_btn.pressed.connect(func() -> void: coins_pressed.emit())
 	right_col.add_child(_coins_btn)
+	_coins_bg = _add_shader_backdrop(_coins_btn, 0, 0.90, Vector2(122.0 / 34.0, 1.0))
 
 	var c_row := HBoxContainer.new()
 	c_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -474,32 +684,56 @@ func _build_ui() -> void:
 	c_row.add_theme_constant_override("separation", 5)
 	c_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coins_btn.add_child(c_row)
-	c_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(22, 22)))
+	c_row.add_child(UITheme.make_icon(TEX_COIN, Vector2(22, 22)))
 	_coins_lbl = UITheme.make_label("1500", 15, Color.WHITE, 2)
 	c_row.add_child(_coins_lbl)
-	c_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_plus_gem.png", Vector2(18, 18)))
+	c_row.add_child(UITheme.make_icon(TEX_PLUS, Vector2(18, 18)))
 
-	# 5-slot Streak pill
+	# Connected 5-Gemstone Streak Meter
 	_streak_pill = PanelContainer.new()
-	_streak_pill.custom_minimum_size = Vector2(116, 24)
-	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 12, 2))
+	_streak_pill.custom_minimum_size = Vector2(122, 26)
+	_streak_pill.add_theme_stylebox_override("panel", empty_sb)
 	right_col.add_child(_streak_pill)
+	_streak_bg = _add_shader_backdrop(_streak_pill, 0, 0.88, Vector2(122.0 / 26.0, 1.0))
 
 	var st_pad := MarginContainer.new()
-	st_pad.add_theme_constant_override("margin_left", 6)
-	st_pad.add_theme_constant_override("margin_right", 6)
+	st_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_pad.add_theme_constant_override("margin_left", 7)
+	st_pad.add_theme_constant_override("margin_right", 7)
+	st_pad.add_theme_constant_override("margin_top", 2)
+	st_pad.add_theme_constant_override("margin_bottom", 2)
 	_streak_pill.add_child(st_pad)
 
+	var st_wrap := Control.new()
+	st_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	st_pad.add_child(st_wrap)
+
+	_streak_conduit = ColorRect.new()
+	_streak_conduit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_streak_conduit.anchor_left = 0.08
+	_streak_conduit.anchor_right = 0.72
+	_streak_conduit.anchor_top = 0.5
+	_streak_conduit.anchor_bottom = 0.5
+	_streak_conduit.offset_top = -1.0
+	_streak_conduit.offset_bottom = 1.0
+	_streak_conduit.color = Color(UITheme.COL_PEARL_GOLD.r, UITheme.COL_PEARL_GOLD.g, UITheme.COL_PEARL_GOLD.b, 0.55)
+	st_wrap.add_child(_streak_conduit)
+
 	var st_row := HBoxContainer.new()
+	st_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	st_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	st_row.add_theme_constant_override("separation", 2)
-	st_pad.add_child(st_row)
+	st_row.add_theme_constant_override("separation", 3)
+	st_wrap.add_child(st_row)
 	for i in range(5):
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(12, 11)
-		pip.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_TRACK_DEEP, Color("#126582"), 4, 1))
-		st_row.add_child(pip)
-		_streak_pips.append(pip)
+		var gem := TextureRect.new()
+		gem.texture = _tex_streak_off
+		gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gem.custom_minimum_size = Vector2(15, 16)
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		st_row.add_child(gem)
+		_streak_gems.append(gem)
 	st_row.add_child(UITheme.make_label("+1", 11, UITheme.COL_PEARL_GOLD, 2))
 
 	# Compact Rescue Objective Pill (shown only on Animal Rescue levels)
@@ -542,7 +776,7 @@ func _build_ui() -> void:
 	_rescue_count_lbl = UITheme.make_label("2 Left", 13, UITheme.COL_PEARL_GOLD, 2)
 	r_row.add_child(_rescue_count_lbl)
 
-	# Tutorial Banner (Centered rounded purple pill, pink heading + white instruction text)
+	# Tutorial Banner
 	var tut_center := CenterContainer.new()
 	tut_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_vbox.add_child(tut_center)
@@ -585,7 +819,7 @@ func _build_ui() -> void:
 	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_vbox.add_child(mid_spacer)
 
-	# Bottom Flush Violet Dock (Gear far left | Link, Lightbulb, Compass grouped right)
+	# --- COMPACT KINGDOM-THEMED BOTTOM TOOLBAR (Evenly Distributed 4-Slot Layout) ---
 	_bottom_margin = MarginContainer.new()
 	_bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom_margin.add_theme_constant_override("margin_left", 0)
@@ -593,96 +827,102 @@ func _build_ui() -> void:
 	_bottom_margin.add_theme_constant_override("margin_bottom", 0)
 	root_vbox.add_child(_bottom_margin)
 
-	var dock_sb := StyleBoxFlat.new()
-	dock_sb.bg_color = UITheme.COL_DOCK_VIOLET
-	dock_sb.border_color = UITheme.COL_PEARL_GOLD
-	dock_sb.border_width_top = 2
-	dock_sb.corner_radius_top_left = 26
-	dock_sb.corner_radius_top_right = 26
-	dock_sb.corner_radius_bottom_left = 0
-	dock_sb.corner_radius_bottom_right = 0
-	dock_sb.shadow_color = Color(0.015, 0.08, 0.14, 0.48)
-	dock_sb.shadow_size = 8
-	dock_sb.shadow_offset = Vector2(0, -2)
-
-	var dock_panel := PanelContainer.new()
-	dock_panel.custom_minimum_size = Vector2(0, 88)
-	dock_panel.add_theme_stylebox_override("panel", dock_sb)
-	_bottom_margin.add_child(dock_panel)
-	_dock_panel = dock_panel
+	_dock_panel = PanelContainer.new()
+	_dock_panel.custom_minimum_size = Vector2(0, 90)
+	_dock_panel.add_theme_stylebox_override("panel", empty_sb)
+	_bottom_margin.add_child(_dock_panel)
+	_dock_backdrop = _add_shader_backdrop(_dock_panel, 2, 0.25, Vector2(6.0, 1.0))
 
 	var dock_pad := MarginContainer.new()
-	dock_pad.add_theme_constant_override("margin_left", 20)
-	dock_pad.add_theme_constant_override("margin_right", 18)
-	dock_pad.add_theme_constant_override("margin_top", 10)
-	dock_pad.add_theme_constant_override("margin_bottom", 10)
-	dock_panel.add_child(dock_pad)
+	dock_pad.add_theme_constant_override("margin_left", 16)
+	dock_pad.add_theme_constant_override("margin_right", 16)
+	dock_pad.add_theme_constant_override("margin_top", 8)
+	dock_pad.add_theme_constant_override("margin_bottom", 8)
+	_dock_panel.add_child(dock_pad)
 
-	var dock_row := HBoxContainer.new()
-	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", 14)
-	dock_pad.add_child(dock_row)
+	_dock_row = HBoxContainer.new()
+	_dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dock_row.add_theme_constant_override("separation", 8)
+	dock_pad.add_child(_dock_row)
 
-	# 1. Gear (circle, pinned left)
-	var gear_btn := UITheme.make_button("", "light_circle", Vector2(56, 56), 14, 28)
-	_gear_btn = gear_btn
-	gear_btn.name = "HudSettingsButton"
-	gear_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gear_btn.pressed.connect(func() -> void: settings_pressed.emit())
-	dock_row.add_child(gear_btn)
+	# Slot 1: Settings Circular Jewel Medallion (balanced inside equal flex column)
+	var gear_cell := CenterContainer.new()
+	gear_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock_row.add_child(gear_cell)
+
+	_gear_btn = UITheme.make_button("", "light_circle", Vector2(60, 60), 14, 30)
+	_gear_btn.name = "HudSettingsButton"
+	_gear_btn.pressed.connect(func() -> void: settings_pressed.emit())
+	gear_cell.add_child(_gear_btn)
 	var gc := CenterContainer.new()
 	gc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gear_btn.add_child(gc)
-	gc.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_gear_medallion.png", Vector2(38, 38)))
+	_gear_btn.add_child(gc)
+	gc.add_child(UITheme.make_icon(TEX_GEAR, Vector2(40, 40)))
 
-	var dock_spacer := Control.new()
-	dock_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dock_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock_row.add_child(dock_spacer)
-
-	# 2-4. Link | Lightbulb | Compass (squircles with top-right floating badge)
+	# Slots 2-4: Swap/Link | Hint/Lightbulb | Shuffle/Compass — large 3D medallions with integrated price/qty pills
 	var boosters := [
-		{"kind": "link", "icon": "res://assets/textures/icon_link.png"},
-		{"kind": "lightbulb", "icon": "res://assets/textures/icon_lightbulb.png"},
-		{"kind": "compass", "icon": "res://assets/textures/icon_compass.png"},
+		{"kind": "link", "icon": TEX_BOOSTER_LINK},
+		{"kind": "lightbulb", "icon": TEX_BOOSTER_HINT},
+		{"kind": "compass", "icon": TEX_BOOSTER_SHUFFLE},
 	]
 	for b in boosters:
 		var kind: String = str(b["kind"])
-		var slot := Control.new()
-		slot.custom_minimum_size = Vector2(64, 58)
-		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dock_row.add_child(slot)
+		var b_cell := CenterContainer.new()
+		b_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dock_row.add_child(b_cell)
 
-		var btn := UITheme.make_button("", "squircle_locked", Vector2(60, 56), 13, 18)
+		var slot := Control.new()
+		slot.custom_minimum_size = Vector2(90, 70)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b_cell.add_child(slot)
+
+		var btn := Button.new()
 		btn.name = "Booster_%s" % kind
-		btn.position = Vector2(0, 2)
+		btn.custom_minimum_size = Vector2(84, 64)
+		btn.size = Vector2(84, 64)
+		btn.position = Vector2(0, 3)
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.add_theme_stylebox_override("normal", empty_sb)
+		btn.add_theme_stylebox_override("hover", empty_sb)
+		btn.add_theme_stylebox_override("pressed", empty_sb)
+		btn.add_theme_stylebox_override("disabled", empty_sb)
+		btn.add_theme_stylebox_override("focus", empty_sb)
+		UITheme.attach_press_bounce(btn)
 		btn.pressed.connect(func() -> void: booster_pressed.emit(kind))
 		slot.add_child(btn)
 
+		var bg_plate := _add_shader_backdrop(btn, 4, 0.36, Vector2(84.0 / 64.0, 1.0))
+
 		var bc_center := CenterContainer.new()
 		bc_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bc_center.offset_bottom = -6.0
 		bc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(bc_center)
-		bc_center.add_child(UITheme.make_icon(str(b["icon"]), Vector2(32, 32)))
+		var b_ic := UITheme.make_icon(str(b["icon"]), Vector2(38, 38))
+		bc_center.add_child(b_ic)
 
-		var lock_ic := UITheme.make_icon("res://assets/textures/ui_home/ui_lock_gold.png", Vector2(22, 22))
-		lock_ic.position = Vector2(44, -3)
+		var lock_ic := UITheme.make_icon(TEX_LOCK, Vector2(22, 22))
+		lock_ic.position = Vector2(70, -2)
 		slot.add_child(lock_ic)
 
 		var badge_pill := PanelContainer.new()
 		badge_pill.visible = false
 		badge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge_pill.position = Vector2(32, -4)
-		badge_pill.custom_minimum_size = Vector2(32, 20)
-		badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#29C95A"), Color("#86FFA8"), 10, 1))
+		badge_pill.position = Vector2(44, 46)
+		badge_pill.custom_minimum_size = Vector2(44, 20)
+		badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#12B878"), Color("#94FFCE"), 9, 1))
 		slot.add_child(badge_pill)
 
 		var badge := UITheme.make_label("x1", 11, Color.WHITE, 1)
 		badge_pill.add_child(badge)
 
 		_booster_btns[kind] = btn
+		_booster_bgs[kind] = bg_plate
+		_booster_icons[kind] = b_ic
 		_booster_badges[kind] = badge
 		_booster_badge_pills[kind] = badge_pill
 		_booster_locks[kind] = lock_ic

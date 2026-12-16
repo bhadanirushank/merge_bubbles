@@ -114,7 +114,6 @@ func _run() -> void:
 	await _wait_frames(4)
 
 	var trail: KingdomTrailView = main._kingdom_trail_view
-	var wmap: WorldMapView = main._world_map_view
 	var modals: Modals = main._modals
 
 	# Verify exact single companion node exists (no overlapping/duplicate companion instances)
@@ -157,24 +156,13 @@ func _run() -> void:
 		_check(comp.get_current_mascot_id() == exp_c,
 			"Level %d (%s) displays %s even with global theme=%s (got %s)" % [lvl_c, tid_c, exp_c, global_override, comp.get_current_mascot_id()])
 
-	# 4. World Map Kingdom Drawer Badges show exact 30 territory mascots without unlocking themes
+	# 4. Opening Trail across territories does NOT auto-unlock locked Gallery themes
 	st["unlocked_themes"] = ["ocean_coral_lagoon"]
 	st["current_level_index"] = 0
 	st["highest_unlocked_index"] = 0
 	gm.set("state", st)
 	gm.call("select_theme", "ocean_coral_lagoon")
-	main.call("show_world_map")
-	await _wait_frames(3)
-	for kd_name in ["ocean", "fire", "ice", "heaven"]:
-		wmap._open_kingdom_drawer(kd_name)
-		await _wait_frames(2)
-		for t_kd in MapCatalog.get_territories_for_kingdom(kd_name):
-			var d_tid := str(t_kd["id"])
-			var badge_rect := wmap.find_child("DrawerMascot_%s" % d_tid, true, false) as TextureRect
-			_check(badge_rect != null and badge_rect.texture != null and str(badge_rect.get_meta("mascot_id", "")) == str(t_kd["mascot_id"]),
-				"Drawer shows exact territory mascot %s for %s" % [t_kd["mascot_id"], d_tid])
-	wmap._drawer_overlay.visible = false
-	_check(gm.get("state")["unlocked_themes"].size() == 1, "Browsing World Map & territories does NOT auto-unlock locked Gallery themes")
+	_check(gm.get("state")["unlocked_themes"].size() == 1, "Browsing Adventure Trail & territories does NOT auto-unlock locked Gallery themes")
 
 	# 5. Map Scrolling & Kingdom Filters Keep Companion Tied to Progression Level; Scrolled Headers/Rescue Nodes Match Scrolled Territory
 	# Unlock first 130 levels so completed replay & Rescue badges can be tapped & inspected cleanly

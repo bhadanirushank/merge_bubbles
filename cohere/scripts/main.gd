@@ -24,7 +24,6 @@ var _board_controller: BoardController
 var _ui_layer: CanvasLayer
 var _splash_view: SplashView
 var _home_view: HomeView
-var _world_map_view: WorldMapView
 var _kingdom_trail_view: KingdomTrailView
 var _game_hud: GameHUD
 var _tutorial_controller: TutorialController
@@ -125,11 +124,6 @@ func _build_layers() -> void:
 	_home_view.visible = false
 	_ui_layer.add_child(_home_view)
 
-	_world_map_view = WorldMapView.new()
-	_world_map_view.name = "WorldMapView"
-	_world_map_view.visible = false
-	_ui_layer.add_child(_world_map_view)
-
 	_kingdom_trail_view = KingdomTrailView.new()
 	_kingdom_trail_view.name = "KingdomTrailView"
 	_kingdom_trail_view.visible = false
@@ -172,16 +166,15 @@ func _connect_signals() -> void:
 	_home_view.play_pressed.connect(_on_home_play_pressed)
 	_home_view.settings_pressed.connect(func() -> void: _modals.show_menu_settings())
 	_home_view.gallery_pressed.connect(func() -> void: _modals.show_gallery_modal())
-	_home_view.adventure_map_pressed.connect(func() -> void: show_world_map())
+	_home_view.adventure_map_pressed.connect(func() -> void:
+		var cur_lvl: int = int(_gm.call("get_current_level_number")) if _gm != null else 1
+		show_kingdom_trail("all", cur_lvl)
+	)
 	_home_view.lives_pressed.connect(func() -> void: _modals.show_lives_modal())
 	_home_view.shop_pressed.connect(func() -> void: _modals.show_shop_modal())
 	_home_view.daily_spin_pressed.connect(func() -> void: _modals.show_daily_spin_modal())
 
-	_world_map_view.close_pressed.connect(func() -> void: show_home())
-	_world_map_view.open_trail_requested.connect(func(k_filter: String, focus_lvl: int) -> void:
-		show_kingdom_trail(k_filter, focus_lvl)
-	)
-	_kingdom_trail_view.back_to_world_pressed.connect(func() -> void: show_world_map())
+	_kingdom_trail_view.back_to_home_pressed.connect(func() -> void: show_home())
 	_kingdom_trail_view.level_preview_requested.connect(_on_map_level_preview)
 	_kingdom_trail_view.treasure_claim_requested.connect(_on_map_treasure_claim)
 
@@ -217,8 +210,6 @@ func _notification(what: int) -> void:
 		if _modals != null and _modals.get_open_count() > 0:
 			_modals.close_top()
 		elif current_screen == "kingdom_trail":
-			show_world_map()
-		elif current_screen == "world_map":
 			show_home()
 		elif current_screen == "game":
 			show_kingdom_trail() if _launched_from_map else show_home()
@@ -230,8 +221,6 @@ func _on_viewport_resized() -> void:
 		_star_mat.set_shader_parameter("viewport_size", vis)
 	if _home_view != null:
 		_home_view.apply_safe_area(get_viewport())
-	if _world_map_view != null:
-		_world_map_view.apply_safe_area(get_viewport())
 	if _kingdom_trail_view != null:
 		_kingdom_trail_view.apply_safe_area(get_viewport())
 	if _game_hud != null:
@@ -314,7 +303,7 @@ func _on_modal_count_changed(count: int) -> void:
 	_board_controller.lock_input(bg_blocked or current_screen != "game")
 	if _tutorial_controller != null:
 		_tutorial_controller.set_modal_blocked(bg_blocked or current_screen != "game")
-	for view_ctrl in [_home_view, _world_map_view, _kingdom_trail_view, _game_hud]:
+	for view_ctrl in [_home_view, _kingdom_trail_view, _game_hud]:
 		if view_ctrl != null:
 			view_ctrl.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if bg_blocked else Control.FOCUS_BEHAVIOR_INHERITED
 			view_ctrl.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if bg_blocked else Control.MOUSE_BEHAVIOR_INHERITED
@@ -355,8 +344,6 @@ func show_home() -> void:
 	_splash_view.visible = false
 	_home_view.visible = true
 	_home_view.refresh()
-	if _world_map_view != null:
-		_world_map_view.visible = false
 	if _kingdom_trail_view != null:
 		_kingdom_trail_view.visible = false
 	_game_hud.visible = false
@@ -379,31 +366,6 @@ func show_home() -> void:
 		_curtain_tween.tween_property(_curtain, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func show_world_map() -> void:
-	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
-		if str(_board_controller.board.get("status", "")) == "playing":
-			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
-	current_screen = "world_map"
-	_level_active = false
-	_win_flow_busy = false
-	_quit_busy = false
-	if _tutorial_controller != null:
-		_tutorial_controller.stop_and_reset()
-	_modals.close_all()
-	_splash_view.visible = false
-	_home_view.visible = false
-	_kingdom_trail_view.visible = false
-	_game_hud.visible = false
-	_board_layer.visible = false
-	_board_controller.lock_input(true)
-	_world_map_view.visible = true
-	_world_map_view.apply_safe_area(get_viewport())
-	_world_map_view.refresh()
-	if _star_mat != null:
-		_star_mat.set_shader_parameter("scene_dim", 0.20)
-	screen_changed.emit(current_screen)
-
-
 func show_kingdom_trail(kingdom_filter: String = "all", focus_level: int = -1) -> void:
 	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 		if str(_board_controller.board.get("status", "")) == "playing":
@@ -417,7 +379,6 @@ func show_kingdom_trail(kingdom_filter: String = "all", focus_level: int = -1) -
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = false
-	_world_map_view.visible = false
 	_game_hud.visible = false
 	_board_layer.visible = false
 	_board_controller.lock_input(true)
@@ -475,8 +436,6 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	_modals.close_all()
 	_splash_view.visible = false
 	_home_view.visible = false
-	if _world_map_view != null:
-		_world_map_view.visible = false
 	if _kingdom_trail_view != null:
 		_kingdom_trail_view.visible = false
 	_game_hud.visible = true

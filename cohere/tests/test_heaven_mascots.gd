@@ -148,13 +148,7 @@ func _run() -> void:
 		_check(cameo != null and cameo_ic != null and cameo_ic.texture != null, "Gallery cameo rendered for %s" % tid_g)
 	modals.close_all()
 
-	# Adventure Map integration: Main WorldMapView Heaven Shrine + KingdomTrailView companion + Rescue
-	main.call("show_world_map")
-	await _wait_seconds(0.05)
-	var wmap: WorldMapView = main._world_map_view
-	var h_shrine := wmap.find_child("ShrineMascot_heaven", true, false) as MascotDisplay
-	_check(h_shrine != null and h_shrine.get_current_mascot_id() == "mascot_heaven_bunny", "WorldMapView Heaven Shrine displays Angel Bunny")
-
+	# Adventure Map integration: KingdomTrailView companion + Rescue
 	# Progression inside Golden Gates territory (level 80, heaven_golden_gates) assigns Baby Pegasus even if selected theme differs
 	var gg_terr := MapCatalog.get_territory_by_id("heaven_golden_gates")
 	var gg_lvl := int(gg_terr["start_level"])

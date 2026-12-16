@@ -125,22 +125,24 @@ func _run() -> void:
 	var map_btn := home.find_child("AdventureMapButton", true, false) as Button
 	_check(map_btn != null and map_btn.visible, "HomeView renders visible AdventureMapButton")
 
-	# Enter Layer A — World Map
+	# Pressing Map on Home opens Adventure Trail directly & scrolls to current unlocked level (L125)
 	map_btn.emit_signal("pressed")
 	await _wait_frames(4)
-	_check(app.current_screen == "world_map" and app._world_map_view.visible, "Home AdventureMapButton opens WorldMapView")
-	for kd in ["ocean", "fire", "ice", "heaven"]:
-		var kb := app._world_map_view.find_child("KingdomBtn_%s" % kd, true, false) as Button
-		_check(kb != null and kb.visible, "WorldMapView shows %s shrine" % kd)
-
-	# Enter Layer B — Kingdom Adventure Trail
-	app.call("show_kingdom_trail", "all", 125)
-	await _wait_frames(4)
 	var trail: KingdomTrailView = app._kingdom_trail_view
-	_check(app.current_screen == "kingdom_trail" and trail.visible, "KingdomTrailView active at current Level 125")
+	_check(app.current_screen == "kingdom_trail" and trail.visible, "Home AdventureMapButton opens KingdomTrailView directly")
+	_check(app.find_child("WorldMapView", true, false) == null, "Removed WorldMapView overview screen is absent")
+	_check(trail.find_child("TrailBackWorldButton", true, false) == null, "Old TrailBackWorldButton removed")
+	var trail_home_btn := trail.find_child("TrailBackHomeButton", true, false) as Button
+	_check(trail_home_btn != null and trail_home_btn.visible, "TrailBackHomeButton present on Elemental Compass HUD")
 	var pool_counts := trail.get_active_pool_counts()
 	_check(int(pool_counts["total_node_pool"]) <= 24 and int(pool_counts["visible_nodes"]) <= 24 and int(pool_counts["visible_nodes"]) > 0, "Virtualization caps active nodes cleanly (%s)" % str(pool_counts))
-	_check(trail.get_node_for_level(125) != null and trail.get_node_for_level(125).is_current, "Level 125 node bound & marked current")
+	_check(trail.get_node_for_level(125) != null and trail.get_node_for_level(125).is_current, "Current Level 125 node bound & marked current automatically")
+	# Pressing Home button returns directly to HomeView
+	trail_home_btn.emit_signal("pressed")
+	await _wait_frames(3)
+	_check(app.current_screen == "home" and home.visible and not trail.visible, "TrailBackHomeButton returns directly to HomeView")
+	app.call("show_kingdom_trail", "all", 125)
+	await _wait_frames(3)
 
 	# Check Chain Lock + Animal Rescue + Theme Consistency on Level 31 & Level 107
 	trail.scroll_to_level(107, true)
@@ -199,8 +201,6 @@ func _run() -> void:
 	for sz in [Vector2i(390, 844), Vector2i(800, 1280)]:
 		root.size = sz
 		await _wait_frames(3)
-		app.call("show_world_map")
-		await _wait_frames(2)
 		app.call("show_kingdom_trail", "all", 125)
 		await _wait_frames(2)
 		_check(trail.get_active_pool_counts()["visible_nodes"] > 0, "Trail renders visible nodes cleanly at viewport %s" % str(sz))

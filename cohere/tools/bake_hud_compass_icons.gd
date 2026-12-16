@@ -272,11 +272,30 @@ void fragment() {
 		base.rgb += vec3(0.90, 1.0, 0.94) * facet * 0.35 * (1.0 - smoothstep(-0.02, 0.01, dia));
 		COLOR = base;
 
-	} else {
+	} else if (kind == 11) {
 		// 11: Inactive Smoked Sapphire Socket Diamond
 		vec2 q = abs(p);
 		float dia = (q.x * 0.96 + q.y * 0.78) - 0.56;
 		COLOR = shade_metal_gem(dia, dia + 0.02, p, vec3(0.06, 0.14, 0.24), vec3(0.14, 0.28, 0.42), vec3(0.24, 0.34, 0.44), vec3(0.48, 0.60, 0.72), 0.075, 0.18);
+
+	} else {
+		// 12: 3D Fantasy Home House Crest + Ivory-Gold Left Return Arrow
+		float roof = sd_tri(p, vec2(0.14, -0.50), vec2(-0.34, -0.02), vec2(0.62, -0.02), 0.045);
+		float house_b = sd_box(p - vec2(0.14, 0.24), vec2(0.32, 0.26), 0.07);
+		float door = sd_box(p - vec2(0.14, 0.33), vec2(0.11, 0.17), 0.05);
+		float home_d = min(roof, house_b);
+		float arr = min(
+			sd_seg(p, vec2(-0.62, 0.08), vec2(-0.22, 0.08)) - 0.075,
+			min(sd_seg(p, vec2(-0.62, 0.08), vec2(-0.40, -0.14)) - 0.068,
+			    sd_seg(p, vec2(-0.62, 0.08), vec2(-0.40,  0.30)) - 0.068)
+		);
+		float d = min(home_d, arr);
+		vec4 base = shade_metal_gem(d, d + 0.03, p, vec3(0.08, 0.48, 0.72), vec3(0.38, 0.92, 0.98), vec3(0.56, 0.35, 0.08), vec3(1.0, 0.92, 0.56), 0.065, 0.42);
+		float md = 1.0 - smoothstep(-0.012, 0.012, door);
+		base.rgb = mix(base.rgb, vec3(0.32, 0.18, 0.05), md * 0.85);
+		float ma = 1.0 - smoothstep(-0.014, 0.014, arr);
+		base.rgb = mix(base.rgb, mix(vec3(0.94, 0.80, 0.40), vec3(1.0, 0.98, 0.92), clamp(0.65 - p.y, 0.0, 1.0)), ma);
+		COLOR = base;
 	}
 }
 """
@@ -303,6 +322,7 @@ func _run() -> void:
 		{"kind": 9,  "path": "res://assets/textures/ui_hud/ui_elem_heaven.png"},
 		{"kind": 10, "path": "res://assets/textures/ui_hud/ui_streak_gem_on.png"},
 		{"kind": 11, "path": "res://assets/textures/ui_hud/ui_streak_gem_off.png"},
+		{"kind": 12, "path": "res://assets/textures/ui_hud/ui_home_back.png"},
 	]
 	var sh := Shader.new()
 	sh.code = SHADER_CODE

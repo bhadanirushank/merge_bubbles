@@ -5,7 +5,7 @@ extends Control
 ## Uses fixed node/section pools (24 MapLevelNodes, 6 MapTreasureNodes, 4 Territory backdrops)
 ## + O(log T) binary search + bounded LRU texture cache + off-screen animation suspension.
 
-signal back_to_world_pressed
+signal back_to_home_pressed
 signal level_preview_requested(level_index: int)
 signal treasure_claim_requested(treasure_id: String, world_pos: Vector2)
 
@@ -21,7 +21,7 @@ const TRAIL_PATH_SHADER := preload("res://shaders/map_trail_path.gdshader")
 const SECTION_BG_SHADER := preload("res://shaders/map_section_bg.gdshader")
 const COMPASS_HUD_SHADER := preload("res://shaders/hud_compass_ui.gdshader")
 
-const TEX_WORLD_BACK := "res://assets/textures/ui_hud/ui_world_back.png"
+const TEX_HOME_BACK := "res://assets/textures/ui_hud/ui_home_back.png"
 const TEX_ELEM_ALL := "res://assets/textures/ui_hud/ui_elem_all.png"
 const TEX_ELEM_OCEAN := "res://assets/textures/ui_hud/ui_elem_ocean.png"
 const TEX_ELEM_FIRE := "res://assets/textures/ui_hud/ui_elem_fire.png"
@@ -483,9 +483,9 @@ func _build_ui() -> void:
 	row1.add_theme_constant_override("separation", 5)
 	hdr_col.add_child(row1)
 
-	# 1. Back / World Icon Button
+	# 1. Home / Back Icon Button
 	var back_btn := Button.new()
-	back_btn.name = "TrailBackWorldButton"
+	back_btn.name = "TrailBackHomeButton"
 	back_btn.custom_minimum_size = Vector2(84, 38)
 	back_btn.focus_mode = Control.FOCUS_ALL
 	back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -506,13 +506,13 @@ func _build_ui() -> void:
 	back_row.add_theme_constant_override("separation", 4)
 	back_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back_btn.add_child(back_row)
-	back_row.add_child(UITheme.make_icon(TEX_WORLD_BACK, Vector2(20, 20)))
-	back_row.add_child(UITheme.make_label(tr("World"), 12, Color("#FFFDF5"), 1))
+	back_row.add_child(UITheme.make_icon(TEX_HOME_BACK, Vector2(20, 20)))
+	back_row.add_child(UITheme.make_label(tr("Home"), 12, Color("#FFFDF5"), 1))
 	back_btn.pressed.connect(func() -> void:
 		_cancel_celebration_sequence()
 		if _gm != null:
 			_gm.call("set_last_map_position", _center_visible_level(), _kingdom_filter)
-		back_to_world_pressed.emit()
+		back_to_home_pressed.emit()
 	)
 	row1.add_child(back_btn)
 

@@ -104,11 +104,7 @@ func _run() -> void:
 	modals.close_all()
 	await _wait_rendered(4)
 
-	# 5. World Map & Kingdom Trail
-	main.call("show_world_map")
-	await _wait_rendered(16)
-	await _snap("05_world_map.png")
-
+	# 5. Kingdom Trail
 	main.call("show_kingdom_trail", "all", 13)
 	await _wait_rendered(18)
 	await _snap("06_kingdom_trail.png")

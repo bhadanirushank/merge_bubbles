@@ -73,7 +73,7 @@ func apply_kingdom_theme() -> void:
 	if _progress_fill != null:
 		_progress_fill.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["fill_bg"], kp["fill_border"], 8, 1))
 	if _coins_btn != null:
-		UITheme.style_button(_coins_btn, "violet", 14, 13)
+		UITheme.style_button(_coins_btn, "violet", 16, 15)
 	if _tutorial_card != null:
 		_tutorial_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(kp["modal_mid"], kp["modal_border"], 22, 2, 6))
 	if _rescue_pill != null:
@@ -98,7 +98,7 @@ func apply_kingdom_theme() -> void:
 		dock_sb.shadow_offset = Vector2(0, -2)
 		_dock_panel.add_theme_stylebox_override("panel", dock_sb)
 	if _gear_btn != null:
-		UITheme.style_button(_gear_btn, "light_circle", 26, 14)
+		UITheme.style_button(_gear_btn, "light_circle", 28, 14)
 	update_economy()
 
 
@@ -118,7 +118,14 @@ func _apply_responsive_sizes() -> void:
 	if vis.x <= 1.0 or vis.y <= 1.0:
 		vis = Vector2(540.0, 960.0)
 	if _lvl_pill != null:
-		_lvl_pill.custom_minimum_size.x = clampf(vis.x * 0.34, 134.0, 224.0)
+		_lvl_pill.custom_minimum_size.x = clampf(vis.x * 0.33, 116.0, 224.0)
+	if _progress_track != null:
+		_progress_track.custom_minimum_size.x = clampf(vis.x * 0.29, 100.0, 204.0)
+	var coin_w: float = clampf(vis.x * 0.23, 98.0, 128.0)
+	if _coins_btn != null:
+		_coins_btn.custom_minimum_size.x = coin_w
+	if _streak_pill != null:
+		_streak_pill.custom_minimum_size.x = coin_w
 	if _tutorial_card != null:
 		_tutorial_card.custom_minimum_size.x = clampf(vis.x * 0.84, 290.0, 480.0)
 	if _dock_panel != null:
@@ -267,8 +274,8 @@ func update_economy() -> void:
 		var btn: Button = _booster_btns.get(kind)
 
 		if btn != null:
-			UITheme.style_button(btn, "squircle_unlocked" if unlocked else "squircle_locked", 16, 12)
-			btn.modulate = Color.WHITE if unlocked else Color(0.84, 0.96, 0.96, 0.92)
+			UITheme.style_button(btn, "squircle_unlocked" if unlocked else "squircle_locked", 18, 13)
+			btn.modulate = Color.WHITE if unlocked else Color(0.90, 0.96, 1.0, 0.95)
 		if lock_ic != null:
 			lock_ic.visible = not unlocked
 		if badge_pill != null:
@@ -456,25 +463,25 @@ func _build_ui() -> void:
 
 	_coins_btn = Button.new()
 	_coins_btn.name = "HudCoinsButton"
-	_coins_btn.custom_minimum_size = Vector2(102, 28)
-	UITheme.style_button(_coins_btn, "violet", 14, 13)
+	_coins_btn.custom_minimum_size = Vector2(116, 34)
+	UITheme.style_button(_coins_btn, "violet", 16, 15)
 	_coins_btn.pressed.connect(func() -> void: coins_pressed.emit())
 	right_col.add_child(_coins_btn)
 
 	var c_row := HBoxContainer.new()
 	c_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	c_row.add_theme_constant_override("separation", 4)
+	c_row.add_theme_constant_override("separation", 5)
 	c_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coins_btn.add_child(c_row)
-	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(18, 18)))
-	_coins_lbl = UITheme.make_label("1500", 14, Color.WHITE, 2)
+	c_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(22, 22)))
+	_coins_lbl = UITheme.make_label("1500", 15, Color.WHITE, 2)
 	c_row.add_child(_coins_lbl)
-	c_row.add_child(UITheme.make_icon("res://assets/textures/icon_plus_green.png", Vector2(14, 14)))
+	c_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_plus_gem.png", Vector2(18, 18)))
 
 	# 5-slot Streak pill
 	_streak_pill = PanelContainer.new()
-	_streak_pill.custom_minimum_size = Vector2(102, 24)
+	_streak_pill.custom_minimum_size = Vector2(116, 24)
 	_streak_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.COL_PILL_HUD, UITheme.COL_PILL_BORDER, 12, 2))
 	right_col.add_child(_streak_pill)
 
@@ -605,19 +612,19 @@ func _build_ui() -> void:
 	_dock_panel = dock_panel
 
 	var dock_pad := MarginContainer.new()
-	dock_pad.add_theme_constant_override("margin_left", 22)
+	dock_pad.add_theme_constant_override("margin_left", 20)
 	dock_pad.add_theme_constant_override("margin_right", 18)
-	dock_pad.add_theme_constant_override("margin_top", 12)
-	dock_pad.add_theme_constant_override("margin_bottom", 12)
+	dock_pad.add_theme_constant_override("margin_top", 10)
+	dock_pad.add_theme_constant_override("margin_bottom", 10)
 	dock_panel.add_child(dock_pad)
 
 	var dock_row := HBoxContainer.new()
 	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", 16)
+	dock_row.add_theme_constant_override("separation", 14)
 	dock_pad.add_child(dock_row)
 
 	# 1. Gear (circle, pinned left)
-	var gear_btn := UITheme.make_button("", "light_circle", Vector2(52, 52), 14, 26)
+	var gear_btn := UITheme.make_button("", "light_circle", Vector2(56, 56), 14, 28)
 	_gear_btn = gear_btn
 	gear_btn.name = "HudSettingsButton"
 	gear_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -627,7 +634,7 @@ func _build_ui() -> void:
 	gc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear_btn.add_child(gc)
-	gc.add_child(UITheme.make_icon("res://assets/textures/icon_gear.png", Vector2(28, 28)))
+	gc.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_gear_medallion.png", Vector2(38, 38)))
 
 	var dock_spacer := Control.new()
 	dock_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -643,12 +650,12 @@ func _build_ui() -> void:
 	for b in boosters:
 		var kind: String = str(b["kind"])
 		var slot := Control.new()
-		slot.custom_minimum_size = Vector2(58, 54)
+		slot.custom_minimum_size = Vector2(64, 58)
 		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dock_row.add_child(slot)
 
-		var btn := UITheme.make_button("", "squircle_locked", Vector2(54, 52), 12, 16)
+		var btn := UITheme.make_button("", "squircle_locked", Vector2(60, 56), 13, 18)
 		btn.name = "Booster_%s" % kind
 		btn.position = Vector2(0, 2)
 		btn.pressed.connect(func() -> void: booster_pressed.emit(kind))
@@ -658,21 +665,21 @@ func _build_ui() -> void:
 		bc_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		bc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(bc_center)
-		bc_center.add_child(UITheme.make_icon(str(b["icon"]), Vector2(28, 28)))
+		bc_center.add_child(UITheme.make_icon(str(b["icon"]), Vector2(32, 32)))
 
-		var lock_ic := UITheme.make_icon("res://assets/textures/icon_lock.png", Vector2(20, 20))
-		lock_ic.position = Vector2(40, -2)
+		var lock_ic := UITheme.make_icon("res://assets/textures/ui_home/ui_lock_gold.png", Vector2(22, 22))
+		lock_ic.position = Vector2(44, -3)
 		slot.add_child(lock_ic)
 
 		var badge_pill := PanelContainer.new()
 		badge_pill.visible = false
 		badge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge_pill.position = Vector2(30, -4)
-		badge_pill.custom_minimum_size = Vector2(28, 18)
-		badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#29C95A"), Color("#86FFA8"), 9, 1))
+		badge_pill.position = Vector2(32, -4)
+		badge_pill.custom_minimum_size = Vector2(32, 20)
+		badge_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color("#29C95A"), Color("#86FFA8"), 10, 1))
 		slot.add_child(badge_pill)
 
-		var badge := UITheme.make_label("x1", 10, Color.WHITE, 1)
+		var badge := UITheme.make_label("x1", 11, Color.WHITE, 1)
 		badge_pill.add_child(badge)
 
 		_booster_btns[kind] = btn

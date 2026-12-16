@@ -183,6 +183,7 @@ const KINGDOM_UI_PALETTES := {
 }
 
 const BUBBLE_SHADER := preload("res://shaders/glass_bubble.gdshader")
+const CHROME_SHADER := preload("res://shaders/home_chrome_ui.gdshader")
 
 static var active_kingdom: String = "ocean"
 static var _font_cache: Dictionary = {}
@@ -262,9 +263,14 @@ static func _build_capsule_texture(
 		return _tex_cache[key]
 
 	var img := Image.create(tex_size, tex_size, false, Image.FORMAT_RGBA8)
-	var half_w: float = float(tex_size) * 0.5 - 3.0
+	var is_circle_bake := corner_r >= float(tex_size) * 0.40
+	var half_w: float = float(tex_size) * 0.5 - 3.5
 	var half_h: float = float(tex_size) * 0.5 - shadow_pad
-	var center := Vector2(float(tex_size) * 0.5, float(tex_size) * 0.5 - shadow_pad * 0.35)
+	if is_circle_bake:
+		var rad_b: float = minf(half_w, half_h)
+		half_w = rad_b
+		half_h = rad_b
+	var center := Vector2(float(tex_size) * 0.5, float(tex_size) * 0.5 - shadow_pad * 0.36)
 	var half_sz := Vector2(half_w, half_h)
 
 	for y in tex_size:
@@ -272,37 +278,45 @@ static func _build_capsule_texture(
 			var p := Vector2(float(x) + 0.5, float(y) + 0.5) - center
 			var d: float = _sd_round_box(p, half_sz, corner_r)
 
-			# Soft drop shadow underneath shape (Deep Ocean tint)
-			var sd: float = _sd_round_box(p - Vector2(0.0, shadow_pad * 0.62), half_sz, corner_r)
-			var sh_a: float = clampf(1.0 - smoothstep_f(-1.0, shadow_pad * 0.95, sd), 0.0, 1.0) * 0.46
-			var out_c := Color(0.015, 0.08, 0.14, sh_a)
+			# Soft grounded drop shadow underneath shape (Deep Ocean / midnight tint)
+			var sd: float = _sd_round_box(p - Vector2(0.0, shadow_pad * 0.68), half_sz, corner_r)
+			var sh_a: float = clampf(1.0 - smoothstep_f(-1.2, shadow_pad * 0.96, sd), 0.0, 1.0) * 0.50
+			var out_c := Color(0.015, 0.05, 0.12, sh_a)
 
-			var body_a: float = 1.0 - smoothstep_f(-0.75, 0.75, d)
+			var body_a: float = 1.0 - smoothstep_f(-0.78, 0.78, d)
 			if body_a > 0.002:
 				var v_t: float = clampf((p.y + half_h) / maxf(half_h * 2.0, 1.0), 0.0, 1.0)
-				var face_c: Color = top_col.lerp(mid_col, clampf(v_t * 1.45, 0.0, 1.0))
-				face_c = face_c.lerp(bot_col, clampf((v_t - 0.35) / 0.65, 0.0, 1.0))
+				var face_c: Color = top_col.lerp(mid_col, smoothstep_f(0.0, 0.56, v_t))
+				face_c = face_c.lerp(bot_col, smoothstep_f(0.44, 1.0, v_t))
 
-				# Top glossy pill highlight band
-				var gloss_t: float = clampf(1.0 - v_t / 0.24, 0.0, 1.0)
-				if p.y < 0.0 and d < -2.0:
-					face_c = face_c.lerp(top_col.lightened(0.24), gloss_t * 0.35)
+				# Candy-glass curved upper dome highlight ribbon
+				var inner_pad := maxf(outer_frame_w, 2.2)
+				if p.y < -half_h * 0.08 and d < -inner_pad:
+					var gloss_v: float = clampf(1.0 - v_t / 0.34, 0.0, 1.0)
+					var edge_fade := smoothstep_f(-inner_pad - 3.0, -inner_pad - 0.5, d)
+					face_c = face_c.lerp(top_col.lightened(0.32), gloss_v * gloss_v * 0.44 * (1.0 - edge_fade * 0.35))
 
-				# 3D bottom lip when below inner shifted boundary
+				# 3D extruded bottom lip plinth with subtle darkened base catchlight
 				var d_lip: float = _sd_round_box(p + Vector2(0.0, lip_h), half_sz, corner_r)
 				if lip_h > 0.5 and d_lip > 0.0 and p.y > 0.0:
 					var lip_mix := smoothstep_f(-0.5, 1.5, d_lip)
 					face_c = face_c.lerp(lip_col, lip_mix)
 
-				# Inner rim border
-				if rim_col.a > 0.01 and d > -2.4:
-					var rim_mix := smoothstep_f(-2.6, -0.8, d) * rim_col.a
+				# Embossed inner catchlight rim just inside the outer frame
+				if rim_col.a > 0.01 and d < -outer_frame_w * 0.5 and d > -(outer_frame_w + 3.0):
+					var rim_mix := smoothstep_f(-(outer_frame_w + 3.0), -(outer_frame_w + 1.0), d) * rim_col.a * (1.0 - v_t * 0.45)
 					face_c = face_c.lerp(rim_col, rim_mix)
 
-				# Optional thick outer frame (e.g. Level N / Retry lavender-white halo frame)
+				# Beveled metallic/champagne fantasy frame (burnished top specular -> warm bronze underside)
 				if outer_frame_w > 0.5 and d > -outer_frame_w:
-					var fr_mix := smoothstep_f(-outer_frame_w - 0.8, -outer_frame_w + 0.8, d)
-					var shaded_frame: Color = outer_frame_col.lerp(outer_frame_col.darkened(0.24), clampf(v_t * 1.15 - 0.25, 0.0, 1.0))
+					var fr_mix := smoothstep_f(-outer_frame_w - 0.85, -outer_frame_w + 0.75, d)
+					var metal_hi: Color = outer_frame_col.lightened(0.36)
+					var metal_lo: Color = outer_frame_col.darkened(0.34)
+					var shaded_frame: Color = metal_hi.lerp(outer_frame_col, smoothstep_f(0.05, 0.52, v_t))
+					shaded_frame = shaded_frame.lerp(metal_lo, smoothstep_f(0.50, 0.96, v_t))
+					# Crisp 1px outer definition contour
+					if d > -1.35:
+						shaded_frame = shaded_frame.darkened(0.28)
 					face_c = face_c.lerp(shaded_frame, fr_mix)
 
 				face_c.a = body_a
@@ -402,78 +416,107 @@ static func make_recessed_purple_tray_style(radius: int = 24) -> StyleBoxFlat:
 	return sb
 
 
-static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.08, variant: String = "") -> Dictionary:
+static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_boost: float = 0.09, variant: String = "") -> Dictionary:
 	var kp: Dictionary = get_kingdom_colors()
-	var key := "tactile|%s|%s|%s|%d|%.2f|%s" % [active_kingdom, base.to_html(), lip.to_html(), radius, hover_boost, variant]
+	var key := "tactile2|%s|%s|%s|%d|%.2f|%s" % [active_kingdom, base.to_html(), lip.to_html(), radius, hover_boost, variant]
 	if _style_cache.has(key):
 		return _style_cache[key]
 
-	var top_c: Color = base.lightened(0.18)
-	var bot_c: Color = base.darkened(0.06)
-	var rim_c: Color = Color(1.0, 1.0, 1.0, 0.28)
-	var frame_c := Color(0, 0, 0, 0)
-	var frame_w := 0.0
+	var top_c: Color = base.lightened(0.24)
+	var bot_c: Color = base.darkened(0.14)
+	var rim_c: Color = Color(1.0, 1.0, 1.0, 0.42)
+	var frame_c: Color = kp.get("modal_frame", Color("#F4CF70"))
+	var frame_w := 3.6
+	var lip_h := 5.0
+	var is_circle := (variant == "light_circle")
+
 	if variant == "framed_green" or variant == "green":
-		top_c = COL_GREEN_TOP
-		base = COL_GREEN
-		bot_c = Color("#12BA77")
-		lip = COL_GREEN_LIP
+		top_c = Color("#4DF8B1")
+		base = Color("#13C978")
+		bot_c = Color("#088A56")
+		lip = Color("#045333")
+		rim_c = Color(0.86, 1.0, 0.94, 0.56)
 		if variant == "framed_green":
-			frame_c = kp["frame_accent"]
+			frame_c = Color("#F8D46A")
 			frame_w = 5.5
+			lip_h = 6.5
+		else:
+			frame_c = kp.get("frame_accent", Color("#F4CF70"))
+			frame_w = 3.8
+			lip_h = 5.2
+	elif variant == "gold":
+		top_c = Color("#FFF09A")
+		base = Color("#F5B834")
+		bot_c = Color("#D17D14")
+		lip = Color("#874704")
+		rim_c = Color(1.0, 0.99, 0.86, 0.62)
+		frame_c = Color("#FFE688")
+		frame_w = 5.0
+		lip_h = 6.2
+	elif variant == "aqua":
+		top_c = Color("#74F7EE")
+		base = Color("#13BAC8")
+		bot_c = Color("#087C94")
+		lip = Color("#044C60")
+		rim_c = Color(0.88, 1.0, 1.0, 0.54)
+		frame_c = kp.get("frame_accent", Color("#FFE0A3"))
+		frame_w = 4.0
+		lip_h = 5.2
 	elif variant == "blue":
 		top_c = kp["blue_top"]
 		base = kp["blue_base"]
 		bot_c = kp["blue_bot"]
 		lip = kp["blue_lip"]
-		rim_c = Color(0.92, 0.99, 1.0, 0.36)
+		rim_c = Color(0.92, 0.99, 1.0, 0.48)
+		frame_c = kp.get("frame_accent", Color("#FFE0A3"))
+		frame_w = 3.6
 	elif variant == "coral":
-		top_c = COL_CORAL_TOP
-		bot_c = Color("#DC3748")
-	elif variant == "lavender" or variant == "light_circle":
+		top_c = Color("#FF8D98")
+		base = Color("#EF3E53")
+		bot_c = Color("#BD1E34")
+		lip = Color("#7A0C1D")
+		rim_c = Color(1.0, 0.90, 0.92, 0.48)
+		frame_c = Color("#F4CF7B")
+		frame_w = 3.8
+		lip_h = 5.4
+	elif variant == "violet":
+		top_c = (kp["violet_btn"] as Color).lightened(0.24)
+		base = kp["violet_btn"]
+		bot_c = (kp["violet_btn"] as Color).darkened(0.18)
+		lip = kp["violet_lip"]
+		rim_c = Color(0.92, 0.96, 1.0, 0.40)
+		frame_c = kp.get("modal_frame", Color("#F4CF70"))
+		frame_w = 3.6
+	elif variant == "lavender" or variant == "pill" or variant == "light_circle" or variant == "squircle_unlocked":
 		top_c = Color.WHITE
-		bot_c = (kp["light_bg"] as Color).darkened(0.06)
-		rim_c = Color(1.0, 1.0, 1.0, 0.78)
+		base = kp["light_bg"]
+		bot_c = (kp["light_bg"] as Color).darkened(0.09)
+		lip = kp["light_lip"]
+		rim_c = Color(1.0, 1.0, 1.0, 0.85)
+		frame_c = kp.get("modal_frame", Color("#EAD396"))
+		frame_w = 3.8 if (variant == "squircle_unlocked" or variant == "light_circle") else 3.4
+		lip_h = 4.5 if variant == "light_circle" else 4.8
+	elif variant == "squircle_locked":
+		top_c = (kp["sq_locked_bg"] as Color).lightened(0.16)
+		base = kp["sq_locked_bg"]
+		bot_c = (kp["sq_locked_bg"] as Color).darkened(0.16)
+		lip = kp["sq_locked_lip"]
+		rim_c = Color(0.84, 0.94, 1.0, 0.30)
+		frame_c = (kp.get("frame_accent", Color("#98B2C8")) as Color).darkened(0.18)
+		frame_w = 3.2
+		lip_h = 4.4
 
-	if variant == "light_circle" or variant == "lavender" or variant == "pill" or variant == "violet" or variant == "squircle_unlocked" or variant == "squircle_locked":
-		var n_sb := StyleBoxFlat.new()
-		n_sb.bg_color = base
-		n_sb.border_color = lip
-		n_sb.border_width_left = 1
-		n_sb.border_width_right = 1
-		n_sb.border_width_top = 2
-		n_sb.border_width_bottom = 4
-		n_sb.set_corner_radius_all(radius)
-		n_sb.content_margin_left = 12
-		n_sb.content_margin_right = 12
-		n_sb.content_margin_top = 6
-		n_sb.content_margin_bottom = 8
-		n_sb.shadow_color = Color(0.015, 0.09, 0.16, 0.40)
-		n_sb.shadow_size = 5
-		n_sb.shadow_offset = Vector2(0, 3)
+	var tex_sz := 112 if is_circle else 120
+	var r_f := 46.0 if is_circle else clampf(float(radius), 12.0, 26.0)
+	var normal_tex := _build_capsule_texture(top_c, base, bot_c, lip, rim_c, tex_sz, r_f, lip_h, 6.0, frame_c, frame_w)
+	var hover_tex := _build_capsule_texture(top_c.lightened(hover_boost), base.lightened(hover_boost), bot_c.lightened(hover_boost * 0.6), lip, rim_c, tex_sz, r_f, lip_h, 6.0, frame_c.lightened(0.10), frame_w)
+	var pressed_tex := _build_capsule_texture(base.darkened(0.04), base.darkened(0.12), bot_c.darkened(0.12), lip, rim_c, tex_sz, r_f, maxf(lip_h * 0.42, 1.8), 4.0, frame_c.darkened(0.10), frame_w)
+	var dis_tex := _build_capsule_texture(Color("#445F6E"), Color("#334B59"), Color("#243744"), Color("#16242E"), Color(0.75, 0.90, 0.95, 0.16), tex_sz, r_f, 3.5, 4.5, Color("#607685"), maxf(frame_w * 0.72, 2.2))
 
-		var h_sb := n_sb.duplicate() as StyleBoxFlat
-		h_sb.bg_color = base.lightened(hover_boost)
-		var p_sb := n_sb.duplicate() as StyleBoxFlat
-		p_sb.bg_color = base.darkened(0.08)
-		p_sb.border_width_bottom = 2
-		p_sb.border_width_top = 4
-		p_sb.content_margin_top = 8
-		p_sb.content_margin_bottom = 6
-		var d_sb := n_sb.duplicate() as StyleBoxFlat
-		d_sb.bg_color = Color("#2C5D6F")
-		d_sb.border_color = Color("#1B3F4D")
-		var flat_out := {"normal": n_sb, "hover": h_sb, "pressed": p_sb, "disabled": d_sb}
-		_style_cache[key] = flat_out
-		return flat_out
-
-	var r_f := clampf(float(radius), 14.0, 20.0)
-	var normal_tex := _build_capsule_texture(top_c, base, bot_c, lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
-	var hover_tex := _build_capsule_texture(top_c.lightened(hover_boost), base.lightened(hover_boost), bot_c.lightened(hover_boost * 0.6), lip, rim_c, 96, r_f, 4.0, 3.0, frame_c, frame_w)
-	var pressed_tex := _build_capsule_texture(base, base.darkened(0.08), bot_c.darkened(0.10), lip, rim_c, 96, r_f, 2.0, 2.0, frame_c, frame_w)
-	var dis_tex := _build_capsule_texture(Color("#38687A"), Color("#295364"), Color("#1E404F"), Color("#122B37"), Color(0.75, 0.95, 0.95, 0.14), 96, r_f, 3.5, 2.5, frame_c, frame_w)
-
-	var m := clampf(r_f, 14.0, 20.0)
+	var m := 0.0 if is_circle else clampf(r_f + 4.0, 14.0, 26.0)
+	var pad_lr := 4 if is_circle else 14
+	var pad_tb_n := 4 if is_circle else 8
+	var pad_tb_b := 6 if is_circle else 12
 	var make_sb := func(tx: ImageTexture, cm_top: int, cm_bot: int) -> StyleBoxTexture:
 		var s := StyleBoxTexture.new()
 		s.texture = tx
@@ -481,17 +524,17 @@ static func make_tactile_style(base: Color, lip: Color, radius: int = 24, hover_
 		s.texture_margin_right = m
 		s.texture_margin_top = m
 		s.texture_margin_bottom = m
-		s.content_margin_left = 14
-		s.content_margin_right = 14
+		s.content_margin_left = pad_lr
+		s.content_margin_right = pad_lr
 		s.content_margin_top = cm_top
 		s.content_margin_bottom = cm_bot
 		return s
 
 	var out := {
-		"normal": make_sb.call(normal_tex, 8, 12),
-		"hover": make_sb.call(hover_tex, 8, 12),
-		"pressed": make_sb.call(pressed_tex, 11, 9),
-		"disabled": make_sb.call(dis_tex, 8, 11),
+		"normal": make_sb.call(normal_tex, pad_tb_n, pad_tb_b),
+		"hover": make_sb.call(hover_tex, pad_tb_n, pad_tb_b),
+		"pressed": make_sb.call(pressed_tex, pad_tb_n + 2, maxi(pad_tb_b - 3, 2)),
+		"disabled": make_sb.call(dis_tex, pad_tb_n, pad_tb_b),
 	}
 	_style_cache[key] = out
 	return out
@@ -506,10 +549,13 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 		"gold":
 			base = COL_GOLD
 			lip = COL_GOLD_LIP
-			txt_col = Color("#3A2000")
+			txt_col = Color("#3A1D00")
 		"coral":
 			base = COL_CORAL
 			lip = COL_CORAL_LIP
+		"aqua":
+			base = Color("#13BAC8")
+			lip = Color("#044C60")
 		"blue":
 			base = kp["blue_base"]
 			lip = kp["blue_lip"]
@@ -539,8 +585,8 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 		_:
 			pass
 
-	var styles: Dictionary = make_tactile_style(base, lip, radius, 0.08, variant)
-	var focus_st := StyleBoxEmpty.new()
+	var styles: Dictionary = make_tactile_style(base, lip, radius, 0.09, variant)
+	var focus_st := (styles["hover"] as StyleBox).duplicate()
 	btn.add_theme_stylebox_override("normal", styles["normal"])
 	btn.add_theme_stylebox_override("hover", styles["hover"])
 	btn.add_theme_stylebox_override("pressed", styles["pressed"])
@@ -551,26 +597,37 @@ static func style_button(btn: Button, variant: String = "green", radius: int = 2
 	btn.add_theme_color_override("font_pressed_color", txt_col)
 	btn.add_theme_color_override("font_focus_color", txt_col)
 	btn.add_theme_color_override("font_hover_pressed_color", txt_col)
-	btn.add_theme_color_override("font_disabled_color", Color(0.84, 0.86, 0.96, 0.72))
+	btn.add_theme_color_override("font_disabled_color", Color(0.84, 0.88, 0.96, 0.72))
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_font_override("font", get_rounded_font(700))
 	if txt_col == Color.WHITE:
-		var out_c := Color(0.02, 0.14, 0.22, 0.50)
-		var out_sz := 2
-		if variant == "blue":
-			out_c = Color(0.02, 0.18, 0.29, 0.62)
+		var out_c := Color(0.02, 0.14, 0.22, 0.62)
+		var out_sz := 3
+		if variant == "blue" or variant == "aqua":
+			out_c = Color(0.015, 0.16, 0.28, 0.74)
 			out_sz = 3
 		elif variant == "green" or variant == "framed_green":
-			out_c = Color(0.02, 0.22, 0.16, 0.65)
+			out_c = Color(0.015, 0.22, 0.14, 0.80)
+			out_sz = 4 if variant == "framed_green" else 3
+		elif variant == "coral":
+			out_c = Color(0.28, 0.03, 0.08, 0.76)
 			out_sz = 3
-		btn.add_theme_color_override("font_shadow_color", Color(0.02, 0.12, 0.20, 0.52))
+		btn.add_theme_color_override("font_shadow_color", Color(0.015, 0.10, 0.18, 0.60))
 		btn.add_theme_constant_override("shadow_offset_x", 0)
 		btn.add_theme_constant_override("shadow_offset_y", 2)
 		btn.add_theme_color_override("font_outline_color", out_c)
 		btn.add_theme_constant_override("outline_size", out_sz)
+	elif variant == "gold":
+		btn.add_theme_color_override("font_shadow_color", Color(1.0, 0.96, 0.72, 0.50))
+		btn.add_theme_constant_override("shadow_offset_x", 0)
+		btn.add_theme_constant_override("shadow_offset_y", 1)
+		btn.add_theme_color_override("font_outline_color", Color(1.0, 0.96, 0.76, 0.45))
+		btn.add_theme_constant_override("outline_size", 1)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.focus_mode = Control.FOCUS_ALL
 	attach_press_bounce(btn)
+	if (variant == "framed_green" or variant == "gold") and btn.custom_minimum_size.x >= 145.0:
+		attach_shine_overlay(btn, clampf(float(radius) / maxf(btn.custom_minimum_size.y * 0.5, 22.0), 0.35, 0.95))
 
 
 static func make_button(text: String, variant: String = "green", min_size: Vector2 = Vector2(180, 56), font_size: int = 20, radius: int = 22) -> Button:
@@ -623,6 +680,36 @@ static func make_glass_orb(size_px: float, glow_tint: float = 0.0, wobble_phase:
 	return orb
 
 
+static func attach_shine_overlay(btn: BaseButton, corner_norm: float = 0.82) -> void:
+	if btn == null:
+		return
+	var existing := btn.get_node_or_null("ButtonShineOverlay") as ColorRect
+	if is_instance_valid(existing):
+		if btn.disabled:
+			existing.visible = false
+		return
+	if btn.disabled:
+		return
+	var kp: Dictionary = get_kingdom_colors()
+	var shine := ColorRect.new()
+	shine.name = "ButtonShineOverlay"
+	shine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = CHROME_SHADER
+	mat.set_shader_parameter("mode", 1)
+	mat.set_shader_parameter("corner_norm", clampf(corner_norm, 0.25, 0.96))
+	mat.set_shader_parameter("shimmer_phase", fmod(float(btn.get_instance_id() % 11) * 0.19, 1.0))
+	mat.set_shader_parameter("accent_gold", kp.get("modal_frame", Color("#FFE0A3")))
+	shine.material = mat
+	shine.visible = not btn.disabled
+	btn.add_child(shine)
+	btn.draw.connect(func() -> void:
+		if is_instance_valid(shine):
+			shine.visible = not btn.disabled
+	)
+
+
 static func attach_press_bounce(btn: BaseButton) -> void:
 	if btn.has_meta(&"ui_bounce_wired"):
 		return
@@ -643,17 +730,24 @@ static func attach_press_bounce(btn: BaseButton) -> void:
 		var hm := btn.get_node_or_null("/root/HapticManager")
 		if hm != null and hm.has_method("pulse_button"):
 			hm.call("pulse_button")
-		var tw := btn.create_tween()
-		tw.tween_property(btn, "scale", Vector2(0.95, 0.95), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var tw := btn.create_tween().set_parallel(true)
+		tw.tween_property(btn, "scale", Vector2(0.94, 0.91), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "self_modulate", Color(1.06, 1.06, 1.06, 1.0), 0.06)
 	)
-	btn.button_up.connect(func() -> void:
-		var tw := btn.create_tween()
-		tw.tween_property(btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var reset_btn := func(use_bounce: bool) -> void:
+		var tw := btn.create_tween().set_parallel(true)
+		var trans := Tween.TRANS_BACK if use_bounce else Tween.TRANS_QUAD
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.14).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "self_modulate", Color.WHITE, 0.14)
+	btn.button_up.connect(func() -> void: reset_btn.call(true))
+	btn.mouse_entered.connect(func() -> void:
+		if not btn.disabled and not btn.button_pressed:
+			var tw := btn.create_tween()
+			tw.tween_property(btn, "scale", Vector2(1.025, 1.025), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	)
 	btn.mouse_exited.connect(func() -> void:
-		if btn.scale != Vector2.ONE:
-			var tw := btn.create_tween()
-			tw.tween_property(btn, "scale", Vector2.ONE, 0.10)
+		if btn.scale != Vector2.ONE or btn.self_modulate != Color.WHITE:
+			reset_btn.call(false)
 	)
 
 

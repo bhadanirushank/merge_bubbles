@@ -163,7 +163,8 @@ func refresh() -> void:
 	for kf in _filter_btns.keys():
 		var btn: Button = _filter_btns[kf]
 		var sel: bool = (str(kf) == _kingdom_filter)
-		UITheme.style_button(btn, "aqua" if sel else "violet", 12, 14)
+		UITheme.style_button(btn, "aqua" if sel else "violet", 12, 12)
+		UITheme.fit_button_font_size(btn, maxf(btn.size.x, 72.0), 13, 10)
 	_sync_companion_identity()
 	_sync_visible()
 
@@ -359,7 +360,7 @@ func _build_ui() -> void:
 	row1.add_theme_constant_override("separation", 3)
 	hdr_col.add_child(row1)
 
-	var back_btn := UITheme.make_button("< World", "violet", Vector2(62, 30), 11, 14)
+	var back_btn := UITheme.make_button("< World", "violet", Vector2(78, 36), 12, 14)
 	back_btn.name = "TrailBackWorldButton"
 	back_btn.pressed.connect(func() -> void:
 		_cancel_celebration_sequence()
@@ -369,7 +370,7 @@ func _build_ui() -> void:
 	)
 	row1.add_child(back_btn)
 
-	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(68, 30), 11, 16)
+	_current_btn = UITheme.make_button("Lvl 1", "framed_green", Vector2(82, 36), 12, 17)
 	_current_btn.name = "TrailJumpCurrentButton"
 	_current_btn.pressed.connect(func() -> void:
 		_cancel_celebration_sequence()
@@ -380,7 +381,7 @@ func _build_ui() -> void:
 	)
 	row1.add_child(_current_btn)
 
-	var jump_btn := UITheme.make_button("Realms", "aqua", Vector2(64, 30), 11, 14)
+	var jump_btn := UITheme.make_button("Realms", "aqua", Vector2(78, 36), 13, 14)
 	jump_btn.name = "TrailJumpTerritoryButton"
 	jump_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jump_btn.pressed.connect(_open_jump_picker)
@@ -388,34 +389,34 @@ func _build_ui() -> void:
 
 	var star_pill := PanelContainer.new()
 	star_pill.name = "TrailStarProgressPill"
-	star_pill.custom_minimum_size = Vector2(78, 30)
-	star_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFE066"), 14, 1, 2))
+	star_pill.custom_minimum_size = Vector2(78, 36)
+	star_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFE066"), 16, 1, 2))
 	row1.add_child(star_pill)
 	var sr := HBoxContainer.new()
 	sr.alignment = BoxContainer.ALIGNMENT_CENTER
 	sr.add_theme_constant_override("separation", 3)
 	star_pill.add_child(sr)
-	sr.add_child(UITheme.make_icon("res://assets/textures/icon_star_gold.png", Vector2(14, 14)))
-	_stars_lbl = UITheme.make_label("0/7050", 11, Color("#FFF4BF"), 1)
+	sr.add_child(UITheme.make_icon("res://assets/textures/icon_star_gold.png", Vector2(15, 15)))
+	_stars_lbl = UITheme.make_label("0/7050", 12, Color("#FFF4BF"), 1)
 	_stars_lbl.name = "TrailStarProgressLabel"
 	sr.add_child(_stars_lbl)
 
 	var coin_pill := PanelContainer.new()
-	coin_pill.custom_minimum_size = Vector2(60, 30)
-	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFD96A"), 14, 1, 2))
+	coin_pill.custom_minimum_size = Vector2(64, 36)
+	coin_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.04, 0.16, 0.27, 0.90), Color("#FFD96A"), 16, 1, 2))
 	row1.add_child(coin_pill)
 	var cr := HBoxContainer.new()
 	cr.alignment = BoxContainer.ALIGNMENT_CENTER
 	cr.add_theme_constant_override("separation", 3)
 	coin_pill.add_child(cr)
-	cr.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(14, 14)))
-	_coins_lbl = UITheme.make_label("1500", 11, UITheme.COL_PEARL_GOLD, 1)
+	cr.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(16, 16)))
+	_coins_lbl = UITheme.make_label("1500", 12, UITheme.COL_PEARL_GOLD, 1)
 	cr.add_child(_coins_lbl)
 
 	# Compact segmented elemental filter bar
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_theme_constant_override("separation", 4)
+	row2.add_theme_constant_override("separation", 5)
 	hdr_col.add_child(row2)
 	for fspec in [
 		{"id": "all", "label": "All (30)"},
@@ -425,7 +426,7 @@ func _build_ui() -> void:
 		{"id": "heaven", "label": "Heaven"},
 	]:
 		var fid := str(fspec["id"])
-		var fb := UITheme.make_button(str(fspec["label"]), "violet", Vector2(64, 24), 11, 10)
+		var fb := UITheme.make_button(str(fspec["label"]), "violet", Vector2(64, 36), 12, 12)
 		fb.name = "FilterBtn_%s" % fid
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fb.pressed.connect(func() -> void: set_kingdom_filter(fid))
@@ -499,7 +500,12 @@ func _build_jump_picker() -> void:
 	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hdr.add_child(t_lbl)
-	var cb := UITheme.make_button("X", "coral", Vector2(36, 36), 14, 18)
+	var cb := UITheme.make_button("", "light_circle", Vector2(44, 44), 16, 22)
+	var cb_cc := CenterContainer.new()
+	cb_cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cb_cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cb.add_child(cb_cc)
+	cb_cc.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_close_gem.png", Vector2(20, 20)))
 	cb.pressed.connect(func() -> void: _jump_overlay.visible = false)
 	hdr.add_child(cb)
 
@@ -528,7 +534,7 @@ func _open_jump_picker() -> void:
 		var btn := UITheme.make_button(
 			"%s (%s) • L%d–%d • %d/%d★" % [str(t["name"]), km, sl, el, int(tsp["earned"]), int(tsp["max"])],
 			"aqua" if reached else "violet",
-			Vector2(0, 42), 12, 14
+			Vector2(0, 48), 13, 15
 		)
 		btn.pressed.connect(func() -> void:
 			_jump_overlay.visible = false

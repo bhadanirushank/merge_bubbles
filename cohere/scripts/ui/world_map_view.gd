@@ -170,7 +170,7 @@ func _build_ui() -> void:
 	top_bar.add_theme_constant_override("separation", 8)
 	_top_margin.add_child(top_bar)
 
-	var back_btn := UITheme.make_button("< Home", "violet", Vector2(92, 42), 14, 18)
+	var back_btn := UITheme.make_button("< Home", "violet", Vector2(106, 44), 15, 18)
 	back_btn.name = "WorldBackHomeButton"
 	back_btn.pressed.connect(func() -> void: close_pressed.emit())
 	top_bar.add_child(back_btn)
@@ -190,11 +190,11 @@ func _build_ui() -> void:
 	r_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	r_row.add_theme_constant_override("separation", 6)
 	res_pill.add_child(r_row)
-	r_row.add_child(UITheme.make_icon("res://assets/textures/icon_heart.png", Vector2(18, 18)))
-	_hearts_lbl = UITheme.make_label("5", 13, Color.WHITE, 1)
+	r_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_heart_gem.png", Vector2(20, 20)))
+	_hearts_lbl = UITheme.make_label("5", 14, Color.WHITE, 1)
 	r_row.add_child(_hearts_lbl)
-	r_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(18, 18)))
-	_coins_lbl = UITheme.make_label("1500", 13, UITheme.COL_PEARL_GOLD, 1)
+	r_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(20, 20)))
+	_coins_lbl = UITheme.make_label("1500", 14, UITheme.COL_PEARL_GOLD, 1)
 	r_row.add_child(_coins_lbl)
 
 	# Zoom controls docked unobtrusively upper-right under header
@@ -209,10 +209,10 @@ func _build_ui() -> void:
 	zoom_pad.add_child(zoom_row)
 	overlay.add_child(zoom_pad)
 
-	var z_out := UITheme.make_button("-", "violet", Vector2(36, 36), 18, 14)
+	var z_out := UITheme.make_button("-", "violet", Vector2(44, 44), 20, 16)
 	z_out.pressed.connect(func() -> void: _set_zoom(_zoom_level - 0.18))
 	zoom_row.add_child(z_out)
-	var z_in := UITheme.make_button("+", "violet", Vector2(36, 36), 18, 14)
+	var z_in := UITheme.make_button("+", "violet", Vector2(44, 44), 20, 16)
 	z_in.pressed.connect(func() -> void: _set_zoom(_zoom_level + 0.18))
 	zoom_row.add_child(z_in)
 
@@ -232,7 +232,7 @@ func _build_ui() -> void:
 	bot_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom_margin.add_child(bot_center)
 
-	_trail_cta_btn = UITheme.make_button("Explore Trail (Lvl 1)", "framed_green", Vector2(280, 56), 18, 28)
+	_trail_cta_btn = UITheme.make_button("Explore Trail (Lvl 1)", "framed_green", Vector2(300, 62), 19, 30)
 	_trail_cta_btn.name = "WorldExploreTrailButton"
 	_trail_cta_btn.pressed.connect(func() -> void:
 		var cl: int = int(_gm.call("get_current_level_number")) if _gm != null else 1
@@ -426,7 +426,12 @@ func _build_territory_drawer() -> void:
 	_drawer_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title_box.add_child(_drawer_sub)
 
-	var close_b := UITheme.make_button("X", "coral", Vector2(40, 40), 16, 20)
+	var close_b := UITheme.make_button("", "light_circle", Vector2(44, 44), 16, 22)
+	var dc := CenterContainer.new()
+	dc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	close_b.add_child(dc)
+	dc.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_close_gem.png", Vector2(22, 22)))
 	close_b.pressed.connect(func() -> void: _drawer_overlay.visible = false)
 	hdr.add_child(close_b)
 
@@ -440,7 +445,7 @@ func _build_territory_drawer() -> void:
 	_drawer_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(_drawer_list)
 
-	var enter_btn := UITheme.make_button(tr("Open Kingdom Trail"), "framed_green", Vector2(260, 50), 17, 25)
+	var enter_btn := UITheme.make_button(tr("Open Kingdom Trail"), "framed_green", Vector2(276, 56), 18, 28)
 	enter_btn.name = "DrawerOpenTrailButton"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	enter_btn.pressed.connect(func() -> void:
@@ -544,7 +549,7 @@ func _populate_drawer(kingdom: String) -> void:
 		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tx_col.add_child(s_lbl)
 
-		var go_btn := UITheme.make_button("View" if unlocked else "Peek", "aqua" if unlocked else "violet", Vector2(68, 36), 12, 14)
+		var go_btn := UITheme.make_button("View" if unlocked else "Peek", "aqua" if unlocked else "violet", Vector2(78, 40), 13, 15)
 		go_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var focus_target := clampi(cur_lvl, sl, el) if (cur_lvl >= sl and cur_lvl <= el) else sl
 		go_btn.pressed.connect(func() -> void:

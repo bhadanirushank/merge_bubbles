@@ -178,13 +178,13 @@ func _prevent_duplicate_open(tag: String) -> bool:
 
 
 func _make_close_button(on_pressed: Callable) -> Button:
-	var close_btn := UITheme.make_button("", "light_circle", Vector2(44, 44), 16, 22)
+	var close_btn := UITheme.make_button("", "light_circle", Vector2(48, 48), 16, 24)
 	close_btn.name = "ModalCloseButton"
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	close_btn.add_child(cc)
-	cc.add_child(UITheme.make_icon("res://assets/textures/icon_close.png", Vector2(20, 20)))
+	cc.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_close_gem.png", Vector2(24, 24)))
 	close_btn.pressed.connect(on_pressed)
 	return close_btn
 
@@ -235,7 +235,7 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 	vbox.add_child(header)
 
 	var left_sp := Control.new()
-	left_sp.custom_minimum_size = Vector2(44, 44)
+	left_sp.custom_minimum_size = Vector2(48, 48)
 	header.add_child(left_sp)
 
 	var title_lbl := UITheme.make_label(title, 30, Color.WHITE, 4)
@@ -253,7 +253,7 @@ func _push_card(title: String, preferred_width: float = 368.0, dismissible: bool
 		header.add_child(close_btn)
 	else:
 		var right_sp := Control.new()
-		right_sp.custom_minimum_size = Vector2(44, 44)
+		right_sp.custom_minimum_size = Vector2(48, 48)
 		header.add_child(right_sp)
 
 	_stack.append({"overlay": overlay, "card": card, "tag": tag if tag != "" else title, "dismissible": dismissible, "on_cancel": on_cancel})
@@ -270,9 +270,9 @@ func _make_toggle_row(gm: Node, btn_sz: float = 80.0, sep: int = 18) -> HBoxCont
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", sep)
 	var items := [
-		{"key": "music", "icon": "res://assets/textures/icon_music.png"},
-		{"key": "sfx", "icon": "res://assets/textures/icon_sfx.png"},
-		{"key": "haptics", "icon": "res://assets/textures/icon_haptics.png"},
+		{"key": "music", "icon": "res://assets/textures/ui_home/ui_music_note.png"},
+		{"key": "sfx", "icon": "res://assets/textures/ui_home/ui_sfx_horn.png"},
+		{"key": "haptics", "icon": "res://assets/textures/ui_home/ui_haptics_wave.png"},
 	]
 	for item in items:
 		var k: String = str(item["key"])
@@ -358,7 +358,8 @@ func show_in_game_settings(on_themes: Callable, on_quit_request: Callable) -> vo
 	if _prevent_duplicate_open("in_game_settings"):
 		return
 	var gm := get_node_or_null("/root/GameManager")
-	var dlg := _push_card(tr("Settings"), 364.0, true, Callable(), "in_game_settings")
+	var vis_in: float = get_viewport_rect().size.x
+	var dlg := _push_card(tr("Settings"), 424.0 if vis_in >= 680.0 else 368.0, true, Callable(), "in_game_settings")
 	var body: VBoxContainer = dlg["body"]
 
 	var tray := PanelContainer.new()
@@ -371,27 +372,27 @@ func show_in_game_settings(on_themes: Callable, on_quit_request: Callable) -> vo
 	tray_pad.add_theme_constant_override("margin_bottom", 20)
 	tray.add_child(tray_pad)
 	var vis_w: float = get_viewport_rect().size.x
-	var tog_sz: float = 58.0 if (vis_w > 1.0 and vis_w < 400.0) else 68.0
-	tray_pad.add_child(_make_toggle_row(gm, tog_sz, 14))
+	var tog_sz: float = 78.0 if vis_w >= 680.0 else (60.0 if (vis_w > 1.0 and vis_w < 400.0) else 70.0)
+	tray_pad.add_child(_make_toggle_row(gm, tog_sz, 16))
 
-	# Compact centered lavender pill THEMES button (direct child of body for focus/layout tree parity)
-	var themes_btn := UITheme.make_button("", "lavender", Vector2(168, 44), 16, 22)
+	# Compact centered pearl-gold pill THEMES button (direct child of body for focus/layout tree parity)
+	var themes_btn := UITheme.make_button("", "lavender", Vector2(206, 50), 17, 24)
 	themes_btn.name = "SettingsThemesButton"
 	themes_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var tb_row := HBoxContainer.new()
 	tb_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tb_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tb_row.add_theme_constant_override("separation", 6)
+	tb_row.add_theme_constant_override("separation", 8)
 	tb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	themes_btn.add_child(tb_row)
-	tb_row.add_child(UITheme.make_label(tr("THEMES"), 16, UITheme.COL_INDIGO_TEXT, 0))
-	tb_row.add_child(UITheme.make_icon("res://assets/textures/icon_palette.png", Vector2(18, 18)))
+	tb_row.add_child(UITheme.make_label(tr("THEMES"), 17, UITheme.COL_DARK_INDIGO, 0))
+	tb_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_palette_gem.png", Vector2(24, 24)))
 	themes_btn.pressed.connect(func() -> void:
 		on_themes.call()
 	)
 	body.add_child(themes_btn)
 
-	var quit_btn := UITheme.make_button(tr("Quit Level"), "coral", Vector2(246, 56), 22, 26)
+	var quit_btn := UITheme.make_button(tr("Quit Level"), "coral", Vector2(256, 58), 22, 28)
 	quit_btn.name = "QuitLevelButton"
 	quit_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	quit_btn.pressed.connect(func() -> void:
@@ -503,8 +504,8 @@ func show_menu_settings() -> void:
 	sup_row.add_theme_constant_override("separation", 10)
 	sup_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sup_btn.add_child(sup_row)
-	var sup_ic_sz := roundf(btn_h * 0.54)
-	sup_row.add_child(UITheme.make_icon("res://assets/textures/icon_support.png", Vector2(sup_ic_sz, sup_ic_sz)))
+	var sup_ic_sz := roundf(btn_h * 0.56)
+	sup_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_support_chat.png", Vector2(sup_ic_sz, sup_ic_sz)))
 	var sup_lbl := UITheme.make_label(tr("Support"), btn_fs, Color.WHITE, 4)
 	sup_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.24, 0.09, 0.62))
 	sup_lbl.add_theme_constant_override("outline_size", 3)
@@ -725,7 +726,7 @@ func show_themes_modal() -> void:
 	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	root_col.add_child(hdr)
 	var sp_l := Control.new()
-	sp_l.custom_minimum_size = Vector2(44, 44)
+	sp_l.custom_minimum_size = Vector2(48, 48)
 	hdr.add_child(sp_l)
 	var title_lbl := UITheme.make_label(tr("Theme"), 34, UITheme.COL_PEARL_WHITE, 5)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -778,7 +779,8 @@ func show_themes_modal() -> void:
 		for k_key in filter_btns.keys():
 			var fb: Button = filter_btns[k_key]
 			var is_on := str(k_key) == fk
-			UITheme.style_button(fb, "green" if is_on else "blue", 16, 13)
+			UITheme.style_button(fb, "gold" if is_on else "blue", 18, 14)
+			UITheme.fit_button_font_size(fb, maxf(fb.size.x, 62.0), 14, 11)
 			fb.set_meta(&"filter_active", is_on)
 		for tid_k in card_refs.keys():
 			var rec: Dictionary = card_refs[tid_k]
@@ -795,7 +797,9 @@ func show_themes_modal() -> void:
 	]
 	for fs in filter_specs:
 		var fk_id: String = str(fs["id"])
-		var fb := UITheme.make_button(str(fs["label"]), "green" if fk_id == "all" else "blue", Vector2(clampf(usable_w / 5.5, 58.0, 96.0), 34), 13, 16)
+		var fb_w: float = clampf((usable_w - 28.0) / 5.0, 58.0, 108.0)
+		var fb := UITheme.make_button(str(fs["label"]), "gold" if fk_id == "all" else "blue", Vector2(fb_w, 42), 14, 18)
+		UITheme.fit_button_font_size(fb, fb_w, 14, 11)
 		fb.name = "FilterBtn_%s" % fk_id
 		fb.set_meta(&"filter_active", fk_id == "all")
 		fb.pressed.connect(func() -> void: apply_filter.call(fk_id))
@@ -1038,7 +1042,7 @@ func show_theme_unlock_modal(theme_dict: Dictionary, on_done: Callable) -> void:
 	body.add_child(btn_row)
 
 	var acted := [false]
-	var apply_btn := UITheme.make_button("Apply Theme", "framed_green", Vector2(154, 54), 17, 26)
+	var apply_btn := UITheme.make_button("Apply Theme", "framed_green", Vector2(166, 56), 17, 26)
 	apply_btn.name = "UnlockApplyThemeButton"
 	apply_btn.pressed.connect(func() -> void:
 		if acted[0]:
@@ -1051,7 +1055,7 @@ func show_theme_unlock_modal(theme_dict: Dictionary, on_done: Callable) -> void:
 	)
 	btn_row.add_child(apply_btn)
 
-	var cont_btn := UITheme.make_button("Continue", "blue", Vector2(142, 54), 17, 26)
+	var cont_btn := UITheme.make_button("Continue", "blue", Vector2(150, 56), 17, 26)
 	cont_btn.name = "UnlockContinueButton"
 	cont_btn.pressed.connect(func() -> void:
 		if acted[0]:
@@ -1096,8 +1100,8 @@ func show_lives_modal() -> void:
 	row.add_theme_constant_override("separation", 8)
 	tray_col.add_child(row)
 	for i in range(max_h):
-		var path := "res://assets/textures/icon_heart.png" if i < hearts else "res://assets/textures/icon_heart_x.png"
-		var ic := UITheme.make_icon(path, Vector2(42, 42))
+		var path := "res://assets/textures/ui_home/ui_heart_gem.png" if i < hearts else "res://assets/textures/icon_heart_x.png"
+		var ic := UITheme.make_icon(path, Vector2(44, 44))
 		if i >= hearts:
 			ic.modulate = Color(0.85, 0.80, 0.95, 0.65)
 		row.add_child(ic)
@@ -1105,7 +1109,7 @@ func show_lives_modal() -> void:
 	var timer_lbl := UITheme.make_label("Full Lives (%d/%d)" % [hearts, max_h] if hearts >= max_h else "Next life in %s" % UITheme.format_mmss(secs), 17, UITheme.COL_PEARL_GOLD, 2)
 	tray_col.add_child(timer_lbl)
 
-	var refill_btn := UITheme.make_button("Refill All (1200 Coins)", "gold", Vector2(252, 52), 17, 24)
+	var refill_btn := UITheme.make_button("Refill All (1200 Coins)", "gold", Vector2(268, 56), 17, 26)
 	refill_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	refill_btn.disabled = hearts >= max_h or coins < 1200
 	refill_btn.pressed.connect(func() -> void:
@@ -1115,7 +1119,7 @@ func show_lives_modal() -> void:
 	)
 	body.add_child(refill_btn)
 
-	var free_btn := UITheme.make_button("+1 Practice Heart (Free)", "framed_green", Vector2(252, 54), 17, 26)
+	var free_btn := UITheme.make_button("+1 Practice Heart (Free)", "framed_green", Vector2(268, 58), 17, 28)
 	free_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	free_btn.disabled = hearts >= max_h
 	free_btn.pressed.connect(func() -> void:
@@ -1140,7 +1144,7 @@ func show_shop_modal() -> void:
 	bal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	bal_row.add_theme_constant_override("separation", 8)
 	body.add_child(bal_row)
-	bal_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(30, 30)))
+	bal_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(32, 32)))
 	bal_row.add_child(UITheme.make_label("%d Coins" % coins, 20, UITheme.COL_PEARL_GOLD, 2))
 
 	var tray := PanelContainer.new()
@@ -1157,14 +1161,25 @@ func show_shop_modal() -> void:
 	tray_pad.add_child(tray_col)
 
 	var items := [
-		{"kind": "link", "name": "Link Booster x1"},
-		{"kind": "lightbulb", "name": "Lightbulb Hint x1"},
-		{"kind": "compass", "name": "Compass Booster x1"},
+		{"kind": "link", "name": "Link Booster x1", "icon": "res://assets/textures/icon_link.png"},
+		{"kind": "lightbulb", "name": "Lightbulb Hint x1", "icon": "res://assets/textures/icon_lightbulb.png"},
+		{"kind": "compass", "name": "Compass Booster x1", "icon": "res://assets/textures/icon_compass.png"},
 	]
 	for item in items:
 		var k: String = str(item["kind"])
-		var btn := UITheme.make_button("%s  •  1200" % str(item["name"]), "lavender", Vector2(268, 46), 15, 22)
+		var btn := UITheme.make_button("", "blue", Vector2(288, 54), 15, 22)
 		btn.disabled = coins < 1200
+		var row_i := HBoxContainer.new()
+		row_i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row_i.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_i.add_theme_constant_override("separation", 8)
+		row_i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(row_i)
+		row_i.add_child(UITheme.make_icon(str(item["icon"]), Vector2(26, 26)))
+		var n_lbl := UITheme.make_label(str(item["name"]), 14, Color.WHITE, 2, HORIZONTAL_ALIGNMENT_LEFT)
+		row_i.add_child(n_lbl)
+		row_i.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(20, 20)))
+		row_i.add_child(UITheme.make_label("1200", 14, UITheme.COL_PEARL_GOLD, 2))
 		btn.pressed.connect(func() -> void:
 			if gm != null and gm.call("spend_coins", 1200):
 				gm.call("add_booster_charges", k, 1)
@@ -1173,7 +1188,8 @@ func show_shop_modal() -> void:
 		)
 		tray_col.add_child(btn)
 
-	var bonus_btn := UITheme.make_button("Practice Pouch (+250 Coins)", "framed_green", Vector2(268, 54), 16, 26)
+	var bonus_btn := UITheme.make_button("Practice Pouch (+250 Coins)", "framed_green", Vector2(288, 58), 16, 28)
+	UITheme.fit_button_font_size(bonus_btn, 288.0, 16, 13)
 	bonus_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bonus_btn.pressed.connect(func() -> void:
 		if gm != null:
@@ -1225,7 +1241,7 @@ func show_daily_spin_modal() -> void:
 	result_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tray_col.add_child(result_lbl)
 
-	var spin_btn := UITheme.make_button("SPIN NOW!" if ready else "Come Back Later", "gold" if ready else "lavender", Vector2(228, 54), 19, 26)
+	var spin_btn := UITheme.make_button("SPIN NOW!" if ready else "Come Back Later", "gold" if ready else "lavender", Vector2(248, 58), 19, 28)
 	spin_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	spin_btn.disabled = not ready
 	body.add_child(spin_btn)
@@ -1289,7 +1305,7 @@ func show_out_of_moves_modal(on_revive: Callable, on_give_up: Callable) -> void:
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(left_col)
 	left_col.add_child(UITheme.make_label("+5 moves", 14, UITheme.COL_LAVENDER, 2))
-	var free_btn := UITheme.make_button("Free", "gold", Vector2(134, 54), 20, 24)
+	var free_btn := UITheme.make_button("Free", "gold", Vector2(148, 58), 20, 26)
 	free_btn.name = "ReviveFreeButton"
 	free_btn.pressed.connect(func() -> void:
 		close_top()
@@ -1303,7 +1319,7 @@ func show_out_of_moves_modal(on_revive: Callable, on_give_up: Callable) -> void:
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(right_col)
 	right_col.add_child(UITheme.make_label("+15 moves", 14, UITheme.COL_LAVENDER, 2))
-	var buy_btn := UITheme.make_button("", "framed_green", Vector2(134, 54), 20, 24)
+	var buy_btn := UITheme.make_button("", "framed_green", Vector2(148, 58), 20, 26)
 	buy_btn.name = "ReviveCoinsButton"
 	buy_btn.disabled = coins < revive_cost
 	var buy_row := HBoxContainer.new()
@@ -1312,7 +1328,7 @@ func show_out_of_moves_modal(on_revive: Callable, on_give_up: Callable) -> void:
 	buy_row.add_theme_constant_override("separation", 6)
 	buy_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buy_btn.add_child(buy_row)
-	buy_row.add_child(UITheme.make_icon("res://assets/textures/icon_coin.png", Vector2(24, 24)))
+	buy_row.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(24, 24)))
 	buy_row.add_child(UITheme.make_label(str(revive_cost), 19, Color.WHITE, 2))
 	buy_btn.pressed.connect(func() -> void:
 		if gm != null and gm.call("spend_coins", revive_cost):
@@ -1353,7 +1369,7 @@ func show_quit_confirm_modal(on_confirm_quit: Callable, on_keep_playing: Callabl
 	tray_col.add_child(warn)
 
 	var acted := [false]
-	var quit_btn := UITheme.make_button(tr("Quit"), "coral", Vector2(246, 56), 24, 26)
+	var quit_btn := UITheme.make_button(tr("Quit"), "coral", Vector2(256, 58), 23, 28)
 	quit_btn.name = "ConfirmQuitButton"
 	quit_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	quit_btn.pressed.connect(func() -> void:
@@ -1407,7 +1423,7 @@ func show_level_failed_modal(on_retry: Callable, on_home: Callable, lvl_num: int
 	tray_col.add_child(msg)
 
 	var acted := [false]
-	var retry_btn := UITheme.make_button(tr("Retry"), "framed_green", Vector2(246, 62), 25, 30)
+	var retry_btn := UITheme.make_button(tr("Retry"), "framed_green", Vector2(264, 66), 25, 32)
 	retry_btn.name = "FailedRetryButton"
 	retry_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	retry_btn.set_meta(&"ui_sound_override", "play_start")
@@ -1561,7 +1577,7 @@ func show_perfect_win_modal(lvl_num: int, reward_info: Dictionary, on_claim_next
 		tray_col.add_child(UITheme.make_label("Next Booster (%s): %d/%d" % [str(rp["label"]), int(rp["current"]), int(rp["target"])], 13, UITheme.COL_LAVENDER, 1))
 
 	var coins_amt: int = int(reward_info.get("coin_reward", 50))
-	var claim_btn := UITheme.make_button("Continue  +%d Coins" % coins_amt, "gold", Vector2(256, 56), 19, 28)
+	var claim_btn := UITheme.make_button("Continue  +%d Coins" % coins_amt, "gold", Vector2(276, 62), 20, 30)
 	claim_btn.name = "ClaimWinButton"
 	claim_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	claim_btn.pressed.connect(func() -> void:
@@ -1606,7 +1622,7 @@ func show_reward_unlock_modal(unlocked: Dictionary, on_claim: Callable) -> void:
 	var lbl := UITheme.make_label("Booster Unlocked:\n%s  x%d" % [str(unlocked.get("label", b_kind.capitalize())), int(unlocked.get("amount", 1))], 18, UITheme.COL_PEARL_GOLD, 2)
 	tray_col.add_child(lbl)
 
-	var claim_btn := UITheme.make_button("Claim", "framed_green", Vector2(228, 58), 22, 28)
+	var claim_btn := UITheme.make_button("Claim", "framed_green", Vector2(248, 62), 23, 30)
 	claim_btn.name = "ClaimRewardButton"
 	claim_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	claim_btn.pressed.connect(func() -> void:
@@ -1658,7 +1674,7 @@ func show_mechanic_intro_modal(kind: String) -> void:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pad.add_child(desc)
 
-	var ok_btn := UITheme.make_button("Got it!", "framed_green", Vector2(216, 56), 20, 28)
+	var ok_btn := UITheme.make_button("Got it!", "framed_green", Vector2(232, 58), 20, 28)
 	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok_btn.pressed.connect(func() -> void: close_top())
 	body.add_child(ok_btn)
@@ -1730,15 +1746,9 @@ func _show_subcategories_showcase() -> void:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pad.add_child(desc)
 
-	var tap_btn := Button.new()
+	var tap_btn := UITheme.make_button("Tap to continue", "aqua", Vector2(242, 54), 19, 26)
 	tap_btn.name = "SubcatContinueButton"
-	tap_btn.flat = true
-	tap_btn.text = "Tap to continue"
-	tap_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	tap_btn.add_theme_font_override("font", UITheme.get_rounded_font(700))
-	tap_btn.add_theme_font_size_override("font_size", 20)
-	tap_btn.add_theme_color_override("font_color", Color.WHITE)
-	tap_btn.focus_mode = Control.FOCUS_ALL
+	tap_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tap_btn.pressed.connect(func() -> void: close_top())
 	vbox.add_child(tap_btn)
 
@@ -1946,7 +1956,7 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 			bpill.add_child(bl)
 
 	if unlocked:
-		var play_btn := UITheme.make_button(tr("Play Level %d") % level_num, "framed_green", Vector2(236, 54), 19, 27)
+		var play_btn := UITheme.make_button(tr("Play Level %d") % level_num, "framed_green", Vector2(258, 60), 20, 29)
 		play_btn.name = "PreviewPlayLevelButton"
 		play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		play_btn.pressed.connect(func() -> void:
@@ -1962,7 +1972,7 @@ func show_map_level_preview(level_index: int, on_play: Callable) -> void:
 		lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(lock_lbl)
 
-	var close_btn := UITheme.make_button(tr("Close"), "lavender", Vector2(180, 44), 16, 22)
+	var close_btn := UITheme.make_button(tr("Close"), "lavender", Vector2(198, 48), 16, 24)
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close_btn.pressed.connect(func() -> void: close_top())
 	body.add_child(close_btn)

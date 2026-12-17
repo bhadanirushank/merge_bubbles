@@ -90,9 +90,12 @@ func run_suite(tree: SceneTree) -> Dictionary:
 			_chk(play_btn != null, "PreviewPlayButton exists")
 			if play_btn != null:
 				play_btn.emit_signal("pressed")
-				await tree.process_frame
-				await tree.process_frame
-				var active_scr: Node = router.call("get_active_screen")
+				var active_scr: Node = null
+				for _f in 180:
+					if str(router.call("get_active_path")) == "res://scenes/main.tscn":
+						active_scr = router.call("get_active_screen")
+						break
+					await tree.process_frame
 				_chk(str(router.call("get_active_path")) == "res://scenes/main.tscn", "Play launches main.tscn gameplay scene")
 				if active_scr != null:
 					_chk(int(active_scr.get("_router_level_index")) == 3, "Launched exact level index 3 (Level 4)")

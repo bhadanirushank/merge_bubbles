@@ -1,5 +1,18 @@
 # Progress
 
+## Phase 4 — plan
+- **Goal:** Establish Word Ark's cozy word-rescue positioning in the first 90 seconds (Beats 1–4 + Returning-player sheet) with zero empty screens after onboarding and full localized copy across `en`, `de`, `ja`, and all 9 locales.
+- **Files to add/change:**
+  - `ark/data/onboarding.json` (Beats 1–4 copy, Pip companion metadata, returning bullets, localized Copy Deck for all 9 locales)
+  - `ark/systems/onboarding/onboarding_service.gd` (pure state transitions, `complete_onboarding`, `should_show_returning_sheet`, `mark_returning_sheet_seen`, `get_roster_preview_entries`, `register_translations`)
+  - `ark/ui/screens/onboarding/{onboarding_storm,rescue_pod_overlay,first_rescue_card,returning_sheet}.{tscn,gd}`
+  - Integration points (D-PATHS Phase 4 + D-016): `ark/ui/screens/shell/onboarding_entry.gd` (hosts Beat 1 `OnboardingStorm`), `ark/ui/screens/shell/ark_shell.gd` (Returning-player sheet + Beat 4 coach mark forwarding), `ark/ui/screens/ark/ark_tab.gd` (Beat 4 coach mark + Roster preview with Pip & upcoming silhouettes), `scripts/main.gd` (`onboarding_mode` Level 1 `RescuePodOverlay` + Beat 3 `FirstRescueCard` launch on Level 1 win), `scripts/game/tutorial_controller.gd` (onboarding Copy Deck banner strings when `onboarding_mode` is active), `tools/capture/capture_runner.gd` (Phase 4 captures in `en`, `de`, `ja` at `375x667` and `1024x1366`)
+  - Tests: `tests/unit/test_onboarding_state.gd` (AC-4.1), `tests/scene/test_onboarding_skip.gd` (AC-4.2), `tests/scene/test_cold_start_nonempty.gd` (AC-4.3), `tests/scene/test_returning_sheet.gd` (AC-4.4)
+- **Risks & Mitigations:**
+  - Existing `test_tutorial_and_spawning.gd` asserts standalone Level 1 banner heading `"Keep merging"` -> keep standalone `TutorialController` strings unchanged and switch to Word Ark Copy Deck strings only when `onboarding_mode` is explicitly enabled via router launch.
+  - Existing `test_boot_flow.gd` asserts `res://ark/ui/screens/shell/onboarding_entry.tscn` is reached on fresh boot -> keep `onboarding_entry.tscn` as the router entry point hosting `OnboardingStorm` Beat 1.
+  - `test_shell_safe_area.gd` verifies all visible `BaseButton` nodes in `ArkShell` remain inside safe-area bounds -> render Roster preview tiles on `ArkTab` as `ArkCardTile` / non-`BaseButton` containers and keep `SetSailButton` above the fold.
+
 ## Phase 3 — plan
 - **Goal:** Establish the Word Ark persistent navigation shell (`ArkShell`), `SceneRouter` autoload (screen stack, sheet stack, `tide_wipe` / `fade` transitions, threaded preloading), `HeartsService` adapter, `ArkSplash` -> `ArkLoader` -> `OnboardingEntry` / `ArkShell` boot flow, functional initial `Ark` / `Voyage` / `Daily` / `Journal` tabs, full offline-safe `SettingsSheet`, and Phase 3 gameplay route wiring without breaking locked gameplay or characterization tests.
 - **Files to add/change:**

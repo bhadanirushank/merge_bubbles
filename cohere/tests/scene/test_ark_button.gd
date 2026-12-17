@@ -61,8 +61,8 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	# 2. Simulate tap 1 via InputEventMouseButton -> immediate press feedback within 1 frame + haptic
 	ig.call("clear_all")
 	hap.call("clear_last_event")
-	var press_count := 0
-	btn.pressed.connect(func() -> void: press_count += 1)
+	var counts := {"press": 0}
+	btn.pressed.connect(func() -> void: counts["press"] = int(counts["press"]) + 1)
 
 	var center := btn.get_global_rect().get_center()
 	var ev_down := InputEventMouseButton.new()
@@ -83,7 +83,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_up.global_position = center
 	tree.root.push_input(ev_up, true)
 	await tree.process_frame
-	_chk(press_count == 1, "First tap activates ArkButton once (count=%d)" % press_count)
+	_chk(int(counts["press"]) == 1, "First tap activates ArkButton once (count=%d)" % int(counts["press"]))
 
 	# 3. Repeat tap within 300 ms must be ignored
 	var ev_down2 := InputEventMouseButton.new()
@@ -100,7 +100,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_up2.global_position = center
 	tree.root.push_input(ev_up2, true)
 	await tree.process_frame
-	_chk(press_count == 1, "Repeat tap within 300 ms ignored (count=%d)" % press_count)
+	_chk(int(counts["press"]) == 1, "Repeat tap within 300 ms ignored (count=%d)" % int(counts["press"]))
 
 	# 4. After 320 ms, next tap succeeds
 	await tree.create_timer(0.32).timeout
@@ -118,7 +118,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_up3.global_position = center
 	tree.root.push_input(ev_up3, true)
 	await tree.process_frame
-	_chk(press_count == 2, "Tap after 300 ms accepted (count=%d)" % press_count)
+	_chk(int(counts["press"]) == 2, "Tap after 300 ms accepted (count=%d)" % int(counts["press"]))
 
 	host.queue_free()
 	await tree.process_frame

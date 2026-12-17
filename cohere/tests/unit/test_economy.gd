@@ -82,8 +82,8 @@ func run_suite(_tree: SceneTree) -> Dictionary:
 	_chk(int(svc_cls.call("get_heart_refill_price")) == 300, "Heart refill price == 300")
 	_chk(str(svc_cls.call("difficulty_tier_for_level", 1)) == "easy", "L1 tier is easy")
 	_chk(str(svc_cls.call("difficulty_tier_for_level", 12)) == "hard", "L12 tier is hard")
-	_chk(str(svc_cls.call("difficulty_tier_for_level", 22)) == "hard", "L22 (p=7) tier is hard")
-	_chk(str(svc_cls.call("difficulty_tier_for_level", 25)) == "super_hard", "L25 (p=10) tier is super_hard")
+	_chk(str(svc_cls.call("difficulty_tier_for_level", 17)) == "hard", "L17 (p=7) tier is hard")
+	_chk(str(svc_cls.call("difficulty_tier_for_level", 20)) == "super_hard", "L20 (p=10) tier is super_hard")
 
 	# 6. can_afford, spend, grant
 	_chk(bool(svc_cls.call("can_afford", 300, 300)), "can_afford true when equal")

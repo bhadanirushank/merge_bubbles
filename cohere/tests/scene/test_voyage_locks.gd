@@ -68,7 +68,8 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	voyage_tab.call("tap_territory_card", "ocean_coral_lagoon")
 	await tree.process_frame
 	await tree.process_frame
-	var grid_sheet: Control = router.call("get_top_sheet")
+	var sheets_1: Array = router.get("_sheets") if router.get("_sheets") is Array else []
+	var grid_sheet: Control = sheets_1[sheets_1.size() - 1] if not sheets_1.is_empty() else null
 	_chk(grid_sheet != null and grid_sheet.has_method("tap_level"), "Unlocked ocean_coral_lagoon opens LevelGridSheet")
 	if grid_sheet != null and grid_sheet.has_method("tap_level"):
 		grid_sheet.call("tap_level", 5)

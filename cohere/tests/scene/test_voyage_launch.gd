@@ -73,13 +73,15 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	await tree.process_frame
 	await tree.process_frame
 
-	var grid_sheet: Control = router.call("get_top_sheet")
+	var sheets_1: Array = router.get("_sheets") if router.get("_sheets") is Array else []
+	var grid_sheet: Control = sheets_1[sheets_1.size() - 1] if not sheets_1.is_empty() else null
 	_chk(grid_sheet != null and grid_sheet.has_method("get_cell_for_level"), "LevelGridSheet opened on SceneRouter")
 	if grid_sheet != null and grid_sheet.has_method("get_cell_for_level"):
 		grid_sheet.call("tap_level", 4)
 		await tree.process_frame
 		await tree.process_frame
-		var preview_sheet: Control = router.call("get_top_sheet")
+		var sheets_2: Array = router.get("_sheets") if router.get("_sheets") is Array else []
+		var preview_sheet: Control = sheets_2[sheets_2.size() - 1] if not sheets_2.is_empty() else null
 		_chk(preview_sheet != null and preview_sheet.has_method("get_preview_data"), "LevelPreviewSheet opened on tapping Level 4")
 		if preview_sheet != null:
 			var pdata: Dictionary = preview_sheet.call("get_preview_data")

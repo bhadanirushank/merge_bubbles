@@ -33,6 +33,7 @@ var _hand: TutorialHand
 var _ghost_bubble: BubbleEntity
 
 var _mode: String = "none" # "first_merge" | "contextual_idle" | "none"
+var _onboarding_mode: bool = false
 var _stage: int = 0 # 0 = initial focus, 1 = post-pop stage 2
 var _paused_by_modal: bool = false
 var _active: bool = false
@@ -87,6 +88,12 @@ func bind(bc: BoardController, hud: GameHUD, bg_dim: ColorRect) -> void:
 			_board_controller.level_won.connect(_on_level_ended)
 		if not _board_controller.level_failed.is_connected(_on_level_failed):
 			_board_controller.level_failed.connect(_on_level_failed)
+
+
+func set_onboarding_mode(enabled: bool) -> void:
+	_onboarding_mode = enabled
+	if enabled:
+		OnboardingService.register_translations()
 
 
 func start_for_level(board: Dictionary) -> void:
@@ -221,6 +228,17 @@ func _apply_stage_presentation(board: Dictionary, immediate: bool) -> void:
 		return
 	if _mode == "first_merge":
 		var cleared: int = int(board.get("displayed_pops", board.get("cleared", 0)))
+		if _onboarding_mode:
+			OnboardingService.register_translations()
+			if cleared <= 0:
+				_stage = 0
+				_set_focus_dim(true, immediate)
+				_hud.set_tutorial_banner(true, tr("Drag words that belong together."), tr("Lion, Tiger, Cat… all big cats!"))
+			else:
+				_stage = 1
+				_set_focus_dim(false, immediate)
+				_hud.set_tutorial_banner(true, tr("Complete the group to free a friend."), tr("Drag words that belong together."))
+			return
 		if cleared <= 0:
 			_stage = 0
 			_set_focus_dim(true, immediate)

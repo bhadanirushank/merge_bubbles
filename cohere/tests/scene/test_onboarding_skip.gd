@@ -129,8 +129,8 @@ func run_suite(tree: SceneTree) -> Dictionary:
 
 	var st_after: Dictionary = gm.get("state")
 	var roster: Array = st_after.get("roster", [])
-	_chk(roster.has("ocean_coral_lagoon"), "Pip granted to roster after Skip + Level 1 completion")
-	_chk(str(st_after.get("companion", "")) == "ocean_coral_lagoon", "Pip set as active Companion")
+	_chk(roster.has("mascot_ocean_octopus"), "Pip granted to roster after Skip + Level 1 completion")
+	_chk(str(st_after.get("companion", "")) == "mascot_ocean_octopus", "Pip set as active Companion")
 	_chk(bool(st_after.get("onboarding_done", false)), "onboarding_done = true after Beat 3")
 	_chk(((st_after.get("journal", {}) as Dictionary).get("cards", []) as Array).size() >= 1, "Journal has >= 1 Word Card")
 	_chk(str(router.call("get_active_path")) == SHELL_SCENE, "Beat 3 continues to ArkShell")

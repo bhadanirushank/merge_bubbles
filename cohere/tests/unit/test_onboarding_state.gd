@@ -51,8 +51,8 @@ func run_suite(_tree: SceneTree) -> Dictionary:
 	_chk(bool(fresh.get("onboarding_done", false)), "onboarding_done becomes true")
 	_chk(bool(fresh.get("returning_sheet_seen", false)), "Fresh onboarding marks returning_sheet_seen = true")
 	var roster: Array = fresh.get("roster", [])
-	_chk(roster.has("ocean_coral_lagoon"), "Pip (ocean_coral_lagoon) added to roster")
-	_chk(str(fresh.get("companion", "")) == "ocean_coral_lagoon", "Pip set as active Companion")
+	_chk(roster.has("mascot_ocean_octopus"), "Pip (mascot_ocean_octopus) added to roster")
+	_chk(str(fresh.get("companion", "")) == "mascot_ocean_octopus", "Pip set as active Companion")
 	var cards: Array = (fresh.get("journal", {}) as Dictionary).get("cards", [])
 	_chk(cards.size() >= 2, "Journal contains at least 2 Word Cards after Level 1 onboarding")
 	var disc: Array = fresh.get("discovered_categories", [])
@@ -68,8 +68,8 @@ func run_suite(_tree: SceneTree) -> Dictionary:
 	_chk(err == OK, "SaveService persists onboarding state atomically")
 	var reloaded: Dictionary = save_svc.load_save("", 100010)
 	_chk(bool(reloaded.get("onboarding_done", false)), "Reloaded save retains onboarding_done = true")
-	_chk((reloaded.get("roster", []) as Array).has("ocean_coral_lagoon"), "Reloaded save retains Pip in roster")
-	_chk(str(reloaded.get("companion", "")) == "ocean_coral_lagoon", "Reloaded save retains Pip as Companion")
+	_chk((reloaded.get("roster", []) as Array).has("mascot_ocean_octopus"), "Reloaded save retains Pip in roster")
+	_chk(str(reloaded.get("companion", "")) == "mascot_ocean_octopus", "Reloaded save retains Pip as Companion")
 	_chk(((reloaded.get("journal", {}) as Dictionary).get("cards", []) as Array).size() >= 2, "Reloaded save retains Journal Word Cards")
 
 	# Returning sheet eligibility on migrated save

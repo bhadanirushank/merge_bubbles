@@ -5,6 +5,7 @@ extends Control
 
 const SETTINGS_SHEET_SCENE := "res://ark/ui/screens/settings/settings_sheet.tscn"
 const HEARTS_SHEET_SCENE := "res://ark/ui/screens/shell/hearts_sheet.tscn"
+const RETURNING_SHEET_SCENE := "res://ark/ui/screens/onboarding/returning_sheet.tscn"
 const ARK_TAB_SCENE := "res://ark/ui/screens/ark/ark_tab.tscn"
 const VOYAGE_TAB_SCENE := "res://ark/ui/screens/voyage/voyage_tab.tscn"
 const DAILY_TAB_SCENE := "res://ark/ui/screens/daily/daily_tab.tscn"
@@ -32,6 +33,7 @@ var _signals_wired: bool = false
 
 
 func _ready() -> void:
+	OnboardingService.register_translations()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
@@ -168,11 +170,16 @@ func _wire_services() -> void:
 
 
 func on_enter(params: Dictionary) -> void:
+	OnboardingService.register_translations()
 	var target_tab := clampi(int(params.get("tab", 0)), 0, 3)
 	select_tab(target_tab, false)
 	_refresh_shell()
+	if _tabs.size() > 0 and _tabs[0].has_method("set_onboarding_coach"):
+		_tabs[0].call("set_onboarding_coach", bool(params.get("onboarding_just_completed", false)))
 	if params.has("auto_launch_level"):
 		call_deferred("_launch_level", int(params["auto_launch_level"]))
+	elif not bool(params.get("onboarding_just_completed", false)):
+		call_deferred("_maybe_open_returning_sheet")
 
 
 func on_exit() -> void:
@@ -388,6 +395,22 @@ func _on_hearts_pressed() -> void:
 	var router := get_node_or_null("/root/SceneRouter")
 	if router != null:
 		router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": _realm})
+
+
+func _maybe_open_returning_sheet() -> void:
+	if not is_inside_tree():
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm == null:
+		return
+	var st_var: Variant = gm.get("state")
+	if not (st_var is Dictionary):
+		return
+	if not OnboardingService.should_show_returning_sheet(st_var as Dictionary):
+		return
+	var router := get_node_or_null("/root/SceneRouter")
+	if router != null and int(router.call("get_sheet_count")) == 0:
+		router.call("open_sheet", RETURNING_SHEET_SCENE, {"realm": _realm})
 
 
 func _launch_level(level_index: int) -> void:

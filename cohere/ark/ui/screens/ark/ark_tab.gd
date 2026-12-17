@@ -18,11 +18,17 @@ var _set_sail_btn: ArkButton
 var _territory_lbl: Label
 var _daily_card: ArkCardTile
 var _winds_card: ArkCardTile
+var _coach_panel: ArkPanel
+var _coach_lbl: Label
+var _roster_hdr: Label
+var _roster_list: VBoxContainer
+var _show_coach_mark: bool = false
 var _realm: String = "ocean"
 var _acc_connected: bool = false
 
 
 func _ready() -> void:
+	OnboardingService.register_translations()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_connect_acc()
@@ -123,6 +129,22 @@ func _build_ui() -> void:
 	_set_sail_btn.pressed.connect(_on_set_sail_pressed)
 	_vbox.add_child(_set_sail_btn)
 
+	_coach_panel = ArkPanel.new()
+	_coach_panel.name = "OnboardingCoachMark"
+	_coach_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coach_panel.visible = false
+	_coach_panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			set_onboarding_coach(false)
+	)
+	_vbox.add_child(_coach_panel)
+
+	_coach_lbl = Label.new()
+	_coach_lbl.name = "CoachMarkLabel"
+	_coach_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coach_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_coach_panel.add_child(_coach_lbl)
+
 	_territory_lbl = Label.new()
 	_territory_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_territory_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -138,6 +160,26 @@ func _build_ui() -> void:
 	_winds_card.name = "ArkFairWindsCard"
 	_winds_card.tapped.connect(_on_set_sail_pressed)
 	_vbox.add_child(_winds_card)
+
+	# Roster preview (unlocked friends + next silhouettes)
+	_roster_hdr = Label.new()
+	_roster_hdr.name = "ArkRosterHeader"
+	_roster_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vbox.add_child(_roster_hdr)
+
+	_roster_list = VBoxContainer.new()
+	_roster_list.name = "ArkRosterList"
+	_roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster_list.add_theme_constant_override("separation", ArkTokens.SPACE_SM)
+	_vbox.add_child(_roster_list)
+
+
+func set_onboarding_coach(active: bool) -> void:
+	_show_coach_mark = active
+	if _coach_panel != null:
+		_coach_panel.visible = active
+	if active:
+		refresh()
 
 
 func on_enter(_params: Dictionary) -> void:
@@ -176,7 +218,7 @@ func refresh() -> void:
 	if comp_id == "":
 		comp_id = MapCatalog.get_mascot_id_for_level(cur_num)
 	var mascot_meta := MascotCatalog.get_mascot(comp_id)
-	var mascot_name := str(mascot_meta.get("name", "Octopus"))
+	var mascot_name := "Pip" if comp_id == OnboardingService.PIP_MASCOT_ID else str(mascot_meta.get("name", "Octopus"))
 	var rank_title := SaveService.compute_voyage_rank(total_stars)
 
 	_rank_badge.configure("wind", rank_title, "easy")
@@ -219,8 +261,37 @@ func refresh() -> void:
 	var fw_streak := int(fw.get("streak", 0))
 	_winds_card.configure(tr("Fair Winds"), "%s: %d · %s" % [tr("Streak"), fw_streak, tr("Win 3 in a row for free helpers")], _realm)
 
+	if _coach_panel != null and _coach_lbl != null:
+		_coach_panel.realm = _realm
+		_coach_panel.visible = _show_coach_mark
+		_coach_lbl.text = tr("Tap Set Sail to continue your voyage.")
+		_coach_lbl.add_theme_font_override("font", disp_f)
+		_coach_lbl.add_theme_font_size_override("font_size", cap_sz)
+		_coach_lbl.add_theme_color_override("font_color", ArkTokens.ACCENT_GOLD)
+
+	if _roster_hdr != null and _roster_list != null:
+		_roster_hdr.text = tr("Ark Roster")
+		_roster_hdr.add_theme_font_override("font", disp_f)
+		_roster_hdr.add_theme_font_size_override("font_size", int(acc.call("scaled_font_size", ArkTokens.FONT_BODY)) if acc != null else ArkTokens.FONT_BODY)
+		_roster_hdr.add_theme_color_override("font_color", ArkTokens.ACCENT_GOLD)
+		for ch in _roster_list.get_children():
+			ch.queue_free()
+		for entry in OnboardingService.get_roster_preview_entries(st_dict, 4):
+			var tile := ArkCardTile.new()
+			tile.interactive = false
+			var e_name := str(entry["name"])
+			var e_terr := str(entry["territory"])
+			var e_realm := str(entry["realm"])
+			if bool(entry["unlocked"]):
+				var sub_line := tr("+1 wind move at level start") if bool(entry["is_companion"]) else e_terr
+				tile.configure(e_name, sub_line, e_realm)
+			else:
+				tile.configure("??? · %s" % e_name, tr("Complete the first level of %s to welcome %s") % [e_terr, e_name], e_realm)
+			_roster_list.add_child(tile)
+
 
 func _on_set_sail_pressed() -> void:
+	set_onboarding_coach(false)
 	var gm := get_node_or_null("/root/GameManager")
 	var cur_idx: int = int(gm.call("get_current_level_index")) if gm != null else 0
 	launch_level_requested.emit(cur_idx)

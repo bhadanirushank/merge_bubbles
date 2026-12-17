@@ -56,7 +56,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	var coach := shell.find_child("OnboardingCoachMark", true, false) as Control
 	_chk(coach != null and coach.visible, "Beat 4 coach mark is visible on Ark tab")
 	var daily_card := shell.find_child("ArkDailyCard", true, false)
-	_chk(daily_card != null and str(daily_card.get("subtitle_text")).find("5") >= 0, "Ark Daily card shows Level 5 unlock countdown")
+	_chk(daily_card != null and str(daily_card.get("subtitle")).find("5") >= 0, "Ark Daily card shows Level 5 unlock countdown")
 	var roster_list := shell.find_child("ArkRosterList", true, false)
 	_chk(roster_list != null and roster_list.get_child_count() >= 2, "Ark Roster preview shows Pip plus upcoming silhouettes")
 

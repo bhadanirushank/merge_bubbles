@@ -67,6 +67,9 @@ func _run() -> void:
 	if out_raw.find("phase-3") >= 0:
 		await _run_phase_3_shell(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-4") >= 0:
+		await _run_phase_4_onboarding(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -259,4 +262,118 @@ func _run_phase_3_shell(out_dir: String, size_tag: String, w: int, h: int) -> vo
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE3_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_4_onboarding(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	var win := root.get_window()
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+	var locales: Array = ["en", "de", "ja"] if (w == 375 or w == 1024) else ["en"]
+
+	for loc in locales:
+		Localization.apply_language(loc)
+		var fresh: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+		fresh["onboarding_done"] = false
+		if gm != null:
+			gm.set("state", fresh)
+			gm.call("emit_all")
+
+		# Beat 1: Storm moment with Skip revealed
+		var host := Control.new()
+		host.size = Vector2(w, h)
+		root.add_child(host)
+		var entry := (load("res://ark/ui/screens/shell/onboarding_entry.tscn") as PackedScene).instantiate() as Control
+		host.add_child(entry)
+		entry.call("on_enter", {})
+		entry.call("set_viewport_size_override", Vector2(w, h))
+		entry.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		entry.call("reveal_skip_for_capture")
+		await _wait_frames(8)
+		await _snap(out_dir, "beat1_storm_%s_%s.png" % [loc, size_tag])
+		entry.queue_free()
+		host.queue_free()
+		await _wait_frames(4)
+
+		# Beat 3: FirstRescueCard
+		var host3 := Control.new()
+		host3.size = Vector2(w, h)
+		root.add_child(host3)
+		var frc := (load("res://ark/ui/screens/onboarding/first_rescue_card.tscn") as PackedScene).instantiate() as Control
+		host3.add_child(frc)
+		frc.call("set_viewport_size_override", Vector2(w, h))
+		frc.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		frc.call("show_card_immediately", ["Fruits", "Animals"])
+		await _wait_frames(8)
+		await _snap(out_dir, "beat3_rescue_card_%s_%s.png" % [loc, size_tag])
+		frc.queue_free()
+		host3.queue_free()
+		await _wait_frames(4)
+
+		# Beat 4: Ark tab with Coach mark & Roster preview
+		var st_done: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+		st_done["completed_levels"] = {"1": true}
+		st_done["level_stars"] = {"1": 3}
+		st_done["current_level_index"] = 1
+		st_done["highest_unlocked_index"] = 1
+		OnboardingService.complete_onboarding(st_done, ["Fruits", "Animals"])
+		if gm != null:
+			gm.set("state", st_done)
+			gm.call("emit_all")
+		router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 0, "onboarding_just_completed": true}, "none")
+		await _wait_frames(8)
+		var shell: Control = router.call("get_active_screen")
+		if shell != null:
+			shell.call("set_viewport_size_override", Vector2(w, h))
+			shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		await _wait_frames(8)
+		await _snap(out_dir, "beat4_ark_%s_%s.png" % [loc, size_tag])
+
+		# Returning-player sheet (migrated save)
+		var mig: Dictionary = SaveService.validate_and_sanitize({
+			"version": 1,
+			"current_level_index": 5,
+			"completed_levels": {"1": true, "2": true, "3": true, "4": true, "5": true},
+			"coins": 900,
+		}, int(Time.get_unix_time_from_system()))
+		if gm != null:
+			gm.set("state", mig)
+			gm.call("emit_all")
+		var ret_sheet: Control = router.call("open_sheet", "res://ark/ui/screens/onboarding/returning_sheet.tscn", {"instant": true, "realm": "ocean"})
+		if ret_sheet != null and ret_sheet.has_method("set_debug_safe_insets"):
+			ret_sheet.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		await _wait_frames(8)
+		await _snap(out_dir, "returning_sheet_%s_%s.png" % [loc, size_tag])
+		router.call("reset_router")
+		await _wait_frames(4)
+
+	# Beat 2: Level 1 gameplay with Rescue Pod overlay & Copy Deck banner (en)
+	Localization.apply_language("en")
+	var fresh_l1: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	fresh_l1["onboarding_done"] = false
+	if gm != null:
+		gm.set("state", fresh_l1)
+		gm.call("emit_all")
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(540, 960)
+	router.call("replace", "res://scenes/main.tscn", {"embedded_router": true, "level_index": 0, "return_tab": 0, "onboarding_mode": true}, "none")
+	await _wait_frames(42)
+	await _snap(out_dir, "beat2_level1_pod_%s.png" % size_tag)
+	router.call("reset_router")
+	await _wait_frames(6)
+
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE4_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

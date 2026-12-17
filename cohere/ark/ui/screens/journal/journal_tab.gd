@@ -122,6 +122,21 @@ func refresh() -> void:
 	var stars := int(gm.call("get_total_stars")) if gm != null else 0
 	var rescued := int(gm.call("get_total_animals_rescued")) if gm != null else 0
 	var discovered: Array = gm.call("get_discovered_categories") if gm != null else []
+	var j_dict: Dictionary = st.get("journal", {}) if st.get("journal") is Dictionary else {}
+	var j_cards: Array = j_dict.get("cards", []) if j_dict.get("cards") is Array else []
+	var card_words_by_title := {}
+	for jc in j_cards:
+		if jc is Dictionary:
+			var t_str := str((jc as Dictionary).get("title", ""))
+			if t_str != "":
+				if not discovered.has(t_str):
+					discovered.append(t_str)
+				var w_arr: Variant = (jc as Dictionary).get("words", [])
+				if w_arr is Array and not (w_arr as Array).is_empty():
+					var joined_w := PackedStringArray()
+					for w in (w_arr as Array):
+						joined_w.append(str(w))
+					card_words_by_title[t_str] = ", ".join(joined_w)
 	var roster: Variant = st.get("roster", [])
 	var roster_cnt := (roster as Array).size() if roster is Array else 0
 	var cs: Dictionary = st.get("combo_stats", {}) if st.get("combo_stats") is Dictionary else {}
@@ -166,5 +181,7 @@ func refresh() -> void:
 		var shown := mini(discovered.size(), 20)
 		for i in shown:
 			var tile := ArkCardTile.new()
-			tile.configure(str(discovered[i]), tr("Discovered Word Card"), _realm)
+			var c_title := str(discovered[i])
+			var c_sub := str(card_words_by_title.get(c_title, tr("Discovered Word Card")))
+			tile.configure(c_title, c_sub, _realm)
 			_cards_col.add_child(tile)

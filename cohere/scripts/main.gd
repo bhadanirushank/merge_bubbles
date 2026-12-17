@@ -4,6 +4,8 @@ extends Node2D
 ## Orchestrates Background Shader, BoardController, SplashView, HomeView, GameHUD, and Modals.
 
 const StarRatingScript := preload("res://scripts/core/star_rating.gd")
+const RESCUE_POD_SCENE := "res://ark/ui/screens/onboarding/rescue_pod_overlay.tscn"
+const FIRST_RESCUE_CARD_SCENE := "res://ark/ui/screens/onboarding/first_rescue_card.tscn"
 
 signal screen_changed(screen_name: String)
 
@@ -42,6 +44,8 @@ var _last_completed_for_map := -1
 var _embedded_router := false
 var _router_return_tab := 0
 var _router_level_index := -1
+var _onboarding_mode := false
+var _rescue_pod_overlay: Control = null
 
 
 func _ready() -> void:
@@ -65,6 +69,7 @@ func on_enter(params: Dictionary) -> void:
 	_embedded_router = bool(params.get("embedded_router", true))
 	_router_return_tab = int(params.get("return_tab", 0))
 	_router_level_index = int(params.get("level_index", 0))
+	_onboarding_mode = bool(params.get("onboarding_mode", false))
 	call_deferred("start_level", _router_level_index)
 
 
@@ -503,8 +508,11 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
 	_board_controller.lock_input(false)
 	_game_hud.update_economy()
+	var is_onb_l1 := _onboarding_mode and index == 0
 	if _tutorial_controller != null:
+		_tutorial_controller.set_onboarding_mode(is_onb_l1)
 		_tutorial_controller.start_for_level(_board_controller.board)
+	_sync_onboarding_rescue_pod(is_onb_l1, _board_controller.board)
 
 	var level: Dictionary = LevelRepository.get_level(index)
 	var tut_tag: String = str(level.get("mechanic_intro", ""))
@@ -719,6 +727,28 @@ func _on_capsule_opened(_capsule_id: String, word_count: int) -> void:
 func _on_board_changed(b: Dictionary) -> void:
 	if _game_hud != null:
 		_game_hud.update_board(b)
+	if _rescue_pod_overlay != null and is_instance_valid(_rescue_pod_overlay) and _rescue_pod_overlay.visible:
+		var goal := maxi(int(b.get("goal", 2)), 1)
+		var cleared := int(b.get("displayed_pops", b.get("cleared", 0)))
+		_rescue_pod_overlay.call("set_remaining", maxi(goal - cleared, 0))
+
+
+func _sync_onboarding_rescue_pod(active: bool, board: Dictionary) -> void:
+	if not active:
+		if _rescue_pod_overlay != null and is_instance_valid(_rescue_pod_overlay):
+			_rescue_pod_overlay.visible = false
+		return
+	if _rescue_pod_overlay == null or not is_instance_valid(_rescue_pod_overlay):
+		if ResourceLoader.exists(RESCUE_POD_SCENE):
+			var packed := load(RESCUE_POD_SCENE) as PackedScene
+			if packed != null:
+				_rescue_pod_overlay = packed.instantiate() as Control
+				_ui_layer.add_child(_rescue_pod_overlay)
+	if _rescue_pod_overlay != null:
+		_rescue_pod_overlay.visible = true
+		var goal := maxi(int(board.get("goal", 2)), 1)
+		var cleared := int(board.get("displayed_pops", board.get("cleared", 0)))
+		_rescue_pod_overlay.call("set_remaining", maxi(goal - cleared, 0))
 
 
 func _on_streak_reward(bonus: int) -> void:
@@ -777,6 +807,25 @@ func _on_level_won(coin_reward: int) -> void:
 	_launched_from_map = false
 	var win_metrics: Dictionary = StarRatingScript.evaluate_board_win(_board_controller.board)
 	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward, win_metrics) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num, "stars": int(win_metrics["stars"]), "moves_remaining": int(win_metrics["moves_remaining"])}
+
+	if _embedded_router and _onboarding_mode and lvl_idx == 0:
+		_sync_onboarding_rescue_pod(false, {})
+		var cat_titles: Array = []
+		var sets_dict: Variant = _board_controller.board.get("sets", {})
+		if sets_dict is Dictionary:
+			for sid in (sets_dict as Dictionary).keys():
+				var st_title := str(((sets_dict as Dictionary)[sid] as Dictionary).get("title", ""))
+				if st_title != "" and not cat_titles.has(st_title):
+					cat_titles.append(st_title)
+		_level_active = false
+		_modals.close_all()
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null:
+			router.call("replace", FIRST_RESCUE_CARD_SCENE, {
+				"completed_categories": cat_titles,
+				"coin_reward": int(win_res.get("coin_reward", coin_reward)),
+			}, "tide_wipe", "ocean")
+		return
 
 	var show_win := func() -> void:
 		_modals.show_perfect_win_modal(lvl_num, win_res, func(from_pos: Vector2) -> void:

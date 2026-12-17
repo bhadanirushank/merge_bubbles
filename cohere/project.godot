@@ -25,6 +25,11 @@ SaveManager="*res://scripts/services/save_manager.gd"
 AudioManager="*res://scripts/services/audio_manager.gd"
 HapticManager="*res://scripts/services/haptic_manager.gd"
 GameManager="*res://scripts/services/game_manager.gd"
+AccessibilityService="*res://ark/services/accessibility.gd"
+InputGuard="*res://ark/services/input_guard.gd"
+HapticsService="*res://ark/services/haptics.gd"
+AudioFx="*res://ark/services/audio_fx.gd"
+MotionKit="*res://ark/motion/motion_kit.gd"
 
 [display]
 

@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ark/ui/components/ark_chip.gd" id="1_ac"]
+
+[node name="ArkChip" type="Button"]
+custom_minimum_size = Vector2(88, 44)
+text = "Ocean"
+script = ExtResource("1_ac")

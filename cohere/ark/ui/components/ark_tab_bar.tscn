@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ark/ui/components/ark_tab_bar.gd" id="1_atb"]
+
+[node name="ArkTabBar" type="PanelContainer"]
+custom_minimum_size = Vector2(280, 58)
+script = ExtResource("1_atb")

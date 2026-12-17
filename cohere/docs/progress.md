@@ -8,7 +8,7 @@
 
 | Phase | Status | Start tag | Done tag | Notes / BLOCKED |
 |---|---|---|---|---|
-| 0 Audit & harness | TODO | | | |
+| 0 Audit & harness | DONE | phase-0-start | phase-0-done | Audited `cohere/` (`2,350` levels, `0` ads/IAP/network); added offline runner (`tests/runner/run_tests.gd`), `verify.sh`, `capture.sh`, `capture_runner.gd`, `docs/{audit,locked,decisions,baseline,ac-matrix}.md`, `content-review.csv`; `57/57` tests & `20` baseline PNGs verified. Assumptions: D-008..D-011 (`word-ark` branch, no iOS preset yet in `export_presets.cfg`, `hammer`/`Mallet` booster present). |
 | 1 Rebrand, cleanup, save v2, content QA | TODO | | | |
 | 2 Design system & MotionKit | TODO | | | |
 | 3 Navigation shell & router | TODO | | | |

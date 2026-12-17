@@ -70,6 +70,9 @@ func _run() -> void:
 	if out_raw.find("phase-4") >= 0:
 		await _run_phase_4_onboarding(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-5") >= 0:
+		await _run_phase_5_voyage(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -376,4 +379,74 @@ func _run_phase_4_onboarding(out_dir: String, size_tag: String, w: int, h: int) 
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE4_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_5_voyage(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var win := root.get_window()
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["current_level_index"] = 17 # Level 18 (inside fire_ember_valley 11..25)
+	st["highest_unlocked_index"] = 17
+	st["coins"] = 2450
+	st["fair_winds"] = {"streak": 5, "best_streak": 5}
+	st["roster"] = ["mascot_ocean_octopus", "mascot_fire_dragon"]
+	st["companion"] = "mascot_ocean_octopus"
+	for ln in range(1, 18):
+		st["completed_levels"][str(ln)] = true
+		st["level_stars"][str(ln)] = 3 if (ln % 3 != 0) else 2
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 1}, "none")
+	await _wait_frames(8)
+	var shell: Control = router.call("get_active_screen")
+	if shell != null:
+		shell.call("set_viewport_size_override", Vector2(w, h))
+		shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(8)
+	await _snap(out_dir, "voyage_chart_%s.png" % size_tag)
+
+	var voyage_tab := shell.get_node_or_null("ShellSafeArea/ShellVBox/ContentHost").get_child(1)
+	if voyage_tab != null:
+		voyage_tab.call("open_territory_grid", "fire_ember_valley")
+	await _wait_frames(8)
+	var sheets: Array = router.get("_sheets") if router.get("_sheets") is Array else []
+	if not sheets.is_empty():
+		var grid_s: Control = sheets[sheets.size() - 1]
+		if grid_s != null:
+			if grid_s.has_method("set_viewport_size_override"):
+				grid_s.call("set_viewport_size_override", Vector2(w, h))
+			if grid_s.has_method("set_debug_safe_insets"):
+				grid_s.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+			grid_s.call("scroll_to_level", 18)
+	await _wait_frames(8)
+	await _snap(out_dir, "voyage_grid_%s.png" % size_tag)
+
+	var preview_s: Control = router.call("open_sheet", "res://ark/ui/screens/voyage/level_preview_sheet.tscn", {"level_num": 15, "instant": true})
+	if preview_s != null and preview_s.has_method("set_debug_safe_insets"):
+		preview_s.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(8)
+	await _snap(out_dir, "voyage_preview_%s.png" % size_tag)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE5_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

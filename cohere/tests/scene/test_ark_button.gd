@@ -70,7 +70,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_down.pressed = true
 	ev_down.position = center
 	ev_down.global_position = center
-	tree.root.push_input(ev_down)
+	tree.root.push_input(ev_down, true)
 	await tree.process_frame
 
 	_chk(btn.scale.x < 0.99 or btn.self_modulate != Color.WHITE, "Visual press feedback applied within 1 frame")
@@ -81,7 +81,7 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_up.pressed = false
 	ev_up.position = center
 	ev_up.global_position = center
-	tree.root.push_input(ev_up)
+	tree.root.push_input(ev_up, true)
 	await tree.process_frame
 	_chk(press_count == 1, "First tap activates ArkButton once (count=%d)" % press_count)
 
@@ -91,14 +91,14 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_down2.pressed = true
 	ev_down2.position = center
 	ev_down2.global_position = center
-	tree.root.push_input(ev_down2)
+	tree.root.push_input(ev_down2, true)
 	await tree.process_frame
 	var ev_up2 := InputEventMouseButton.new()
 	ev_up2.button_index = MOUSE_BUTTON_LEFT
 	ev_up2.pressed = false
 	ev_up2.position = center
 	ev_up2.global_position = center
-	tree.root.push_input(ev_up2)
+	tree.root.push_input(ev_up2, true)
 	await tree.process_frame
 	_chk(press_count == 1, "Repeat tap within 300 ms ignored (count=%d)" % press_count)
 
@@ -109,14 +109,14 @@ func run_suite(tree: SceneTree) -> Dictionary:
 	ev_down3.pressed = true
 	ev_down3.position = center
 	ev_down3.global_position = center
-	tree.root.push_input(ev_down3)
+	tree.root.push_input(ev_down3, true)
 	await tree.process_frame
 	var ev_up3 := InputEventMouseButton.new()
 	ev_up3.button_index = MOUSE_BUTTON_LEFT
 	ev_up3.pressed = false
 	ev_up3.position = center
 	ev_up3.global_position = center
-	tree.root.push_input(ev_up3)
+	tree.root.push_input(ev_up3, true)
 	await tree.process_frame
 	_chk(press_count == 2, "Tap after 300 ms accepted (count=%d)" % press_count)
 

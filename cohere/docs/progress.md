@@ -1,5 +1,20 @@
 # Progress
 
+## Phase 5 — plan
+- **Goal:** Replace the Phase 3 territory list in `VoyageTab` with the full **Voyage Chart** (`Realm` carousel with focus scaling & glow, horizontal snapping `Territory` island cards with completion rings & mascot portraits, virtualized 5/6-column `LevelGridSheet` handling 2,350+ levels at >= 58 fps, `LevelPreviewSheet` with mechanic icons/one-liners & Fair Winds preview, one-time Treasure chest claims with coin fly-to-counter animation, and `"Jump to current"` synchronization).
+- **Files to add/change:**
+  - `ark/systems/progress/difficulty_service.gd` (spec §6.6 tier stub `easy`/`medium`/`hard`/`super_hard` + Fair Winds helper preview)
+  - `ark/systems/progress/voyage_progress_service.gd` (read models over `MapCatalog`, `LevelRepository`, `ThemeCatalog`, `MascotCatalog`, and `GameManager` for realms, territories, level grid cells, level preview mechanics, and treasure chest claims)
+  - `ark/ui/screens/voyage/voyage_tab.{tscn,gd}` (Realm carousel, horizontal snapping Territory island strip keeping all 30 `ArkCardTile` nodes for AC-4.3 compatibility, Territory chest claim + coin fly animation, `"Jump to current"` chip)
+  - `ark/ui/screens/voyage/level_grid_sheet.{tscn,gd}` (virtualized 5-col phone / 6-col iPad grid keeping instantiated cells `<= (visible_rows + 2) * cols` via row/cell pooling, difficulty/rescue/treasure badges, current-level pulse, locked dimming, chest claim)
+  - `ark/ui/screens/voyage/level_preview_sheet.{tscn,gd}` (territory/realm header, difficulty badge, `ArkStarRow`, `"{n} groups · {m} moves"`, mechanic icons & Copy Deck one-liners, Fair Winds preview, `"Play"` launch)
+  - `tools/capture/capture_runner.gd` (Phase 5 captures under `docs/captures/phase-5/` across `375x667`, `390x844`, `430x932`, `1024x1366`) & `docs/{progress,ac-matrix,decisions}.md` (D-017)
+  - Tests: `tests/scene/test_grid_virtualization.gd` (AC-5.1), `tests/scene/test_level_preview_data.gd` (AC-5.2), `tests/scene/test_voyage_launch.gd` (AC-5.3), `tests/scene/test_voyage_locks.gd` (AC-5.4), `tests/unit/test_chest_claim.gd` (AC-5.5)
+- **Risks & Mitigations:**
+  - `test_cold_start_nonempty.gd` (AC-4.3) asserts `voyage_tab.find_children("*", "ArkCardTile", true, false).size() >= 30` -> keep all 30 territory island `ArkCardTile` cards in `TerritoryStrip` and filter visibility by `_selected_realm` (scrolling to focus when realm switches).
+  - Virtualized `LevelGridSheet` must never instantiate all cells for large territories (`130` levels in Heaven Eternal Paradise or `2,350` in stress test) -> pool strictly `visible_rows + 2` row nodes inside a sized `GridSpacer` and recycle cell bindings on scroll.
+  - Headless `Viewport` / `ScrollContainer` layout sizes before first frame -> support explicit `set_viewport_size_override` and layout pass so both desktop profiling and headless tests measure accurate visible row bounds.
+
 ## Phase 4 — plan
 - **Goal:** Establish Word Ark's cozy word-rescue positioning in the first 90 seconds (Beats 1–4 + Returning-player sheet) with zero empty screens after onboarding and full localized copy across `en`, `de`, `ja`, and all 9 locales.
 - **Files to add/change:**

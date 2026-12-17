@@ -1,5 +1,25 @@
 # Progress
 
+## Phase 2 — plan
+- **Goal:** Build the reusable Word Ark design system (`ArkTokens`, `ArkTheme`, `ark_theme.tres`), `MotionKit` animation engine (with realm personalities, node-owned tween cleanup, and Reduce Motion), core UI services (`HapticsService`, `AudioFx`, `AccessibilityService`, `InputGuard`), Atkinson Hyperlegible Easy-Read fonts, 15 reusable UI components under `res://ark/ui/components/`, and the `tools/ui_gallery.tscn` showcase.
+- **Files to add/change (Phase 2 Allowed only):**
+  - Fonts: `ark/fonts/AtkinsonHyperlegible-{Regular,Bold,Italic,BoldItalic}.ttf`, `ark/fonts/LICENSES/OFL.txt`.
+  - Services & Motion: `ark/services/accessibility.gd`, `ark/services/input_guard.gd`, `ark/services/haptics.gd`, `ark/services/audio_fx.gd`, `ark/motion/motion_kit.gd`.
+  - Theme & Tokens: `ark/ui/theme/ark_tokens.gd`, `ark/ui/theme/ark_theme.gd`, `ark/ui/theme/ark_theme.tres`.
+  - Components (`ark/ui/components/*.{tscn,gd}` + `README.md`): `ark_button`, `ark_panel`, `bottom_sheet`, `ark_dialog`, `ark_toast`, `ark_chip`, `resource_counter`, `ark_tab_bar`, `card_tile`, `stagger_list`, `safe_area_container`, `realm_backdrop`, `progress_ring`, `star_row`, `ark_badge`.
+  - Gallery & Capture: `tools/ui_gallery.tscn`, `tools/ui_gallery.gd`, `tools/capture/capture_runner.gd` (Phase 2 gallery capture mode via `--out=.../phase-2`).
+  - Tests: `tests/scene/test_ark_button.gd` (AC-2.1), `tests/scene/test_motion_lifecycle.gd` (AC-2.2), `tests/unit/test_motion_reduce.gd` (AC-2.3), `tests/scene/test_text_fit.gd` (AC-2.4), `tests/scene/test_safe_area.gd` (AC-2.5).
+  - Config & Docs: `project.godot` (register 5 new autoloads only: `AccessibilityService`, `InputGuard`, `HapticsService`, `AudioFx`, `MotionKit`), `docs/{progress,ac-matrix}.md`.
+- **Tests (written first, confirmed RED before implementation):**
+  - `tests/scene/test_ark_button.gd` (AC-2.1 — 1-frame press feedback, haptic trigger, 300 ms repeat-tap guard, 44 pt min target)
+  - `tests/scene/test_motion_lifecycle.gd` (AC-2.2 — active tweens killed cleanly on `tree_exiting`, zero errors/orphans)
+  - `tests/unit/test_motion_reduce.gd` (AC-2.3 — Reduce Motion swaps movement/scale presets for `<= 120 ms` fades and disables particles)
+  - `tests/scene/test_text_fit.gd` (AC-2.4 — `tools/ui_gallery.tscn` renders all components without label clipping/overflow at 130% text scale and Easy-Read across `375x667` and `1024x1366`)
+  - `tests/scene/test_safe_area.gd` (AC-2.5 — `BottomSheet` keeps all controls and content inside debug safe-area insets)
+- **Risks & Mitigations:**
+  - `BottomSheet` and `ArkButton` under `130%` text scale + Easy-Read at `375x667` can clip if labels lack `autowrap_mode` or minimum heights -> make `ArkButton` expand height smoothly when font scales and enable `AUTOWRAP_WORD_SMART` + `clip_text = false` on gallery labels with responsive wrapping.
+  - `scripts/capture.sh` is outside Phase 2 Allowed files -> `tools/capture/capture_runner.gd` detects `phase-2` in `--out=` and renders the Phase 2 UI Gallery across realms, Easy-Read 130%, and safe-area BottomSheet automatically.
+
 ## Phase 1 — plan
 - **Goal:** Remove every trace of old/competitor branding (`Cohere`, `Merge Bubbles`, `COH-`, `logo_merge_bubbles.png`) and confirm zero ad/IAP code; introduce `BrandConfig`, `SaveService` (v2 atomic save + backup + v1->v2 migration + roster derivation), `EconomyConfig` + `EconomyService` (spec §6.1–6.6), `tools/content_lint.gd`, and `tools/level_solver.gd` skeleton.
 - **Files to add/change (Phase 1 Allowed only):**

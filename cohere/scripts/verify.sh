@@ -9,10 +9,13 @@ FAIL=0
 
 find_godot() {
   if [ -n "${GODOT_BIN:-}" ] && [ -x "$GODOT_BIN" ]; then echo "$GODOT_BIN"; return; fi
-  for c in godot godot4 godot3; do command -v "$c" >/dev/null 2>&1 && { command -v "$c"; return; }; done
-  for p in "/Applications/Godot.app/Contents/MacOS/Godot" "/Applications/Godot_mono.app/Contents/MacOS/Godot"; do
+  for p in \
+    "/c/Users/rushank/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe" \
+    "/Applications/Godot.app/Contents/MacOS/Godot" \
+    "/Applications/Godot_mono.app/Contents/MacOS/Godot"; do
     [ -x "$p" ] && { echo "$p"; return; }
   done
+  for c in godot godot4 godot3; do command -v "$c" >/dev/null 2>&1 && { command -v "$c"; return; }; done
   echo ""
 }
 GODOT="$(find_godot)"
@@ -32,14 +35,21 @@ scan_errors() { # $1 = log file
 if [ -f .phase-lock ]; then
   while read -r path sum; do
     [ -z "$path" ] && continue
-    now="$(shasum -a 256 "$path" 2>/dev/null | awk '{print $1}')"
+    if command -v shasum >/dev/null 2>&1; then
+      now="$(shasum -a 256 "$path" 2>/dev/null | awk '{print $1}')"
+    else
+      now="$(sha256sum "$path" 2>/dev/null | awk '{print $1}')"
+    fi
     if [ "$now" != "$sum" ]; then echo "❌ Locked test changed: $path"; FAIL=1; fi
   done < .phase-lock
 fi
 
 # 1) import / parse
-"$GODOT" $HEADLESS --path . --editor --quit > "$LOG_DIR/import.log" 2>&1
-"$GODOT" $HEADLESS --path . --editor --quit >> "$LOG_DIR/import.log" 2>&1
+if [ "$MAJOR" -ge 4 ] 2>/dev/null; then
+  "$GODOT" $HEADLESS --path . --import > "$LOG_DIR/import.log" 2>&1
+else
+  "$GODOT" $HEADLESS --path . --editor --quit > "$LOG_DIR/import.log" 2>&1
+fi
 scan_errors "$LOG_DIR/import.log" || FAIL=1
 
 # 2) forbidden strings / symbols (exported paths only)

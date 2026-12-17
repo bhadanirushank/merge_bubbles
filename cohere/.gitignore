@@ -1,0 +1,6 @@
+.verify/
+.phase-lock
+docs/content-review.*.translation
+docs/content-review.csv.import
+*.tmp
+*.bak

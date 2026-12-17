@@ -1,5 +1,11 @@
 # Progress
 
+## Phase 0 — plan
+- **Goal:** Audit the untouched Cohere / Merge Bubbles codebase (`project.godot`, rules, data counts, monetization/branding scan), document `docs/locked.md` and `docs/decisions.md` (`D-ENGINE`, `D-PATHS`, `D-MONETIZATION-FOUND`, `D-ANALYTICS`, `D-BOOSTER-NAMES`, `D-MERGE-RULE`, `D-FPS`), set up offline test runner `tests/runner/run_tests.gd` + `scripts/verify.sh` + `scripts/capture.sh` + `tools/capture/capture_runner.gd` + baseline captures, and characterize locked core gameplay (`MergeRuleEngine`, `StarRating`, `HeartRules`, `DailySpinRules`).
+- **Files to add/change (Phase 0 Allowed only):** `docs/{audit,locked,decisions,progress,ac-matrix,baseline}.md`, `docs/content-review.csv`, `docs/captures/.gdignore`, `tests/{runner/run_tests.gd,lint/test_docs_present.gd,lint/test_export_excludes.gd,characterization/test_characterization_core.gd}`, `tools/capture/capture_runner.gd`, `scripts/{verify.sh,capture.sh}` (binary path + hash tool adaptation only), `export_presets.cfg` (`exclude_filter` only), `.gitignore`.
+- **Tests (written first, confirmed RED before Phase 0 docs/config edits):** `tests/lint/test_docs_present.gd`, `tests/lint/test_export_excludes.gd`, `tests/characterization/test_characterization_core.gd`.
+- **Risks & Mitigations:** Godot 4.7 on Windows runs under Git Bash (`D:\Git\bin\bash.exe`) with `sha256sum` instead of `shasum`; `verify.sh` / `capture.sh` detect both without changing verification semantics. `cohere/export_presets.cfg` is gitignored by root `.gitignore`; local `exclude_filter` is still updated and verified by `test_export_excludes.gd`. Capture folder uses `.gdignore` so baseline PNGs are not imported as game textures.
+
 | Phase | Status | Start tag | Done tag | Notes / BLOCKED |
 |---|---|---|---|---|
 | 0 Audit & harness | TODO | | | |

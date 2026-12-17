@@ -1,5 +1,19 @@
 # Progress
 
+## Phase 3 — plan
+- **Goal:** Establish the Word Ark persistent navigation shell (`ArkShell`), `SceneRouter` autoload (screen stack, sheet stack, `tide_wipe` / `fade` transitions, threaded preloading), `HeartsService` adapter, `ArkSplash` -> `ArkLoader` -> `OnboardingEntry` / `ArkShell` boot flow, functional initial `Ark` / `Voyage` / `Daily` / `Journal` tabs, full offline-safe `SettingsSheet`, and Phase 3 gameplay route wiring without breaking locked gameplay or characterization tests.
+- **Files to add/change:**
+  - `ark/core/router/scene_router.gd`, `ark/services/hearts_service.gd`, `ark/services/accessibility.gd` (`flush_save()` persistence fix, D-015)
+  - `ark/ui/screens/splash/ark_splash.{tscn,gd}`, `ark/ui/screens/loader/ark_loader.{tscn,gd}`
+  - `ark/ui/screens/shell/{ark_shell,onboarding_entry,hearts_sheet}.{tscn,gd}`
+  - `ark/ui/screens/ark/ark_tab.{tscn,gd}`, `ark/ui/screens/voyage/voyage_tab.{tscn,gd}`, `ark/ui/screens/daily/daily_tab.{tscn,gd}`, `ark/ui/screens/journal/journal_tab.{tscn,gd}`
+  - `ark/ui/screens/settings/settings_sheet.{tscn,gd}`
+  - Integration points (D-PATHS Phase 3): `project.godot` (`run/main_scene` -> `ark_splash.tscn` + `SceneRouter` / `HeartsService` autoloads), `scripts/main.gd` + `scripts/ui/modals.gd` (embedded router launch/exit mode), `tools/capture/capture_runner.gd` (Phase 3 captures)
+  - Tests: `tests/scene/test_boot_flow.gd` (AC-3.1), `tests/scene/test_tab_stress.gd` (AC-3.2), `tests/scene/test_sheet_dismiss.gd` (AC-3.3), `tests/scene/test_shell_safe_area.gd` (AC-3.4), `tests/unit/test_settings_persist.gd` (AC-3.5)
+- **Risks & Mitigations:**
+  - Rapid tab switching could leak nodes or leave two tabs visible -> cache the 4 tab views inside `ArkShell`, cancel active slide tweens on new tab tap, and enforce single-visible-tab invariant after slide settles.
+  - Characterization test `test_characterization_core.gd` instantiates `res://scenes/main.tscn` directly -> keep `main.tscn` intact with standalone behavior by default and add an opt-in router launch path (`launch_from_router`) so existing tests stay 100% unchanged.
+
 ## Phase 2 — plan
 - **Goal:** Build the reusable Word Ark design system (`ArkTokens`, `ArkTheme`, `ark_theme.tres`), `MotionKit` animation engine (with realm personalities, node-owned tween cleanup, and Reduce Motion), core UI services (`HapticsService`, `AudioFx`, `AccessibilityService`, `InputGuard`), Atkinson Hyperlegible Easy-Read fonts, 15 reusable UI components under `res://ark/ui/components/`, and the `tools/ui_gallery.tscn` showcase.
 - **Files to add/change (Phase 2 Allowed only):**

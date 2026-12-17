@@ -1,5 +1,22 @@
 # Progress
 
+## Phase 6 — plan
+- **Goal:** Deliver the new Word Ark gameplay presentation (`LevelSession` adapter over locked `BoardController`/`MergeRuleEngine`, `ArkGameplayHUD` with Pause, Group Knots, Wind counter, Rescue Pod, Combo slot, and realm-skinned Toolbelt, `PauseSheet`, `RescueCardScreen`, `OutOfMovesSheet`, `LevelFailedSheet`, small anchored `MechanicCallout`, and background interruption auto-pause/save/resume) while keeping all locked gameplay physics/rules and Phase 0 characterization baselines 100% intact.
+- **Files to add/change:**
+  - `ark/systems/level_session/level_session.gd` (adapter over `BoardController`, `GameManager`, `EconomyService`, `DifficultyService`, and `MapCatalog` tracking moves, revives, Second Wind daily check, groups, rescue pod state, pause/resume snapshot, and win coin breakdown)
+  - `ark/ui/screens/gameplay/ark_gameplay_hud.{tscn,gd}` (Top bar: Pause, Group Knots rope, Wind counter with `<=5` amber / `<=3` red pulse; Rescue Pod chip + Combo slot; realm-skinned Toolbelt dock with `Kin Thread`, `Lantern`, `Compass`, `Mallet` + Phase 7 Special Bubble tray slot + Hammer targeting banner; `MechanicCallout` / tutorial banner slot; `get_board_play_rect()` safe bounds)
+  - `ark/ui/screens/gameplay/pause_sheet.{tscn,gd}` (Resume, Restart with 1-heart confirm, quick Sound/Music/Haptics toggles, Leave with 1-heart confirm)
+  - `ark/ui/screens/gameplay/mechanic_callout.{tscn,gd}` (small anchored non-blocking callout using Copy Deck §8 strings for `chain_lock`, `rescue_intro`, `capsule_intro`, `frozen`, `locked`, `hidden`, `scrambled`, `subcategories`)
+  - `ark/ui/screens/results/rescue_card_screen.{tscn,gd}` (stars pop, `EconomyService` coin breakdown + persistence, rescued friend / territory mascot moment, Fair Winds progress, `"Next Level"` & `"Voyage"`)
+  - `ark/ui/screens/results/out_of_moves_sheet.{tscn,gd}` (`"So close! {g} group(s) left."`, `"+5 moves · {price} coins"` via `EconomyService.continue_price(buy_index)`, `"Second Wind · free today"`, `"Try again"`, `"Leave"`)
+  - `ark/ui/screens/results/level_failed_sheet.{tscn,gd}` (`"The tide turned."`, mascot sad pose, `"Try again"` / `"Voyage"`)
+  - Integration points (D-PATHS Phase 6): `scripts/game/board_controller.gd` (additive `merge_succeeded` / `merge_rejected` signal emits only, logged as `D-018`), `scripts/main.gd` (activate `ArkGameplayHUD` + `LevelSession` + new sheets + background pause/resume when launched via `SceneRouter` / `ark_ui` mode while preserving standalone `main.tscn` behavior for legacy & characterization tests), `tools/capture/capture_runner.gd` (Phase 6 multi-resolution captures under `docs/captures/phase-6/`), `docs/{progress,ac-matrix,decisions}.md`
+  - Tests: `tests/scene/test_out_of_moves.gd` (AC-6.2), `tests/scene/test_results_card.gd` (AC-6.3), `tests/scene/test_pause_resume.gd` (AC-6.4), `tests/scene/test_gameplay_layout.gd` (AC-6.5), plus verifying `tests/characterization/test_characterization_core.gd` (AC-6.1) unchanged
+- **Risks & Mitigations:**
+  - `test_characterization_core.gd` and pre-existing `tests/test_*.gd` instantiate `res://scenes/main.tscn` directly and expect `UILayer/GameHUD` and `UILayer/Modals` -> keep standalone `main.tscn` defaults intact and enable `ArkGameplayHUD` + Phase 6 sheets when launched via `SceneRouter` (`on_enter`) or explicit `ark_ui = true` param.
+  - `test_onboarding_skip.gd` launches `main.tscn` via `SceneRouter` with `onboarding_mode = true` and asserts `OnboardingRescuePod` and `FirstRescueCard` -> preserve `OnboardingRescuePod` & Beat 3 redirect during `onboarding_mode`, hiding `ArkGameplayHUD`'s own Rescue Pod chip during onboarding Level 1 so they never overlap.
+  - `D-BOOSTER-NAMES` notes `hammer`/`Mallet` exists in code alongside `Kin Thread`, `Lantern`, `Compass` -> render 4 compact `>= 44pt` Toolbelt booster slots (`Kin Thread`, `Lantern`, `Compass`, `Mallet`) + reserve the Special Bubble tray slot cleanly so `375x667` fits without clipping or overflow.
+
 ## Phase 5 — plan
 - **Goal:** Replace the Phase 3 territory list in `VoyageTab` with the full **Voyage Chart** (`Realm` carousel with focus scaling & glow, horizontal snapping `Territory` island cards with completion rings & mascot portraits, virtualized 5/6-column `LevelGridSheet` handling 2,350+ levels at >= 58 fps, `LevelPreviewSheet` with mechanic icons/one-liners & Fair Winds preview, one-time Treasure chest claims with coin fly-to-counter animation, and `"Jump to current"` synchronization).
 - **Files to add/change:**

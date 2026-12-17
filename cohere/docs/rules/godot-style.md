@@ -1,0 +1,15 @@
+# Godot style & architecture rules
+- Use only APIs of the engine version in D-ENGINE. Where Godot 3 and 4 differ, follow this map:
+  - Tweens: G4 `create_tween()` bound to node; G3 `Tween` node child (free with owner).
+  - Safe area: G4 `DisplayServer.get_display_safe_area()`; G3 `OS.get_window_safe_area()`.
+  - Threaded load: G4 `ResourceLoader.load_threaded_request`; G3 `ResourceLoader.load_interactive`.
+  - Signals: G4 `signal.connect(callable)`; G3 `connect("signal", obj, "method")`.
+- Static typing everywhere (G4 typed GDScript; G3 typed hints where supported). No untyped Dictionaries for core state; use small Resource/classes.
+- Autoloads (new): SaveService, EconomyService, SceneRouter, MotionKit, AudioFx, HapticsService, AccessibilityService, InputGuard, HeartsService, NotificationService, Clock. Keep existing autoloads untouched (locked).
+- Screens are scenes with a root script implementing `on_enter(params)`, `on_exit()`, `on_resume()`. No logic in `_ready` that depends on params.
+- Never animate positions of children inside Containers directly; animate a wrapper Control (or use `position` after `await get_tree().process_frame` on a non-Container parent). Set `pivot_offset` to center before scaling.
+- Signals for cross-system events (`LevelSession.category_completed`, `merge_rejected`, `level_won`, …). No polling in `_process` for state.
+- Disable `_process/_physics_process` when not needed. No allocations in hot loops. Object pools for FX, toasts, grid cells.
+- All strings via localization keys (`tr()`), all numbers via config.
+- Errors: no `push_error` in normal flows; handle missing resources with graceful fallbacks and a logged warning; verify.sh treats engine ERROR lines as failures.
+- Commits: conventional (`feat/fix/test/chore/docs(phase-N): ...`).

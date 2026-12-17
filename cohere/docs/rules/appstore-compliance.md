@@ -1,0 +1,15 @@
+# App Store compliance checklist (Apple Compliance Expert)
+- [ ] 4.1 / 5.2.1 / 2.3.7: unique name "Word Ark: Animal Rescue", unique icon, no competitor names in app, metadata or keywords. Strings "Merge Bubbles"/"cohere" absent.
+- [ ] 4.3: product visibly distinct — Ark hub, rescue goals, Companions, Daily/Festival, Journal, new IA; review notes explain. Also distinct from JJ's other games (different concept, layout, features).
+- [ ] 2.1: no crashes, no placeholder content, all buttons functional, offline works.
+- [ ] 2.3.1: no hidden or remotely toggled features; review build = store build features.
+- [ ] 2.3.3: screenshots show real gameplay; no prices.
+- [ ] 1.5: working Support URL + contact email in metadata and in-app.
+- [ ] 5.1.1: Privacy Policy URL in metadata and in-app; App Privacy label accurate ("Data Not Collected" if true).
+- [ ] No ATT prompt (no tracking). No ad SDK, no SKAdNetwork entries.
+- [ ] 3.1: no purchases of any kind; no external payment links.
+- [ ] 4.5.4: notifications opt-in, not required to play, no advertising/promotional content; user can disable in-app.
+- [ ] Age rating 4+ questionnaire; no "For Kids"/"For Children" in metadata (Kids Category not targeted).
+- [ ] Privacy manifest present in exported project with accurate required-reason API entries; encryption export compliance answered.
+- [ ] HIG: safe areas, 44×44 pt touch targets, readable contrast, Dynamic-like text scaling option, reduce motion respected, no misleading system-like UI.
+- [ ] Game content: original art/audio/fonts with licenses (Atkinson Hyperlegible OFL credited).

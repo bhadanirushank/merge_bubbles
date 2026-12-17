@@ -39,6 +39,9 @@ var _win_flow_busy := false
 var _quit_busy := false
 var _launched_from_map := false
 var _last_completed_for_map := -1
+var _embedded_router := false
+var _router_return_tab := 0
+var _router_level_index := -1
 
 
 func _ready() -> void:
@@ -54,7 +57,25 @@ func _ready() -> void:
 	if _am != null:
 		_am.call("start_music")
 
-	show_splash()
+	if not _embedded_router:
+		show_splash()
+
+
+func on_enter(params: Dictionary) -> void:
+	_embedded_router = bool(params.get("embedded_router", true))
+	_router_return_tab = int(params.get("return_tab", 0))
+	_router_level_index = int(params.get("level_index", 0))
+	call_deferred("start_level", _router_level_index)
+
+
+func on_exit() -> void:
+	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+		if str(_board_controller.board.get("status", "")) == "playing":
+			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+
+
+func on_resume() -> void:
+	pass
 
 
 func _build_layers() -> void:
@@ -341,6 +362,9 @@ func show_splash(duration_sec: float = 1.35) -> void:
 
 
 func show_home() -> void:
+	if _embedded_router:
+		_exit_embedded_router(_router_return_tab)
+		return
 	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 		if str(_board_controller.board.get("status", "")) == "playing":
 			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
@@ -378,6 +402,9 @@ func show_home() -> void:
 
 
 func show_kingdom_trail(kingdom_filter: String = "all", focus_level: int = -1) -> void:
+	if _embedded_router:
+		_exit_embedded_router(_router_return_tab)
+		return
 	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 		if str(_board_controller.board.get("status", "")) == "playing":
 			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
@@ -768,7 +795,10 @@ func _on_level_won(coin_reward: int) -> void:
 				if not is_instance_valid(self):
 					return
 				_launched_from_map = false
-				show_kingdom_trail("all", lvl_num)
+				if _embedded_router:
+					_exit_embedded_router(_router_return_tab)
+				else:
+					show_kingdom_trail("all", lvl_num)
 			if not unlocked_theme.is_empty():
 				var tk: String = str(unlocked_theme.get("kingdom", "ocean"))
 				var prev_k: String = ParticleManager.active_kingdom
@@ -791,3 +821,14 @@ func _on_level_won(coin_reward: int) -> void:
 		)
 	else:
 		show_win.call()
+
+
+func _exit_embedded_router(_return_tab: int) -> void:
+	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
+		if str(_board_controller.board.get("status", "")) == "playing":
+			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+	_level_active = false
+	_modals.close_all()
+	var router := get_node_or_null("/root/SceneRouter")
+	if router != null:
+		router.call("pop", "tide_wipe")

@@ -60,7 +60,9 @@ func _persist_to_game_manager() -> void:
 			"reduce_motion": reduce_motion_mode,
 			"name_it_bonus": name_it_bonus,
 		}
-		if gm.has_method("save"):
+		if gm.has_method("flush_save"):
+			gm.call("flush_save")
+		elif gm.has_method("save"):
 			gm.call("save")
 
 

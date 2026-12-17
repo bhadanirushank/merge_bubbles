@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Word Ark"
 config/description="Cozy word-rescue puzzle adventure."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://ark/ui/screens/splash/ark_splash.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [audio]
@@ -30,6 +30,8 @@ InputGuard="*res://ark/services/input_guard.gd"
 HapticsService="*res://ark/services/haptics.gd"
 AudioFx="*res://ark/services/audio_fx.gd"
 MotionKit="*res://ark/motion/motion_kit.gd"
+HeartsService="*res://ark/services/hearts_service.gd"
+SceneRouter="*res://ark/core/router/scene_router.gd"
 
 [display]
 

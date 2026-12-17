@@ -64,6 +64,9 @@ func _run() -> void:
 	if out_raw.find("phase-2") >= 0:
 		await _run_phase_2_gallery(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-3") >= 0:
+		await _run_phase_3_shell(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -169,4 +172,91 @@ func _run_phase_2_gallery(out_dir: String, size_tag: String, w: int, h: int) -> 
 	gallery.queue_free()
 	await _wait_frames(6)
 	print("CAPTURE_RUNNER_PHASE2_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_3_shell(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	var win := root.get_window()
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+	var save_cls := load("res://scripts/services/save_manager.gd") as GDScript
+	var st: Dictionary = save_cls.call("default_data", int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["current_level_index"] = 8
+	st["highest_unlocked_index"] = 8
+	st["completed_levels"] = {"1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true, "8": true}
+	st["level_stars"] = {"1": 3, "2": 3, "3": 2, "4": 3, "5": 3, "6": 2, "7": 3, "8": 3}
+	st["coins"] = 2125
+	st["discovered_categories"] = ["Fruits", "Animals", "Colors", "Planets"]
+	st["roster"] = ["ocean_coral_lagoon"]
+	st["companion"] = "ocean_coral_lagoon"
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	# 1. Splash
+	var splash := (load("res://ark/ui/screens/splash/ark_splash.tscn") as PackedScene).instantiate() as Control
+	var host := Control.new()
+	host.size = Vector2(w, h)
+	root.add_child(host)
+	host.add_child(splash)
+	splash.call("on_enter", {"duration_sec": 1.2})
+	splash.set_process(false)
+	await _wait_frames(8)
+	await _snap(out_dir, "splash_%s.png" % size_tag)
+	splash.queue_free()
+
+	# 2. Loader
+	var loader := (load("res://ark/ui/screens/loader/ark_loader.tscn") as PackedScene).instantiate() as Control
+	host.add_child(loader)
+	loader.call("on_enter", {})
+	loader.set_process(false)
+	await _wait_frames(8)
+	await _snap(out_dir, "loader_%s.png" % size_tag)
+	loader.queue_free()
+	host.queue_free()
+	await _wait_frames(4)
+
+	# 3-7. ArkShell tabs + Settings sheet
+	var router := root.get_node_or_null("/root/SceneRouter")
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 0}, "none")
+	await _wait_frames(8)
+	var shell: Control = router.call("get_active_screen")
+	shell.call("set_viewport_size_override", Vector2(w, h))
+	shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(8)
+	await _snap(out_dir, "ark_%s.png" % size_tag)
+
+	shell.call("select_tab", 1, false)
+	await _wait_frames(8)
+	await _snap(out_dir, "voyage_%s.png" % size_tag)
+
+	shell.call("select_tab", 2, false)
+	await _wait_frames(8)
+	await _snap(out_dir, "daily_%s.png" % size_tag)
+
+	shell.call("select_tab", 3, false)
+	await _wait_frames(8)
+	await _snap(out_dir, "journal_%s.png" % size_tag)
+
+	shell.call("select_tab", 0, false)
+	await _wait_frames(6)
+	var sheet: Control = router.call("open_sheet", "res://ark/ui/screens/settings/settings_sheet.tscn", {"instant": true, "realm": "ocean"})
+	if sheet != null and sheet.has_method("set_debug_safe_insets"):
+		sheet.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(10)
+	await _snap(out_dir, "settings_sheet_%s.png" % size_tag)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE3_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

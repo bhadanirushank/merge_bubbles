@@ -24,7 +24,7 @@
 | Phase | Status | Start tag | Done tag | Notes / BLOCKED |
 |---|---|---|---|---|
 | 0 Audit & harness | DONE | phase-0-start | phase-0-done | Audited `cohere/` (`2,350` levels, `0` ads/IAP/network); added offline runner (`tests/runner/run_tests.gd`), `verify.sh`, `capture.sh`, `capture_runner.gd`, `docs/{audit,locked,decisions,baseline,ac-matrix}.md`, `content-review.csv`; `57/57` tests & `20` baseline PNGs verified. Assumptions: D-008..D-011 (`word-ark` branch, no iOS preset yet in `export_presets.cfg`, `hammer`/`Mallet` booster present). |
-| 1 Rebrand, cleanup, save v2, content QA | TODO | | | |
+| 1 Rebrand, cleanup, save v2, content QA | DONE | phase-1-start | phase-1-done | Removed all old/competitor branding & `logo_merge_bubbles.png`, added `BrandConfig`, `EconomyConfig`, `EconomyService` (spec §6.1–6.6), `SaveService` v2 + v1 migration + derived roster, `tools/content_lint.gd`, `tools/level_solver.gd` skeleton, iOS export preset (`15.6`); `verify.sh full` `179/179` + `test_persistence.gd` `17/17` + 20 Phase 1 PNGs verified. D-012 logged. |
 | 2 Design system & MotionKit | TODO | | | |
 | 3 Navigation shell & router | TODO | | | |
 | 4 Onboarding & cold start | TODO | | | |

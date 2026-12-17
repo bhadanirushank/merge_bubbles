@@ -2,9 +2,9 @@ class_name SplashView
 extends Control
 
 ## Two-phase Ocean Kingdom launch flow:
-## 1) Deep ocean caustic light-ray publisher splash ("cohere")
-## 2) Underwater loading screen with Ocean Kingdom 3D logo, sleeping baby octopus
-##    in a giant glowing pearl, drifting water bubbles, quote card, and aqua progress bar.
+## 1) Deep ocean caustic light-ray brand splash (small Word Ark wordmark)
+## 2) Underwater loading screen with sleeping baby octopus
+##    in a glowing pearl, drifting water bubbles, quote card, and aqua progress bar.
 
 signal finished
 
@@ -28,7 +28,6 @@ var _pub_logo: Label
 var _load_layer: Control
 var _bubbles_layer: Control
 var _mascot: MascotDisplay
-var _logo_tex: TextureRect
 var _progress_track: PanelContainer
 var _progress_fill: Panel
 var _pct_label: Label
@@ -106,11 +105,12 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 18)
 	margin.add_child(vbox)
 
-	# 1. Chunky extruded Ocean Kingdom Logo
+	# 1. Subtle tide header (no brand logo on loader)
 	var logo_wrap := CenterContainer.new()
+	logo_wrap.custom_minimum_size = Vector2(0, 64)
 	vbox.add_child(logo_wrap)
-	_logo_tex = UITheme.make_icon("res://assets/textures/logo_merge_bubbles.png", Vector2(360, 212))
-	logo_wrap.add_child(_logo_tex)
+	var tide_hdr := UITheme.make_label("Setting sail...", 26, UITheme.COL_PEARL_WHITE, 3)
+	logo_wrap.add_child(tide_hdr)
 
 	# 2. Sleeping Baby Octopus curled inside Glowing Ocean Pearl
 	var moon_stage := CenterContainer.new()
@@ -189,7 +189,8 @@ func _build_ui() -> void:
 	pub_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pub_layer.add_child(pub_center)
 
-	_pub_logo = UITheme.make_label("cohere", 68, Color.WHITE, 6)
+	_pub_logo = UITheme.make_label(BrandConfig.GAME_NAME, 38, Color.WHITE, 4)
+	_pub_logo.custom_minimum_size = Vector2(0, 48)
 	pub_center.add_child(_pub_logo)
 
 

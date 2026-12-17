@@ -12,8 +12,8 @@ signal map_state_changed
 
 const StarRatingScript := preload("res://scripts/core/star_rating.gd")
 
-const REVIVE_COIN_COST := 1500
-const BOOSTER_COIN_COST := 1200
+const REVIVE_COIN_COST := 300
+const BOOSTER_COIN_COST := 250
 const REWARD_MILESTONES := [
 	{"level_num": 2, "booster": "link", "amount": 1, "label": "Link"},
 	{"level_num": 4, "booster": "lightbulb", "amount": 1, "label": "Lightbulb"},
@@ -110,15 +110,14 @@ func get_coins() -> int:
 func add_coins(amount: int) -> void:
 	if amount <= 0:
 		return
-	state["coins"] = int(state["coins"]) + amount
+	EconomyService.grant(state, amount)
 	coins_changed.emit(get_coins())
 	flush_save()
 
 
 func spend_coins(amount: int) -> bool:
-	if amount <= 0 or get_coins() < amount:
+	if not EconomyService.spend(state, amount):
 		return false
-	state["coins"] = get_coins() - amount
 	coins_changed.emit(get_coins())
 	flush_save()
 	return true
@@ -153,7 +152,7 @@ func spend_heart() -> bool:
 func refill_hearts_with_coins() -> bool:
 	if get_hearts() >= get_max_hearts():
 		return false
-	if not spend_coins(HeartRules.DEFAULT_REFILL_COIN_COST):
+	if not spend_coins(EconomyService.get_heart_refill_price()):
 		return false
 	var now_unix: int = int(Time.get_unix_time_from_system())
 	_heart_state = HeartRules.refill_full(_heart_state, now_unix)
@@ -198,7 +197,7 @@ func consume_booster(kind: String) -> bool:
 func buy_and_consume_booster(kind: String) -> bool:
 	if not is_booster_unlocked(kind):
 		return false
-	if spend_coins(BOOSTER_COIN_COST):
+	if spend_coins(EconomyService.get_booster_price()):
 		return true
 	return false
 
@@ -217,7 +216,7 @@ func get_discovered_categories() -> Array:
 
 
 func get_user_id() -> String:
-	return str(state.get("user_id", "COH-10042"))
+	return SaveService.normalize_player_id(str(state.get("user_id", "")))
 
 
 func record_discovered_category(title: String) -> void:

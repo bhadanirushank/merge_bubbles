@@ -479,7 +479,7 @@ func show_menu_settings() -> void:
 	)
 	pair_row.add_child(terms_btn)
 
-	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
+	var uid: String = str(gm.call("get_user_id")) if gm != null else BrandConfig.format_player_id()
 	var copy_fs := clampi(btn_fs - 2, 18, 24)
 	var copy_btn := UITheme.make_button(tr("Copy User-Id"), "blue", Vector2(btn_w, btn_h), copy_fs, 20)
 	copy_btn.name = "SettingsCopyIdButton"
@@ -634,7 +634,7 @@ func show_legal_notice_modal(kind: String) -> void:
 	if _prevent_duplicate_open(tag):
 		return
 	var gm := get_node_or_null("/root/GameManager")
-	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
+	var uid: String = str(gm.call("get_user_id")) if gm != null else BrandConfig.format_player_id()
 	var title_key := "Privacy Policy"
 	var body_txt := tr("Privacy Notice")
 	if kind == "terms":
@@ -1109,9 +1109,10 @@ func show_lives_modal() -> void:
 	var timer_lbl := UITheme.make_label("Full Lives (%d/%d)" % [hearts, max_h] if hearts >= max_h else "Next life in %s" % UITheme.format_mmss(secs), 17, UITheme.COL_PEARL_GOLD, 2)
 	tray_col.add_child(timer_lbl)
 
-	var refill_btn := UITheme.make_button("Refill All (1200 Coins)", "gold", Vector2(268, 56), 17, 26)
+	var heart_cost: int = EconomyService.get_heart_refill_price()
+	var refill_btn := UITheme.make_button("Refill All (%d Coins)" % heart_cost, "gold", Vector2(268, 56), 17, 26)
 	refill_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	refill_btn.disabled = hearts >= max_h or coins < 1200
+	refill_btn.disabled = hearts >= max_h or coins < heart_cost
 	refill_btn.pressed.connect(func() -> void:
 		if gm != null and gm.call("refill_hearts_with_coins"):
 			show_toast("Lives refilled!")
@@ -1166,10 +1167,11 @@ func show_shop_modal() -> void:
 		{"kind": "compass", "name": "Compass Booster x1", "icon": "res://assets/textures/icon_compass.png"},
 		{"kind": "hammer", "name": "Magic Hammer x1", "icon": "res://assets/textures/ui_hud/ui_booster_hammer.png"},
 	]
+	var booster_cost: int = EconomyService.get_booster_price()
 	for item in items:
 		var k: String = str(item["kind"])
 		var btn := UITheme.make_button("", "blue", Vector2(288, 48), 15, 20)
-		btn.disabled = coins < 1200
+		btn.disabled = coins < booster_cost
 		var row_i := HBoxContainer.new()
 		row_i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		row_i.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1180,9 +1182,9 @@ func show_shop_modal() -> void:
 		var n_lbl := UITheme.make_label(str(item["name"]), 14, Color.WHITE, 2, HORIZONTAL_ALIGNMENT_LEFT)
 		row_i.add_child(n_lbl)
 		row_i.add_child(UITheme.make_icon("res://assets/textures/ui_home/ui_coin_medallion.png", Vector2(20, 20)))
-		row_i.add_child(UITheme.make_label("1200", 14, UITheme.COL_PEARL_GOLD, 2))
+		row_i.add_child(UITheme.make_label(str(booster_cost), 14, UITheme.COL_PEARL_GOLD, 2))
 		btn.pressed.connect(func() -> void:
-			if gm != null and gm.call("spend_coins", 1200):
+			if gm != null and gm.call("spend_coins", booster_cost):
 				gm.call("add_booster_charges", k, 1)
 				show_toast("Added %s!" % str(item["name"]))
 				close_top()
@@ -1774,7 +1776,7 @@ func show_profile_modal() -> void:
 	var done: int = int(gm.call("get_completed_count")) if gm != null else 0
 	var cats: int = (gm.call("get_discovered_categories") as Array).size() if gm != null else 0
 	var rescued_cnt: int = int(gm.call("get_total_animals_rescued")) if gm != null and gm.has_method("get_total_animals_rescued") else 0
-	var uid: String = str(gm.call("get_user_id")) if gm != null else "COH-10042"
+	var uid: String = str(gm.call("get_user_id")) if gm != null else BrandConfig.format_player_id()
 	var spin_ready: bool = bool(gm.call("is_daily_spin_ready")) if gm != null else false
 
 	var tray := PanelContainer.new()

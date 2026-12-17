@@ -1,6 +1,6 @@
 extends Node2D
 
-## Root application coordinator & scene router for Cohere (Merge Bubbles).
+## Root application coordinator & scene router.
 ## Orchestrates Background Shader, BoardController, SplashView, HomeView, GameHUD, and Modals.
 
 const StarRatingScript := preload("res://scripts/core/star_rating.gd")

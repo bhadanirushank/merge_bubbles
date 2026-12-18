@@ -209,3 +209,11 @@
   - `docs/perf-report.md`: benchmarked against Phase 0 `docs/baseline.md` (`load_ms: 476.0 -> 434.1`, `avg_ms: 0.465 -> 0.458`, `p95_ms: 1.023 -> 0.967`, `max_ms: 1.743 -> 1.519`, `orphan_delta: 0`), plus Level 2350 late-game stress (`avg=0.586ms`, `p95=1.329ms`).
   - `tests/lint/test_contrast_tokens.gd` (`13/13` WCAG contrast checks), `tests/perf/test_frame_budget.gd` (`2/2`), `tests/perf/test_leaks.gd` (`2/2`), `tests/scene/test_ipad_layout.gd` (`4/4`).
 - **Verification:** `bash scripts/verify.sh full` -> `RUN_TESTS_SUMMARY files=58 passed=693 failed=0`, 0 engine errors, 0 forbidden strings. Inspected `docs/captures/phase-12/*.png` at `130% Easy-Read` & safe insets across `375x667`..`1024x1366`.
+
+## Phase 13 — plan
+- **Deliverables:**
+  - Dead-code & orphan cleanup check across `res://ark/` & `docs/`
+  - Legal & compliance suite: `ark/legal/{privacy_policy.md, terms_of_use.md, licenses.md}`, `ios/PrivacyInfo.xcprivacy`, `docs/compliance-report.md`, and wired offline legal notices in `SettingsSheet`.
+  - App Store submission pack: `docs/store/{app-store-metadata.md, app-review-notes.md, privacy-nutrition-label.json, icon-brief.md}`.
+  - Final Verification & Handoff: `tests/lint/test_store_metadata.gd`, `tests/lint/test_release_gate.gd`, updated `docs/ac-matrix.md` (`AC-0.1..AC-13.5`), and `docs/FINAL-REPORT.md`.
+- **Verification:** `bash scripts/verify.sh full` + release-gate (`RELEASE=1` check against `TODO_FROM_JJ_*` reported cleanly as JJ pre-submission gate).

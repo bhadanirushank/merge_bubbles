@@ -64,4 +64,8 @@
 | AC-12.2 | Phase 12 | PASS | `tests/perf/test_leaks.gd` (`2/2`, `orphan_delta=0` across tab & board cycles) |
 | AC-12.3 | Phase 12 | PASS | `tests/scene/test_ipad_layout.gd` (`4/4`), `docs/captures/phase-12/*_1024x1366.png` |
 | AC-12.4 | Phase 12 | PASS | `tests/lint/test_contrast_tokens.gd` (`13/13`), `docs/captures/phase-12/*_375x667.png` (130% Easy-Read) |
-| AC-13.1 … AC-13.5 | Phase 13 | TODO | |
+| AC-13.1 | Phase 13 | PASS | `verify.sh full`: 0 forbidden strings, 0 placeholders in `res://ark/` |
+| AC-13.2 | Phase 13 | PASS | `tests/lint/test_release_gate.gd` (`4/4`), `docs/compliance-report.md`, `ios/PrivacyInfo.xcprivacy` |
+| AC-13.3 | Phase 13 | PASS | `tests/lint/test_store_metadata.gd` (`3/3`), `docs/store/*`, `ark/legal/*` |
+| AC-13.4 | Phase 13 | PASS | `verify.sh full` (`60` test files pass, 0 engine errors) |
+| AC-13.5 | Phase 13 | PASS | `docs/FINAL-REPORT.md` delivered with complete Phase 0–13 sign-off |

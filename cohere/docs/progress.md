@@ -217,3 +217,7 @@
   - App Store submission pack: `docs/store/{app-store-metadata.md, app-review-notes.md, privacy-nutrition-label.json, icon-brief.md}`.
   - Final Verification & Handoff: `tests/lint/test_store_metadata.gd`, `tests/lint/test_release_gate.gd`, updated `docs/ac-matrix.md` (`AC-0.1..AC-13.5`), and `docs/FINAL-REPORT.md`.
 - **Verification:** `bash scripts/verify.sh full` + release-gate (`RELEASE=1` check against `TODO_FROM_JJ_*` reported cleanly as JJ pre-submission gate).
+
+## Phase 13 — DONE
+- **Delivered:** `ark/legal/{privacy_policy.md, terms_of_use.md, licenses.md}` (wired into `SettingsSheet`), `ios/PrivacyInfo.xcprivacy`, `docs/compliance-report.md`, `docs/store/{app-store-metadata.md, app-review-notes.md, privacy-nutrition-label.json, icon-brief.md}`, `docs/FINAL-REPORT.md`, `tests/lint/test_store_metadata.gd`, and `tests/lint/test_release_gate.gd`.
+- **Verification:** `bash scripts/verify.sh full` passing 100%, `.phase-lock` removed, all phases 0–13 complete.

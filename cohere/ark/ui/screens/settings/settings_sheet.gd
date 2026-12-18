@@ -253,7 +253,7 @@ func _build_settings_rows() -> void:
 	priv_btn.realm = realm
 	priv_btn.text = tr("Privacy")
 	priv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	priv_btn.pressed.connect(func() -> void: _open_legal_or_notice(tr("Privacy Policy"), BrandConfig.TODO_FROM_JJ_PRIVACY_URL, tr("Privacy Notice")))
+	priv_btn.pressed.connect(func() -> void: _open_legal_doc_or_url(tr("Privacy Policy"), BrandConfig.TODO_FROM_JJ_PRIVACY_URL, "res://ark/legal/privacy_policy.md", tr("Privacy Notice")))
 	legal_row.add_child(priv_btn)
 
 	var terms_btn := ArkButton.new()
@@ -262,7 +262,7 @@ func _build_settings_rows() -> void:
 	terms_btn.realm = realm
 	terms_btn.text = tr("Terms")
 	terms_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	terms_btn.pressed.connect(func() -> void: _open_legal_or_notice(tr("Terms of Use"), BrandConfig.TODO_FROM_JJ_TERMS_URL, tr("Terms Notice")))
+	terms_btn.pressed.connect(func() -> void: _open_legal_doc_or_url(tr("Terms of Use"), BrandConfig.TODO_FROM_JJ_TERMS_URL, "res://ark/legal/terms_of_use.md", tr("Terms Notice")))
 	legal_row.add_child(terms_btn)
 
 	var sup_btn := ArkButton.new()
@@ -395,6 +395,18 @@ func _open_legal_or_notice(title_text: String, url: String, fallback_notice: Str
 	if _dialog != null:
 		_dialog.realm = realm
 		_dialog.open_dialog(title_text, fallback_notice, tr("Close"), "")
+
+
+func _open_legal_doc_or_url(title_text: String, url: String, doc_path: String, fallback_notice: String) -> void:
+	if BrandConfig.is_url_configured(url):
+		OS.shell_open(url)
+		return
+	var doc_body := FileAccess.get_file_as_string(doc_path) if FileAccess.file_exists(doc_path) else fallback_notice
+	if doc_body.strip_edges() == "":
+		doc_body = fallback_notice
+	if _dialog != null:
+		_dialog.realm = realm
+		_dialog.open_dialog(title_text, doc_body, tr("Close"), "")
 
 
 func _on_copy_player_id() -> void:

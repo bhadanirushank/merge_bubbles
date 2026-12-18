@@ -1,0 +1,11 @@
+{
+  "bundle_id": "com.wordark.animalrescue",
+  "collects_data": false,
+  "tracking": false,
+  "age_rating": "4+",
+  "encryption_exempt": true,
+  "third_party_sdks": [],
+  "app_privacy_details": {
+    "summary": "Data Not Collected — The developer does not collect any data from this app."
+  }
+}

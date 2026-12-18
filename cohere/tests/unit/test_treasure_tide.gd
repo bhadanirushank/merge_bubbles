@@ -3,7 +3,7 @@ extends RefCounted
 const TideScript := preload("res://ark/systems/treasure_tide/treasure_tide.gd")
 
 
-func run(ctx: Node) -> Dictionary:
+func run_suite(_tree: SceneTree) -> Dictionary:
 	var p := 0
 	var f := 0
 	var errs: Array[String] = []

@@ -626,6 +626,14 @@ func execute_booster_compass() -> bool:
 	return true
 
 
+func sync_external_board_mutation(updated_board: Dictionary, touched_ids: Array[int] = []) -> void:
+	board = updated_board
+	for bid in touched_ids:
+		_sync_entity(bid)
+	_wake_all_active()
+	board_changed.emit(board)
+
+
 func revive_with_moves(extra_moves: int) -> void:
 	_low_moves_warned = false
 	var res: Dictionary = MergeRuleEngine.revive_add_moves(board, extra_moves)
@@ -1220,6 +1228,7 @@ func _resolve_drop(session: DragSession, drag_ent: BubbleEntity, target: BubbleE
 			else:
 				non_fail_events.append(ev)
 		_handle_events(non_fail_events)
+		merge_rejected.emit("rejected")
 		board_changed.emit(board)
 		_check_low_moves_audio()
 		_return_bubble(session, drag_ent, AnimationConfig.INVALID_RETURN_TIME, has_failed)

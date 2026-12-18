@@ -3,7 +3,7 @@ extends RefCounted
 const SpecialScript := preload("res://ark/systems/special_bubbles/special_bubble_system.gd")
 
 
-func run(ctx: Node) -> Dictionary:
+func run_suite(_tree: SceneTree) -> Dictionary:
 	var p := 0
 	var f := 0
 	var errs: Array[String] = []

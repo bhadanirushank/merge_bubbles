@@ -202,7 +202,8 @@ func _refresh_view() -> void:
 		var names_str := ", ".join(PackedStringArray(names_raw)) if names_raw is Array else ""
 		_winds_lbl.text = "%d %s (%s)" % [b_cnt, tr("free helpers ready"), names_str]
 	else:
-		_winds_lbl.text = "%s: %d / 3" % [tr("Streak"), fw_streak]
+		var nxt := FairWindsSystem.next_milestone_info(fw_streak)
+		_winds_lbl.text = "%s: %d / %d" % [tr("Streak"), fw_streak, int(nxt["next_target"])]
 	_winds_lbl.add_theme_font_override("font", body_f)
 	_winds_lbl.add_theme_font_size_override("font_size", cap_sz)
 	_winds_lbl.add_theme_color_override("font_color", ArkTokens.TEXT_PRIMARY)

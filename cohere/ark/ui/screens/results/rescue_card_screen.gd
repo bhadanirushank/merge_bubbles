@@ -16,6 +16,7 @@ var _return_tab: int = 1
 var _navigated: bool = false
 var _built: bool = false
 var _acc_connected: bool = false
+var _tide_player: TreasureTide.TidePlayer = null
 
 var _backdrop: ArkRealmBackdrop
 var _safe_area: ArkSafeAreaContainer
@@ -56,11 +57,23 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _tide_player != null and is_instance_valid(_tide_player):
+		_tide_player.fast_forward()
+		_tide_player.queue_free()
+		_tide_player = null
 	if _acc_connected:
 		var acc := ArkTheme.get_service(self, "AccessibilityService")
 		if acc != null and acc.changed.is_connected(_apply_fonts_and_colors):
 			acc.changed.disconnect(_apply_fonts_and_colors)
 		_acc_connected = false
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _tide_player != null and is_instance_valid(_tide_player) and not _tide_player.is_completed():
+		var tapped := (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
+		if tapped:
+			_tide_player.fast_forward()
+			accept_event()
 
 
 func _connect_acc() -> void:
@@ -348,9 +361,24 @@ func _refresh_view(animate: bool) -> void:
 
 	var total_coins := int(_summary.get("total_coins", int(bd.get("total", 0)) + res_c))
 	_total_lbl.text = "+%d" % total_coins
+	if _tide_player != null and is_instance_valid(_tide_player):
+		_tide_player.fast_forward()
+		_tide_player.queue_free()
+		_tide_player = null
+	if animate and tide_c > 0:
+		var leftover_m := int(_summary.get("leftover_moves", 0))
+		var tide_calc := TreasureTide.calculate(leftover_m)
+		var b_cnt := int(tide_calc.get("bubble_count", 0))
+		if b_cnt > 0:
+			var base_no_tide := maxi(total_coins - tide_c, 0)
+			_tide_player = TreasureTide.start_overlay(self, _total_lbl, base_no_tide, tide_c, b_cnt, _realm)
 
 	var fw_streak := int(_summary.get("fair_winds_streak", 0))
-	_winds_lbl.text = "%s · %d" % [tr("Fair Winds"), fw_streak]
+	var fw_cnt := FairWindsSystem.get_pre_equip_count(fw_streak)
+	if fw_cnt > 0:
+		_winds_lbl.text = "%s · %d (%d %s)" % [tr("Fair Winds"), fw_streak, fw_cnt, tr("free helpers next")]
+	else:
+		_winds_lbl.text = "%s · %d" % [tr("Fair Winds"), fw_streak]
 
 	var unlock_msgs: PackedStringArray = PackedStringArray()
 	var ub: Variant = _summary.get("unlocked_booster", {})

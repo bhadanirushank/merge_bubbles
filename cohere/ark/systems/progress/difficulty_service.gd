@@ -32,24 +32,13 @@ static func get_tier_marker(tier: String) -> String:
 
 
 static func get_fair_winds_preview(state: Dictionary) -> Dictionary:
-	var fw: Variant = state.get("fair_winds", {})
-	var streak: int = 0
-	if fw is Dictionary:
-		streak = maxi(int((fw as Dictionary).get("streak", 0)), 0)
-	var count := 0
-	if streak >= 7:
-		count = 3
-	elif streak >= 5:
-		count = 2
-	elif streak >= 3:
-		count = 1
+	var streak: int = FairWindsSystem.get_streak(state)
+	var count := FairWindsSystem.get_pre_equip_count(streak)
 	var names: Array[String] = []
-	if count >= 1:
-		names.append("Kin Thread")
-	if count >= 2:
-		names.append("Lantern")
 	if count >= 3:
-		names.append("Compass")
+		names = ["Kin Thread", "Lantern", "Compass"]
+	elif count > 0:
+		names = ["%d random helper%s" % [count, "" if count == 1 else "s"]]
 	return {
 		"streak": streak,
 		"booster_count": count,

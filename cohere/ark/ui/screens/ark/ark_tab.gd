@@ -257,9 +257,13 @@ func refresh() -> void:
 		var streak := int(dy.get("streak", 0))
 		_daily_card.configure(tr("Daily Rescue"), "%s · %s: %d" % [tr("Ready to play"), tr("Streak"), streak], _realm)
 
-	var fw: Dictionary = st_dict.get("fair_winds", {}) if st_dict.get("fair_winds") is Dictionary else {}
-	var fw_streak := int(fw.get("streak", 0))
-	_winds_card.configure(tr("Fair Winds"), "%s: %d · %s" % [tr("Streak"), fw_streak, tr("Win 3 in a row for free helpers")], _realm)
+	var fw_streak := FairWindsSystem.get_streak(st_dict)
+	var fw_cnt := FairWindsSystem.get_pre_equip_count(fw_streak)
+	if fw_cnt > 0:
+		_winds_card.configure(tr("Fair Winds"), "%s: %d · %d %s" % [tr("Streak"), fw_streak, fw_cnt, tr("free helpers ready")], _realm)
+	else:
+		var nxt := FairWindsSystem.next_milestone_info(fw_streak)
+		_winds_card.configure(tr("Fair Winds"), "%s: %d · %s" % [tr("Streak"), fw_streak, tr("Win %d more for a free helper") % int(nxt["remaining"])], _realm)
 
 	if _coach_panel != null and _coach_lbl != null:
 		_coach_panel.realm = _realm

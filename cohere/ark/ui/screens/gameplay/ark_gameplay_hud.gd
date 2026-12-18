@@ -61,7 +61,10 @@ var _booster_btns: Dictionary = {}
 var _booster_name_lbls: Dictionary = {}
 var _booster_count_lbls: Dictionary = {}
 var _booster_locks: Dictionary = {}
+var _booster_wind_badges: Dictionary = {}
 var _special_slot_btn: ArkButton
+var _special_icon: TextureRect
+var _special_lbl: Label
 
 var _snapshot: Dictionary = {}
 var _realm: String = "ocean"
@@ -69,6 +72,9 @@ var _suppress_rescue_pod: bool = false
 var _hammer_active: bool = false
 var _last_groups_done: int = -1
 var _last_moves_warn: int = 99
+var _last_combo_mult: int = 1
+var _last_special_kind: String = ""
+var _combo_tick_cb: Callable = Callable()
 var _wind_pulse_tween: Tween = null
 var _built: bool = false
 var _acc_connected: bool = false
@@ -78,10 +84,20 @@ func _ready() -> void:
 	name = "ArkGameplayHUD"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_process(false)
 	_build_ui()
 	_connect_acc()
 	_apply_style()
 	resized.connect(_on_resized)
+
+
+func set_combo_tick_handler(cb: Callable) -> void:
+	_combo_tick_cb = cb
+
+
+func _process(_delta: float) -> void:
+	if _combo_tick_cb.is_valid():
+		_combo_tick_cb.call()
 
 
 func _exit_tree() -> void:
@@ -361,15 +377,47 @@ func _build_ui() -> void:
 		slot_v.add_child(nm_lbl)
 		_booster_name_lbls[kind] = nm_lbl
 
+		var wind_tag := Label.new()
+		wind_tag.name = "ToolbeltWindBadge_%s" % kind
+		wind_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		wind_tag.text = tr("Wind")
+		wind_tag.visible = false
+		wind_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_ic.add_child(wind_tag)
+		_booster_wind_badges[kind] = wind_tag
+
 	# Phase 7 Special Bubble tray slot (hidden until earned)
 	_special_slot_btn = ArkButton.new()
 	_special_slot_btn.name = "ToolbeltSpecialSlot"
 	_special_slot_btn.variant = "primary"
 	_special_slot_btn.text = ""
-	_special_slot_btn.custom_minimum_size = Vector2(56, 56)
+	_special_slot_btn.custom_minimum_size = Vector2(56, 54)
+	_special_slot_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_special_slot_btn.visible = false
 	_special_slot_btn.pressed.connect(func() -> void: special_bubble_pressed.emit())
 	_toolbelt_row.add_child(_special_slot_btn)
+
+	var spec_v := VBoxContainer.new()
+	spec_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	spec_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	spec_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_v.add_theme_constant_override("separation", 1)
+	_special_slot_btn.add_child(spec_v)
+
+	_special_icon = TextureRect.new()
+	_special_icon.custom_minimum_size = Vector2(22, 22)
+	_special_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_special_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_special_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_special_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_v.add_child(_special_icon)
+
+	_special_lbl = Label.new()
+	_special_lbl.name = "ToolbeltSpecialLabel"
+	_special_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_special_lbl.text = tr("Special")
+	_special_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spec_v.add_child(_special_lbl)
 
 
 func set_viewport_size_override(vp_size: Vector2) -> void:
@@ -506,31 +554,60 @@ func apply_session_snapshot(snap: Dictionary) -> void:
 				_rescue_lbl.text = tr("Sailing with %s") % mname
 
 	var combo_m := int(snap.get("combo_multiplier", 1))
+	set_process(combo_m > 1 and _combo_tick_cb.is_valid())
 	if _combo_slot != null:
+		var was_vis := _combo_slot.visible
 		_combo_slot.visible = combo_m > 1
 		if _combo_lbl != null:
 			_combo_lbl.text = tr("Combo x%d") % combo_m
+		if combo_m > 1 and combo_m != _last_combo_mult and DisplayServer.get_name() != "headless":
+			var mk_c := ArkTheme.get_service(self, "MotionKit")
+			if mk_c != null:
+				if not was_vis:
+					mk_c.call("pop_in", _combo_slot, 0.0, _realm)
+				else:
+					mk_c.call("pulse", _combo_slot, 1.12, 0.20)
+	_last_combo_mult = combo_m
 
 	var spec_kind := str(snap.get("special_bubble_kind", ""))
 	if _special_slot_btn != null:
+		var spec_was_vis := _special_slot_btn.visible
 		_special_slot_btn.visible = spec_kind != ""
+		if spec_kind != "":
+			var smeta := SpecialBubbleSystem.get_special_meta(spec_kind)
+			if _special_lbl != null:
+				_special_lbl.text = tr(str(smeta.get("title", "Special")))
+			var sp_path := str(smeta.get("icon_path", ""))
+			if _special_icon != null and sp_path != "" and ResourceLoader.exists(sp_path):
+				_special_icon.texture = load(sp_path) as Texture2D
+			if (not spec_was_vis or spec_kind != _last_special_kind) and DisplayServer.get_name() != "headless":
+				var mk_s := ArkTheme.get_service(self, "MotionKit")
+				if mk_s != null:
+					mk_s.call("pop_in", _special_slot_btn, 0.0, _realm)
+	_last_special_kind = spec_kind
 
 	var boosters: Dictionary = snap.get("boosters", {}) if snap.get("boosters") is Dictionary else {}
 	var unlocked: Dictionary = snap.get("unlocked_boosters", {}) if snap.get("unlocked_boosters") is Dictionary else {}
+	var fw_pre: Dictionary = snap.get("fair_winds_pre_equipped", {}) if snap.get("fair_winds_pre_equipped") is Dictionary else {}
 	for kind: String in BOOSTER_ORDER:
 		var is_unl := bool(unlocked.get(kind, false))
+		var has_wind := bool(fw_pre.get(kind, false))
 		var ch := int(boosters.get(kind, 0))
 		var cnt_lbl: Label = _booster_count_lbls.get(kind) as Label
 		var lock_ic: TextureRect = _booster_locks.get(kind) as TextureRect
+		var wind_tag: Label = _booster_wind_badges.get(kind) as Label
 		var btn: ArkButton = _booster_btns.get(kind) as ArkButton
 		if lock_ic != null:
-			lock_ic.visible = not is_unl
+			lock_ic.visible = (not is_unl) and (not has_wind)
+		if wind_tag != null:
+			wind_tag.visible = has_wind
 		if cnt_lbl != null:
-			cnt_lbl.visible = is_unl
+			cnt_lbl.visible = is_unl and (not has_wind)
 			cnt_lbl.text = str(ch) if ch > 0 else "+"
 		if btn != null:
-			btn.disabled = not is_unl
+			btn.disabled = (not is_unl) and (not has_wind)
 
+	_update_responsive_toolbelt()
 	if realm_changed or true:
 		_apply_style()
 
@@ -638,11 +715,16 @@ func _update_responsive_toolbelt() -> void:
 	if vp_w <= 1.0:
 		vp_w = 390.0
 	var compact: bool = vp_w < 410.0
-	_toolbelt_row.add_theme_constant_override("separation", 6 if compact else ArkTokens.SPACE_SM)
+	var spec_vis := _special_slot_btn != null and _special_slot_btn.visible
+	_toolbelt_row.add_theme_constant_override("separation", 4 if (compact and spec_vis) else (6 if compact else ArkTokens.SPACE_SM))
+	var btn_w := 54 if (compact and spec_vis) else (64 if compact else 78)
+	var btn_h := 54 if compact else 60
 	for kind: String in BOOSTER_ORDER:
 		var btn := _booster_btns.get(kind) as ArkButton
 		if btn != null:
-			btn.custom_minimum_size = Vector2(64, 54) if compact else Vector2(78, 60)
+			btn.custom_minimum_size = Vector2(btn_w, btn_h)
+	if _special_slot_btn != null:
+		_special_slot_btn.custom_minimum_size = Vector2(btn_w + 6, btn_h)
 
 
 func _on_resized() -> void:
@@ -706,3 +788,14 @@ func _apply_style() -> void:
 			nm_l.add_theme_font_override("font", body_f)
 			nm_l.add_theme_font_size_override("font_size", 11)
 			nm_l.add_theme_color_override("font_color", ArkTokens.TEXT_PRIMARY)
+		var wt: Label = _booster_wind_badges.get(kind) as Label
+		if wt != null:
+			wt.add_theme_font_override("font", disp_f)
+			wt.add_theme_font_size_override("font_size", 11)
+			wt.add_theme_color_override("font_color", Color("#80FFCE"))
+	if _special_slot_btn != null:
+		_special_slot_btn.set_realm(_realm)
+	if _special_lbl != null:
+		_special_lbl.add_theme_font_override("font", disp_f)
+		_special_lbl.add_theme_font_size_override("font_size", 10)
+		_special_lbl.add_theme_color_override("font_color", ArkTokens.TEXT_PRIMARY)

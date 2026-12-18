@@ -16,6 +16,10 @@ signal level_completed(summary: Dictionary)
 signal level_lost(info: Dictionary)
 signal paused_changed(paused: bool)
 
+signal combo_updated(multiplier: int, coins_added: int, total_bonus_coins: int)
+signal special_bubble_spawned(kind: String)
+signal special_bubble_used(kind: String, result: Dictionary)
+
 const BOOSTER_DISPLAY_NAMES := {
 	"link": "Kin Thread",
 	"lightbulb": "Lantern",
@@ -55,6 +59,10 @@ var name_it_hits: int = 0
 var special_bubble_kind: String = ""
 var completed_categories: Array[String] = []
 var fair_winds_streak: int = 0
+var fair_winds_pre_equipped: Dictionary = {}
+
+var combo_system: ComboSystem = ComboSystem.new()
+var special_system: SpecialBubbleSystem = SpecialBubbleSystem.new("ocean")
 
 var is_paused: bool = false
 var is_ended: bool = false
@@ -63,6 +71,7 @@ var hammer_targeting: bool = false
 var _bc: BoardController = null
 var _gm: Node = null
 var _last_moves: int = -1
+var _juice_wired: bool = false
 
 
 func bind(bc: BoardController, gm: Node) -> void:
@@ -85,6 +94,14 @@ func bind(bc: BoardController, gm: Node) -> void:
 
 
 func unbind() -> void:
+	if _juice_wired:
+		if combo_system != null and combo_system.combo_changed.is_connected(_on_combo_changed):
+			combo_system.combo_changed.disconnect(_on_combo_changed)
+		if special_system != null and special_system.special_spawned.is_connected(_on_special_spawned):
+			special_system.special_spawned.disconnect(_on_special_spawned)
+		if special_system != null and special_system.special_consumed.is_connected(_on_special_consumed):
+			special_system.special_consumed.disconnect(_on_special_consumed)
+		_juice_wired = false
 	if _bc != null and is_instance_valid(_bc):
 		if _bc.board_changed.is_connected(_on_board_changed):
 			_bc.board_changed.disconnect(_on_board_changed)
@@ -126,14 +143,24 @@ func start_session(lvl_idx: int, restored_meta: Dictionary = {}) -> void:
 	name_it_hits = 0
 	special_bubble_kind = ""
 	completed_categories.clear()
+	fair_winds_pre_equipped.clear()
 	is_paused = false
 	is_ended = false
 	hammer_targeting = false
 	_last_moves = -1
 
+	_ensure_juice_signals()
+	combo_system.reset()
+	special_system.set_realm(realm)
+	special_system.reset()
+
 	_refresh_next_friend_info()
 	if not restored_meta.is_empty():
 		restore_session_meta(restored_meta)
+	else:
+		var pre_list := FairWindsSystem.select_pre_equipped_boosters(fair_winds_streak, level_num * 31 + fair_winds_streak)
+		for bk in pre_list:
+			fair_winds_pre_equipped[bk] = true
 
 	if _bc != null and not _bc.board.is_empty():
 		sync_from_board(_bc.board)
@@ -263,8 +290,11 @@ func get_snapshot() -> Dictionary:
 		"next_friend_name": next_friend_name,
 		"combo_multiplier": combo_multiplier,
 		"combo_bonus_coins": combo_bonus_coins,
+		"combo_best_multiplier": combo_system.best_multiplier,
 		"special_bubble_kind": special_bubble_kind,
+		"special_bubble_meta": SpecialBubbleSystem.get_special_meta(special_bubble_kind),
 		"fair_winds_streak": fair_winds_streak,
+		"fair_winds_pre_equipped": fair_winds_pre_equipped.duplicate(),
 		"is_paused": is_paused,
 		"is_ended": is_ended,
 		"hammer_targeting": hammer_targeting,
@@ -457,8 +487,10 @@ func export_session_meta() -> Dictionary:
 		"revive_buy_count": revive_buy_count,
 		"moves_from_revive": moves_from_revive,
 		"combo_bonus_coins": combo_bonus_coins,
+		"combo_state": combo_system.export_state(),
 		"name_it_hits": name_it_hits,
 		"completed_categories": completed_categories.duplicate(),
+		"fair_winds_pre_equipped": fair_winds_pre_equipped.duplicate(),
 	}
 
 
@@ -468,11 +500,87 @@ func restore_session_meta(meta: Dictionary) -> void:
 	revive_buy_count = maxi(int(meta.get("revive_buy_count", 0)), 0)
 	moves_from_revive = maxi(int(meta.get("moves_from_revive", 0)), 0)
 	combo_bonus_coins = maxi(int(meta.get("combo_bonus_coins", 0)), 0)
+	if meta.get("combo_state") is Dictionary:
+		combo_system.restore_state(meta["combo_state"] as Dictionary)
+		combo_bonus_coins = combo_system.bonus_coins
 	name_it_hits = maxi(int(meta.get("name_it_hits", 0)), 0)
 	if meta.get("completed_categories") is Array:
 		completed_categories.clear()
 		for c in (meta["completed_categories"] as Array):
 			completed_categories.append(str(c))
+	if meta.get("fair_winds_pre_equipped") is Dictionary:
+		fair_winds_pre_equipped = (meta["fair_winds_pre_equipped"] as Dictionary).duplicate()
+
+
+func _ensure_juice_signals() -> void:
+	if _juice_wired:
+		return
+	_juice_wired = true
+	combo_system.combo_changed.connect(_on_combo_changed)
+	special_system.special_spawned.connect(_on_special_spawned)
+	special_system.special_consumed.connect(_on_special_consumed)
+
+
+func _on_combo_changed(mult: int, added: int, total_c: int) -> void:
+	combo_multiplier = mult
+	combo_bonus_coins = total_c
+	combo_updated.emit(mult, added, total_c)
+	state_updated.emit(get_snapshot())
+
+
+func _on_special_spawned(kind: String) -> void:
+	special_bubble_kind = kind
+	special_bubble_spawned.emit(kind)
+	state_updated.emit(get_snapshot())
+
+
+func _on_special_consumed(_kind: String) -> void:
+	special_bubble_kind = ""
+	state_updated.emit(get_snapshot())
+
+
+func tick_combo() -> void:
+	if is_paused or is_ended:
+		return
+	combo_system.tick()
+
+
+func has_fair_winds_booster(kind: String) -> bool:
+	return bool(fair_winds_pre_equipped.get(kind, false))
+
+
+func consume_fair_winds_booster(kind: String) -> bool:
+	if not has_fair_winds_booster(kind):
+		return false
+	fair_winds_pre_equipped.erase(kind)
+	state_updated.emit(get_snapshot())
+	return true
+
+
+func use_special_bubble() -> Dictionary:
+	if is_paused or is_ended or special_bubble_kind == "" or _bc == null:
+		return {"applied": false, "reason": "unavailable"}
+	var kind := special_bubble_kind
+	var preview := SpecialBubbleSystem.apply_to_board(_bc.board, kind)
+	if not bool(preview.get("applied", false)):
+		return preview
+
+	var eff := str(preview.get("effect", kind))
+	if eff == "pearl_pulse":
+		var ok := await _bc.execute_booster_compass()
+		if not ok:
+			return {"applied": false, "reason": "compass_failed"}
+	else:
+		var touched: Array[int] = []
+		for cid in preview.get("changed_ids", []):
+			touched.append(int(cid))
+		_bc.sync_external_board_mutation(preview["board"] as Dictionary, touched)
+
+	special_system.consume_held()
+	special_bubble_kind = ""
+	special_bubble_used.emit(kind, preview)
+	sync_from_board(_bc.board)
+	return preview
 
 
 func _on_board_changed(board: Dictionary) -> void:
@@ -480,10 +588,23 @@ func _on_board_changed(board: Dictionary) -> void:
 
 
 func _on_merge_succeeded(_keep_id: int, _drop_id: int) -> void:
+	var res := combo_system.on_merge_succeeded()
+	combo_multiplier = int(res.get("multiplier", 1))
+	combo_bonus_coins = int(res.get("total_bonus_coins", combo_bonus_coins))
+	if combo_multiplier >= 2 and DisplayServer.get_name() != "headless":
+		var st_loop := Engine.get_main_loop() as SceneTree
+		var afx: Node = st_loop.root.get_node_or_null("AudioFx") if st_loop != null else null
+		if afx != null:
+			afx.call("play_combo_step", combo_multiplier)
+		var hap: Node = st_loop.root.get_node_or_null("HapticsService") if st_loop != null else null
+		if hap != null:
+			hap.call("success" if combo_multiplier >= 4 else "light")
 	merge_feedback.emit(true, "merged")
 
 
 func _on_merge_rejected(reason: String) -> void:
+	combo_system.on_merge_rejected()
+	special_system.on_merge_rejected()
 	merge_feedback.emit(false, reason)
 
 
@@ -492,6 +613,7 @@ func _on_category_popped(title: String, _world_pos: Vector2) -> void:
 		completed_categories.append(title)
 	if _bc != null and not _bc.board.is_empty():
 		sync_from_board(_bc.board)
+	special_system.on_category_completed()
 	group_completed.emit(groups_completed, groups_total, title)
 
 

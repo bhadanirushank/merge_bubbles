@@ -99,8 +99,11 @@ func on_exit() -> void:
 		if router != null and router.is_connected("sheet_changed", Callable(self, "_on_router_sheet_changed")):
 			router.disconnect("sheet_changed", Callable(self, "_on_router_sheet_changed"))
 		_router_sheet_connected = false
+	if _ark_hud != null and is_instance_valid(_ark_hud):
+		_ark_hud.set_combo_tick_handler(Callable())
 	if _level_session != null:
 		_level_session.unbind()
+		_level_session = null
 	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 		if str(_board_controller.board.get("status", "")) == "playing":
 			var snap := _board_controller.export_board_snapshot()
@@ -280,8 +283,11 @@ func _exit_tree() -> void:
 		if router != null and router.is_connected("sheet_changed", Callable(self, "_on_router_sheet_changed")):
 			router.disconnect("sheet_changed", Callable(self, "_on_router_sheet_changed"))
 		_router_sheet_connected = false
+	if _ark_hud != null and is_instance_valid(_ark_hud):
+		_ark_hud.set_combo_tick_handler(Callable())
 	if _level_session != null:
 		_level_session.unbind()
+		_level_session = null
 
 
 func _ensure_ark_gameplay_ui() -> void:
@@ -293,6 +299,7 @@ func _ensure_ark_gameplay_ui() -> void:
 				_ui_layer.add_child(_ark_hud)
 				_ark_hud.pause_pressed.connect(func() -> void: _open_pause_sheet(false))
 				_ark_hud.booster_pressed.connect(_on_booster_pressed)
+				_ark_hud.special_bubble_pressed.connect(_on_special_bubble_pressed)
 				_ark_hud.hammer_cancel_pressed.connect(func() -> void:
 					if _board_controller != null:
 						_board_controller.cancel_hammer_targeting(true)
@@ -304,6 +311,7 @@ func _ensure_ark_gameplay_ui() -> void:
 		_level_session.bind(_board_controller, _gm)
 		if _ark_hud != null:
 			_level_session.state_updated.connect(_ark_hud.apply_session_snapshot)
+			_ark_hud.set_combo_tick_handler(Callable(_level_session, "tick_combo"))
 	if _game_hud != null and _ark_hud != null:
 		_game_hud.tutorial_forward_target = _ark_hud
 	if not _router_sheet_connected:
@@ -722,14 +730,15 @@ func _on_booster_pressed(kind: String) -> void:
 	if _board_controller.is_hammer_targeting():
 		_board_controller.cancel_hammer_targeting(true)
 	var disp_name: String = str(LevelSession.BOOSTER_DISPLAY_NAMES.get(kind, kind.capitalize())) if _ark_ui_active else kind.capitalize()
-	if not bool(_gm.call("is_booster_unlocked", kind)):
+	var using_wind: bool = _ark_ui_active and _level_session != null and _level_session.has_fair_winds_booster(kind)
+	if not using_wind and not bool(_gm.call("is_booster_unlocked", kind)):
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
 		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else (8 if kind == "compass" else 9))
 		_modals.show_toast("%s unlocks after Level %d!" % [disp_name, req - 1])
 		return
 
-	var has_charge: bool = int(_gm.call("get_booster_charges", kind)) > 0
+	var has_charge: bool = using_wind or int(_gm.call("get_booster_charges", kind)) > 0
 	var booster_cost: int = EconomyService.get_booster_price()
 	if not has_charge and int(_gm.call("get_coins")) < booster_cost:
 		_modals.show_shop_modal()
@@ -760,11 +769,30 @@ func _on_booster_pressed(kind: String) -> void:
 		_modals.show_toast("No matching move available for %s right now!" % disp_name)
 		return
 
-	if has_charge:
+	if using_wind and _level_session != null:
+		_level_session.consume_fair_winds_booster(kind)
+	elif has_charge:
 		_gm.call("consume_booster", kind)
 	else:
 		_gm.call("buy_and_consume_booster", kind)
 	_game_hud.update_economy()
+
+
+func _on_special_bubble_pressed() -> void:
+	if not _ark_ui_active or _level_session == null or _win_flow_busy or current_screen != "game":
+		return
+	var spec_kind := _level_session.special_bubble_kind
+	if spec_kind == "":
+		return
+	var res: Dictionary = await _level_session.use_special_bubble()
+	if bool(res.get("applied", false)):
+		if _am != null:
+			_am.call("play_sfx", "booster")
+	else:
+		if _am != null:
+			_am.call("play_ui", "ui_disabled")
+		var meta := SpecialBubbleSystem.get_special_meta(spec_kind)
+		_modals.show_toast(tr("%s has no target right now!") % tr(str(meta.get("title", "Special"))))
 
 
 func _on_hammer_targeting_changed(active: bool) -> void:
@@ -903,8 +931,8 @@ func _reset_fair_winds_on_loss_or_quit() -> void:
 	var st_var: Variant = _gm.get("state")
 	if st_var is Dictionary:
 		var st := st_var as Dictionary
-		if st.get("fair_winds") is Dictionary:
-			(st["fair_winds"] as Dictionary)["streak"] = 0
+		var lvl_n := (_board_controller.level_index + 1) if _board_controller != null else 0
+		FairWindsSystem.record_loss_or_quit(st, lvl_n)
 		_gm.call("flush_save")
 
 
@@ -1099,6 +1127,14 @@ func _on_level_won(coin_reward: int) -> void:
 		return
 
 	if _ark_ui_active and _level_session != null:
+		if _gm != null:
+			var st_win_v: Variant = _gm.get("state")
+			if st_win_v is Dictionary:
+				var st_win := st_win_v as Dictionary
+				var next_fw := FairWindsSystem.record_win(st_win, lvl_num)
+				_level_session.fair_winds_streak = next_fw
+				ComboSystem.record_combo_stats(st_win, _level_session.combo_system.best_multiplier, _level_session.combo_bonus_coins)
+				_gm.call("flush_save")
 		var summary := _level_session.compute_win_summary(win_res, win_metrics)
 		var total_c := int(summary.get("total_coins", coin_reward))
 		if _gm != null:

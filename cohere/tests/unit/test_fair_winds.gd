@@ -3,7 +3,7 @@ extends RefCounted
 const FairWindsScript := preload("res://ark/systems/fair_winds/fair_winds_system.gd")
 
 
-func run(ctx: Node) -> Dictionary:
+func run_suite(_tree: SceneTree) -> Dictionary:
 	var p := 0
 	var f := 0
 	var errs: Array[String] = []

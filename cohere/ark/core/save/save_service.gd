@@ -92,6 +92,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"haptics": true,
 			"language": "English",
 			"tap_assist": false,
+			"name_it_enabled": true,
 		},
 		"last_daily_spin_unix": 0,
 		"user_id": BrandConfig.format_player_id(),
@@ -341,6 +342,7 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		out["settings"]["haptics"] = bool(s.get("haptics", true))
 		out["settings"]["language"] = Localization.normalize_language_name(str(s.get("language", "English")))
 		out["settings"]["tap_assist"] = bool(s.get("tap_assist", false))
+		out["settings"]["name_it_enabled"] = bool(s.get("name_it_enabled", true))
 
 	var ms_seen := {ThemeCatalog.DEFAULT_THEME_ID: true}
 	for st_id in (out["seen_theme_unlocks"] as Array):

@@ -79,6 +79,9 @@ func _run() -> void:
 	if out_raw.find("phase-7") >= 0:
 		await _run_phase_7_juice(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-8") >= 0:
+		await _run_phase_8_difficulty_name_it(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -679,4 +682,81 @@ func _run_phase_7_juice(out_dir: String, size_tag: String, w: int, h: int) -> vo
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE7_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_8_difficulty_name_it(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["selected_theme"] = "fire_ember_valley"
+	st["unlocked_themes"] = ["ocean_coral_lagoon", "fire_ember_valley"]
+	st["current_level_index"] = 11 # Level 12 (Hard 🔥)
+	st["highest_unlocked_index"] = 19
+	st["coins"] = 2450
+	st["hearts"] = 5
+	st["boosters"] = {"link": 3, "lightbulb": 2, "compass": 2, "hammer": 1}
+	st["unlocked_boosters"] = {"link": true, "lightbulb": true, "compass": true, "hammer": true}
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	# 1. Level 12 (Hard 🔥) gameplay with Name-It 3-choice chip row visible
+	var win := root.get_window()
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(540, 960)
+	router.call("replace", "res://scenes/main.tscn", {"embedded_router": true, "level_index": 11, "return_tab": 1, "ark_ui": true}, "none")
+	await _wait_frames(38)
+	var main_scr: Node = router.call("get_active_screen")
+	var ark_hud: Control = main_scr.call("get_ark_hud") if (main_scr != null and main_scr.has_method("get_ark_hud")) else null
+	var ls: LevelSession = main_scr.call("get_level_session") if (main_scr != null and main_scr.has_method("get_level_session")) else null
+	if ls != null:
+		ls.on_external_category_completed("Water Birds")
+	if ark_hud != null:
+		ark_hud.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		var callout := ark_hud.find_child("MechanicCallout", true, false) as Control
+		if callout != null:
+			callout.visible = false
+	await _wait_frames(8)
+	await _snap(out_dir, "name_it_gameplay_%s.png" % size_tag)
+
+	if ark_hud != null and ark_hud.has_method("hide_name_it_offer"):
+		ark_hud.call("hide_name_it_offer")
+	# 2. Near-miss OutOfMovesSheet (1 group left)
+	var oom: Control = router.call("open_sheet", "res://ark/ui/screens/results/out_of_moves_sheet.tscn", {
+		"instant": true,
+		"realm": "fire",
+		"level_num": 12,
+		"groups_remaining": 1,
+		"continue_price": 300,
+		"can_buy_continue": true,
+		"can_afford_continue": true,
+		"coins": 2450,
+		"second_wind_available": true,
+	})
+	if oom != null and oom.has_method("set_debug_safe_insets"):
+		oom.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "near_miss_1_group_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE8_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

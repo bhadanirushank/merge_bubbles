@@ -6,29 +6,15 @@ extends RefCounted
 
 
 static func get_tier(level_num: int) -> String:
-	return EconomyService.difficulty_tier_for_level(maxi(level_num, 1))
+	return DifficultyTiers.get_tier(level_num)
 
 
 static func get_tier_label(tier: String) -> String:
-	match tier:
-		"super_hard":
-			return "Super Hard"
-		"hard":
-			return "Hard"
-		"medium":
-			return "Medium"
-		_:
-			return "Easy"
+	return DifficultyTiers.get_label(tier)
 
 
 static func get_tier_marker(tier: String) -> String:
-	match tier:
-		"super_hard":
-			return "💀"
-		"hard":
-			return "🔥"
-		_:
-			return ""
+	return DifficultyTiers.get_marker(tier)
 
 
 static func get_fair_winds_preview(state: Dictionary) -> Dictionary:

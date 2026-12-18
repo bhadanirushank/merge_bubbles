@@ -12,6 +12,7 @@ signal pause_pressed
 signal booster_pressed(kind: String)
 signal hammer_cancel_pressed
 signal special_bubble_pressed
+signal name_it_choice_pressed(choice_title: String)
 
 const BOOSTER_ORDER := ["link", "lightbulb", "compass", "hammer"]
 const BOOSTER_LABELS := {
@@ -50,6 +51,11 @@ var _combo_slot: PanelContainer
 var _combo_lbl: Label
 
 var _callout: MechanicCallout
+var _name_it_row: HBoxContainer
+var _name_it_btns: Array[ArkButton] = []
+var _name_it_timer: SceneTreeTimer = null
+var _name_it_token: int = 0
+var _last_session_ni_token: int = 0
 var _hammer_bar: PanelContainer
 var _hammer_lbl: Label
 var _hammer_cancel_btn: ArkButton
@@ -272,6 +278,30 @@ func _build_ui() -> void:
 	_callout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_root_vbox.add_child(_callout)
 
+	# 3b. Non-blocking Name-It Bonus 3-choice chip row (Phase 8)
+	_name_it_row = HBoxContainer.new()
+	_name_it_row.name = "NameItRow"
+	_name_it_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_name_it_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_it_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_it_row.visible = false
+	_name_it_row.add_theme_constant_override("separation", ArkTokens.SPACE_XS)
+	_root_vbox.add_child(_name_it_row)
+	for i in 3:
+		var ni_btn := ArkButton.new()
+		ni_btn.name = "NameItChoice_%d" % i
+		ni_btn.variant = "secondary"
+		ni_btn.custom_minimum_size = Vector2(96, 44)
+		ni_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ni_btn.base_font_size = 13
+		ni_btn.pressed.connect(func() -> void:
+			var chosen := ni_btn.text
+			hide_name_it_offer()
+			name_it_choice_pressed.emit(chosen)
+		)
+		_name_it_row.add_child(ni_btn)
+		_name_it_btns.append(ni_btn)
+
 	# 4. Flexible spacer representing board zone
 	_board_spacer = Control.new()
 	_board_spacer.name = "BoardZoneSpacer"
@@ -477,6 +507,37 @@ func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> vo
 		_callout.show_custom(heading, body, "", _realm, false)
 
 
+func show_name_it_offer(_real_title: String, choices: Array) -> void:
+	_build_ui()
+	if _name_it_row == null or choices.size() < 3:
+		return
+	_name_it_token += 1
+	var tok := _name_it_token
+	for i in 3:
+		if i < _name_it_btns.size() and _name_it_btns[i] != null:
+			_name_it_btns[i].set_realm(_realm)
+			_name_it_btns[i].text = str(choices[i])
+	_name_it_row.visible = true
+	if DisplayServer.get_name() != "headless":
+		var mk := ArkTheme.get_service(self, "MotionKit")
+		if mk != null:
+			mk.call("fade_in", _name_it_row, 0.18)
+	var tree := get_tree()
+	if tree != null:
+		_name_it_timer = tree.create_timer(NameItSystem.DISPLAY_SECONDS)
+		_name_it_timer.timeout.connect(func() -> void:
+			if is_instance_valid(self) and tok == _name_it_token:
+				hide_name_it_offer()
+		)
+
+
+func hide_name_it_offer() -> void:
+	_name_it_token += 1
+	_name_it_timer = null
+	if _name_it_row != null:
+		_name_it_row.visible = false
+
+
 func set_focus_dim(_active: bool, _immediate: bool) -> void:
 	pass
 
@@ -606,6 +667,18 @@ func apply_session_snapshot(snap: Dictionary) -> void:
 			cnt_lbl.text = str(ch) if ch > 0 else "+"
 		if btn != null:
 			btn.disabled = (not is_unl) and (not has_wind)
+
+	var ni_v: Variant = snap.get("name_it_offer", {})
+	if ni_v is Dictionary:
+		var ni_d := ni_v as Dictionary
+		var ni_tok := int(ni_d.get("token", 0))
+		var ni_title := str(ni_d.get("title", ""))
+		var ni_choices: Variant = ni_d.get("choices", [])
+		if ni_title != "" and ni_choices is Array and (ni_choices as Array).size() >= 3 and ni_tok != _last_session_ni_token:
+			_last_session_ni_token = ni_tok
+			show_name_it_offer(ni_title, ni_choices as Array)
+		elif ni_title == "" and _name_it_row != null and _name_it_row.visible:
+			hide_name_it_offer()
 
 	_update_responsive_toolbelt()
 	if realm_changed or true:

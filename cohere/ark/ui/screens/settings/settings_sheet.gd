@@ -7,6 +7,7 @@ extends ArkBottomSheet
 var _sfx_btn: ArkButton
 var _music_btn: ArkButton
 var _haptics_btn: ArkButton
+var _name_it_btn: ArkButton
 var _lang_btn: ArkButton
 var _easy_read_btn: ArkButton
 var _colorblind_btn: ArkButton
@@ -124,6 +125,11 @@ func _build_settings_rows() -> void:
 		var gm := get_node_or_null("/root/GameManager")
 		var cur := bool(gm.call("get_setting", "haptics", true)) if gm != null else true
 		set_haptics_enabled(not cur)
+	)
+	_name_it_btn = _make_toggle_row("NameItToggleButton", tr("Name-It Bonus"), func() -> void:
+		var gm := get_node_or_null("/root/GameManager")
+		var cur := NameItSystem.is_enabled(gm)
+		set_name_it_enabled(not cur)
 	)
 
 	add_content(_section_label(tr("Languages")))
@@ -266,6 +272,12 @@ func set_haptics_enabled(enabled: bool) -> void:
 	_refresh_controls()
 
 
+func set_name_it_enabled(enabled: bool) -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	NameItSystem.set_enabled(gm, enabled)
+	_refresh_controls()
+
+
 func set_language_name(lang_name: String) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
@@ -363,12 +375,15 @@ func _refresh_controls() -> void:
 	var sfx_on := bool(gm.call("get_setting", "sfx", true)) if gm != null else true
 	var mus_on := bool(gm.call("get_setting", "music", true)) if gm != null else true
 	var hap_on := bool(gm.call("get_setting", "haptics", true)) if gm != null else true
+	var ni_on := NameItSystem.is_enabled(gm)
 	var lang := str(gm.call("get_setting", "language", "English")) if gm != null else "English"
 	var uid := str(gm.call("get_user_id")) if gm != null else BrandConfig.format_player_id()
 
 	_sfx_btn.text = tr("On") if sfx_on else tr("Off")
 	_music_btn.text = tr("On") if mus_on else tr("Off")
 	_haptics_btn.text = tr("On") if hap_on else tr("Off")
+	if _name_it_btn != null:
+		_name_it_btn.text = tr("On") if ni_on else tr("Off")
 	_lang_btn.text = "%s: %s" % [tr("Languages"), lang]
 	_player_id_btn.text = "%s · %s" % [tr("Copy Player ID"), uid]
 

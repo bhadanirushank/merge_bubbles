@@ -311,6 +311,8 @@ func _ensure_ark_gameplay_ui() -> void:
 		_level_session.bind(_board_controller, _gm)
 		if _ark_hud != null:
 			_level_session.state_updated.connect(_ark_hud.apply_session_snapshot)
+			_level_session.name_it_offered.connect(_ark_hud.show_name_it_offer)
+			_ark_hud.name_it_choice_pressed.connect(_level_session.submit_name_it_choice)
 			_ark_hud.set_combo_tick_handler(Callable(_level_session, "tick_combo"))
 	if _game_hud != null and _ark_hud != null:
 		_game_hud.tutorial_forward_target = _ark_hud

@@ -19,6 +19,8 @@ signal paused_changed(paused: bool)
 signal combo_updated(multiplier: int, coins_added: int, total_bonus_coins: int)
 signal special_bubble_spawned(kind: String)
 signal special_bubble_used(kind: String, result: Dictionary)
+signal name_it_offered(real_title: String, choices: Array)
+signal name_it_resolved(correct: bool, coins_added: int)
 
 const BOOSTER_DISPLAY_NAMES := {
 	"link": "Kin Thread",
@@ -72,6 +74,9 @@ var _bc: BoardController = null
 var _gm: Node = null
 var _last_moves: int = -1
 var _juice_wired: bool = false
+var _active_name_it_title: String = ""
+var _active_name_it_choices: Array[String] = []
+var _active_name_it_token: int = 0
 
 
 func bind(bc: BoardController, gm: Node) -> void:
@@ -148,6 +153,8 @@ func start_session(lvl_idx: int, restored_meta: Dictionary = {}) -> void:
 	is_ended = false
 	hammer_targeting = false
 	_last_moves = -1
+	_active_name_it_title = ""
+	_active_name_it_choices.clear()
 
 	_ensure_juice_signals()
 	combo_system.reset()
@@ -295,6 +302,11 @@ func get_snapshot() -> Dictionary:
 		"special_bubble_meta": SpecialBubbleSystem.get_special_meta(special_bubble_kind),
 		"fair_winds_streak": fair_winds_streak,
 		"fair_winds_pre_equipped": fair_winds_pre_equipped.duplicate(),
+		"name_it_offer": {
+			"token": _active_name_it_token,
+			"title": _active_name_it_title,
+			"choices": _active_name_it_choices.duplicate(),
+		},
 		"is_paused": is_paused,
 		"is_ended": is_ended,
 		"hammer_targeting": hammer_targeting,
@@ -608,12 +620,51 @@ func _on_merge_rejected(reason: String) -> void:
 	merge_feedback.emit(false, reason)
 
 
+func on_external_category_completed(title: String) -> void:
+	var clean_t := title.strip_edges()
+	if clean_t == "":
+		return
+	if not NameItSystem.is_eligible(level_num, _gm):
+		return
+	var choices := NameItSystem.build_choices(clean_t, realm, level_num * 97 + completed_categories.size() + 1)
+	_active_name_it_title = clean_t
+	_active_name_it_choices = choices
+	_active_name_it_token += 1
+	name_it_offered.emit(clean_t, choices)
+	state_updated.emit(get_snapshot())
+
+
+func submit_name_it_choice(chosen_title: String) -> bool:
+	if _active_name_it_title == "":
+		return false
+	var correct := (chosen_title.strip_edges() == _active_name_it_title)
+	_active_name_it_title = ""
+	_active_name_it_choices.clear()
+	if correct:
+		name_it_hits += 1
+		if DisplayServer.get_name() != "headless":
+			var st_loop := Engine.get_main_loop() as SceneTree
+			var afx: Node = st_loop.root.get_node_or_null("AudioFx") if st_loop != null else null
+			if afx != null:
+				afx.call("play_sfx", "coin")
+			var hap: Node = st_loop.root.get_node_or_null("HapticsService") if st_loop != null else null
+			if hap != null:
+				hap.call("success")
+		name_it_resolved.emit(true, EconomyService.get_config().name_it_bonus_per_hit)
+		state_updated.emit(get_snapshot())
+		return true
+	name_it_resolved.emit(false, 0)
+	state_updated.emit(get_snapshot())
+	return false
+
+
 func _on_category_popped(title: String, _world_pos: Vector2) -> void:
 	if title != "" and not completed_categories.has(title):
 		completed_categories.append(title)
 	if _bc != null and not _bc.board.is_empty():
 		sync_from_board(_bc.board)
 	special_system.on_category_completed()
+	on_external_category_completed(title)
 	group_completed.emit(groups_completed, groups_total, title)
 
 

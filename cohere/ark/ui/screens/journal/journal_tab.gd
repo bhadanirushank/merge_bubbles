@@ -1,8 +1,9 @@
 extends Control
 
-## Phase 10 Journal Tab (spec §5.8 & §6.11):
+## Phase 10/12 Journal Tab (spec §5.8 & §6.11):
 ## Segments (Word Cards, Rescue Log, Achievements, Stats), live search across
-## category titles & words, tappable Word Card detail sheet, and lifetime totals.
+## category titles & words, tappable Word Card detail sheet, lifetime totals,
+## and responsive 2-column grid on iPad (>= 700px).
 
 const WORD_CARD_SHEET_SCENE := "res://ark/ui/screens/journal/word_card_sheet.tscn"
 
@@ -12,7 +13,7 @@ var _seg_flow: HFlowContainer
 var _seg_btns: Dictionary = {}
 var _search_input: LineEdit
 var _content_vbox: VBoxContainer
-var _cards_col: VBoxContainer
+var _cards_col: GridContainer
 var _active_segment: String = "cards"
 var _search_query: String = ""
 var _realm: String = "ocean"
@@ -24,6 +25,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_connect_services()
+	resized.connect(_update_grid_columns)
 	refresh()
 
 
@@ -137,11 +139,14 @@ func _build_ui() -> void:
 	_content_vbox.add_theme_constant_override("separation", ArkTokens.SPACE_SM)
 	vbox.add_child(_content_vbox)
 
-	_cards_col = VBoxContainer.new()
+	_cards_col = GridContainer.new()
 	_cards_col.name = "JournalCardsList"
+	_cards_col.columns = 1
 	_cards_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards_col.add_theme_constant_override("separation", ArkTokens.SPACE_SM)
+	_cards_col.add_theme_constant_override("h_separation", ArkTokens.SPACE_SM)
+	_cards_col.add_theme_constant_override("v_separation", ArkTokens.SPACE_SM)
 	vbox.add_child(_cards_col)
+	_update_grid_columns()
 
 
 func on_enter(_params: Dictionary) -> void:
@@ -192,7 +197,18 @@ func refresh() -> void:
 	_search_input.visible = (_active_segment == "cards")
 	_search_input.add_theme_font_override("font", body_f)
 	_search_input.add_theme_font_size_override("font_size", body_sz)
+	_update_grid_columns()
 	_rebuild_segment_body()
+
+
+func _update_grid_columns() -> void:
+	if _cards_col == null:
+		return
+	var w := size.x
+	if w <= 1.0:
+		var p := get_parent() as Control
+		w = p.size.x if p != null and p.size.x > 1.0 else get_viewport_rect().size.x
+	_cards_col.columns = 2 if w >= 700.0 else 1
 
 
 func _rebuild_segment_body() -> void:
@@ -241,6 +257,7 @@ func _rebuild_segment_body() -> void:
 				for i in shown:
 					var c_dict: Dictionary = filtered[i]
 					var tile := ArkCardTile.new()
+					tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					var c_title := str(c_dict.get("title", ""))
 					var c_words: Array = c_dict.get("words", []) if c_dict.get("words") is Array else []
 					var joined := ", ".join(PackedStringArray(c_words))

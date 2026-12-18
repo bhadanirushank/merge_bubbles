@@ -17,8 +17,11 @@ const ISLAND_GAP := 12.0
 var _scroll: ScrollContainer
 var _header_lbl: Label
 var _jump_btn: ArkButton
+var _two_pane: BoxContainer
+var _left_pane: VBoxContainer
+var _right_pane: VBoxContainer
 var _realm_scroll: ScrollContainer
-var _realm_hbox: HBoxContainer
+var _realm_hbox: BoxContainer
 var _terr_hdr_lbl: Label
 var _terr_scroll: ScrollContainer
 var _terr_hbox: HBoxContainer
@@ -41,6 +44,7 @@ func _ready() -> void:
 	_build_ui()
 	_connect_acc()
 	_sync_initial_realm()
+	resized.connect(_apply_responsive_layout)
 	refresh()
 
 
@@ -124,17 +128,37 @@ func _build_ui() -> void:
 	_jump_btn.pressed.connect(jump_to_current)
 	hdr_row.add_child(_jump_btn)
 
-	# 1) Realm Carousel (horizontal snap)
+	# Responsive iPad Two-Pane / Phone Stacked Host
+	_two_pane = BoxContainer.new()
+	_two_pane.name = "VoyageTwoPane"
+	_two_pane.vertical = true
+	_two_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_two_pane.add_theme_constant_override("separation", ArkTokens.SPACE_MD)
+	root_col.add_child(_two_pane)
+
+	_left_pane = VBoxContainer.new()
+	_left_pane.name = "VoyageLeftPane"
+	_left_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_two_pane.add_child(_left_pane)
+
+	_right_pane = VBoxContainer.new()
+	_right_pane.name = "VoyageRightPane"
+	_right_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_right_pane.add_theme_constant_override("separation", ArkTokens.SPACE_SM)
+	_two_pane.add_child(_right_pane)
+
+	# 1) Realm Carousel (horizontal on phone, vertical rail on iPad >= 700px)
 	_realm_scroll = ScrollContainer.new()
 	_realm_scroll.name = "RealmCarouselScroll"
 	_realm_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_realm_scroll.custom_minimum_size = Vector2(0, REALM_CARD_H + 16.0)
 	_realm_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_realm_scroll.scroll_ended.connect(_on_realm_scroll_ended)
-	root_col.add_child(_realm_scroll)
+	_left_pane.add_child(_realm_scroll)
 
-	_realm_hbox = HBoxContainer.new()
+	_realm_hbox = BoxContainer.new()
 	_realm_hbox.name = "RealmCarouselHBox"
+	_realm_hbox.vertical = false
 	_realm_hbox.add_theme_constant_override("separation", int(REALM_GAP))
 	_realm_scroll.add_child(_realm_hbox)
 
@@ -145,7 +169,7 @@ func _build_ui() -> void:
 	_terr_hdr_lbl = Label.new()
 	_terr_hdr_lbl.name = "TerritoryStripHeader"
 	_terr_hdr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root_col.add_child(_terr_hdr_lbl)
+	_right_pane.add_child(_terr_hdr_lbl)
 
 	_terr_scroll = ScrollContainer.new()
 	_terr_scroll.name = "TerritoryCarouselScroll"
@@ -153,7 +177,7 @@ func _build_ui() -> void:
 	_terr_scroll.custom_minimum_size = Vector2(0, 210.0)
 	_terr_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_terr_scroll.scroll_ended.connect(_on_terr_scroll_ended)
-	root_col.add_child(_terr_scroll)
+	_right_pane.add_child(_terr_scroll)
 
 	_terr_hbox = HBoxContainer.new()
 	_terr_hbox.name = "TerritoryList"
@@ -162,6 +186,7 @@ func _build_ui() -> void:
 
 	for terr in MapCatalog.get_chronological_territories():
 		_create_territory_island_card(terr)
+	_apply_responsive_layout()
 
 	_toast = ArkToast.new()
 	_toast.visible = false
@@ -709,6 +734,37 @@ func _play_coin_fly_animation(from_global_pos: Vector2) -> void:
 			return
 	_active_fly_fx.erase(coin)
 	coin.queue_free()
+
+
+func _resolve_effective_width() -> float:
+	if size.x > 1.0:
+		return size.x
+	var p := get_parent() as Control
+	if p != null and p.size.x > 1.0:
+		return p.size.x
+	var vr := get_viewport_rect().size.x
+	return vr if vr > 1.0 else 390.0
+
+
+func _apply_responsive_layout() -> void:
+	if _two_pane == null:
+		return
+	var is_tablet := _resolve_effective_width() >= 700.0
+	_two_pane.vertical = not is_tablet
+	if is_tablet:
+		_left_pane.custom_minimum_size = Vector2(256, 0)
+		_left_pane.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_realm_hbox.vertical = true
+		_realm_scroll.custom_minimum_size = Vector2(252, (REALM_CARD_H + REALM_GAP) * 4.0)
+		_realm_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_realm_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	else:
+		_left_pane.custom_minimum_size = Vector2.ZERO
+		_left_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_realm_hbox.vertical = false
+		_realm_scroll.custom_minimum_size = Vector2(0, REALM_CARD_H + 16.0)
+		_realm_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_realm_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 
 func _show_lock_notice(msg: String) -> void:

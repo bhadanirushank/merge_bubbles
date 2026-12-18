@@ -91,6 +91,9 @@ func _run() -> void:
 	if out_raw.find("phase-11") >= 0:
 		await _run_phase_11_a11y_l10n(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-12") >= 0:
+		await _run_phase_12_polish(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -968,4 +971,63 @@ func _run_phase_11_a11y_l10n(out_dir: String, size_tag: String, w: int, h: int) 
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE11_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_12_polish(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var acc := root.get_node_or_null("/root/AccessibilityService")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["notification_prefs"]["prompt_shown"] = true
+	st["selected_theme"] = "ocean_coral_lagoon"
+	st["current_level_index"] = 18
+	st["highest_unlocked_index"] = 18
+	for i in range(1, 19):
+		st["completed_levels"][str(i)] = true
+		st["level_stars"][str(i)] = 3
+	var sample_cards := WordJournalService.get_authored_catalog()
+	for ci in mini(6, sample_cards.size()):
+		var sc: Dictionary = sample_cards[ci]
+		WordJournalService.record_discovered_card(st, str(sc["title"]), sc["words"] as Array, str(sc["realm"]), int(sc["level_num"]))
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	if acc != null:
+		acc.call("set_easy_read", true)
+		acc.call("set_text_scale", 130)
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 1}, "none")
+	await _wait_frames(8)
+	var shell: Control = router.call("get_active_screen")
+	if shell != null and shell.has_method("set_debug_safe_insets"):
+		shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "voyage_polish_%s.png" % size_tag)
+
+	if shell != null and shell.has_method("select_tab"):
+		shell.call("select_tab", 3, false)
+	await _wait_frames(6)
+	await _snap(out_dir, "journal_polish_%s.png" % size_tag)
+
+	if acc != null:
+		acc.call("set_easy_read", false)
+		acc.call("set_text_scale", 100)
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE12_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

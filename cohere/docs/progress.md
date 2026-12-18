@@ -202,3 +202,10 @@
   - Contrast & accessibility verification across `ArkTokens` & realm palettes (`test_contrast_tokens.gd`), zero orphan leaks across `ArkShell` tabs & `BoardController` (`test_leaks.gd`), and CPU frame budget profiling vs Phase 0 `docs/baseline.md` (`test_frame_budget.gd` + `docs/perf-report.md`).
   - Phase 12 visual captures at 130% Easy-Read & simulated safe-area insets across `375x667`, `390x844`, `430x932`, and `1024x1366` iPad two-pane.
 - **Verification:** `test_frame_budget.gd`, `test_leaks.gd`, `test_contrast_tokens.gd`, `test_ipad_layout.gd`; `bash scripts/capture.sh 12`; `bash scripts/verify.sh full`.
+
+## Phase 12 — DONE
+- **Delivered:**
+  - Dedicated iPad (`>= 700px`) responsive layouts: `VoyageTwoPane` (`voyage_tab.gd`) splits Realms (left vertical rail) & Territories (right) cleanly while staying stacked on phones `< 700px`; `JournalCardsList` (`journal_tab.gd`) adapts dynamically between `columns = 2` on iPad and `columns = 1` full-width `SIZE_EXPAND_FILL` cards on phone.
+  - `docs/perf-report.md`: benchmarked against Phase 0 `docs/baseline.md` (`load_ms: 476.0 -> 434.1`, `avg_ms: 0.465 -> 0.458`, `p95_ms: 1.023 -> 0.967`, `max_ms: 1.743 -> 1.519`, `orphan_delta: 0`), plus Level 2350 late-game stress (`avg=0.586ms`, `p95=1.329ms`).
+  - `tests/lint/test_contrast_tokens.gd` (`13/13` WCAG contrast checks), `tests/perf/test_frame_budget.gd` (`2/2`), `tests/perf/test_leaks.gd` (`2/2`), `tests/scene/test_ipad_layout.gd` (`4/4`).
+- **Verification:** `bash scripts/verify.sh full` -> `RUN_TESTS_SUMMARY files=58 passed=693 failed=0`, 0 engine errors, 0 forbidden strings. Inspected `docs/captures/phase-12/*.png` at `130% Easy-Read` & safe insets across `375x667`..`1024x1366`.

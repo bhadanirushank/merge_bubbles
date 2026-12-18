@@ -60,4 +60,8 @@
 | AC-11.2 | Phase 11 | PASS | `tests/unit/test_notifications.gd` (`7/7`, max 1/day, L10/Daily pre-prompt, honest non-iOS fallback) |
 | AC-11.3 | Phase 11 | PASS | `tests/lint/test_localization_9_locales.gd` (`2/2`), `docs/captures/phase-11/l10n_*.png` |
 | AC-11.4 | Phase 11 | PASS | `tests/scene/test_a11y_settings.gd` (`3/3`, Settings Notifications + Easy-Read + `BubbleEntity` colorblind badges) |
-| AC-12.1 … AC-13.5 | Phase 12–13 | TODO | |
+| AC-12.1 | Phase 12 | PASS | `tests/perf/test_frame_budget.gd` (`2/2`, `avg=0.586ms`), `docs/perf-report.md` vs `baseline.md` |
+| AC-12.2 | Phase 12 | PASS | `tests/perf/test_leaks.gd` (`2/2`, `orphan_delta=0` across tab & board cycles) |
+| AC-12.3 | Phase 12 | PASS | `tests/scene/test_ipad_layout.gd` (`4/4`), `docs/captures/phase-12/*_1024x1366.png` |
+| AC-12.4 | Phase 12 | PASS | `tests/lint/test_contrast_tokens.gd` (`13/13`), `docs/captures/phase-12/*_375x667.png` (130% Easy-Read) |
+| AC-13.1 … AC-13.5 | Phase 13 | TODO | |

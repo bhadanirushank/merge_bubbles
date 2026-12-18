@@ -6,6 +6,7 @@ extends ArkBottomSheet
 var _status_lbl: Label
 var _timer_lbl: Label
 var _refill_btn: ArkButton
+var _practice_btn: ArkButton
 var _toast: ArkToast
 
 
@@ -42,6 +43,14 @@ func _build_hearts_content() -> void:
 	_refill_btn.pressed.connect(_on_refill_pressed)
 	add_content(_refill_btn)
 
+	_practice_btn = ArkButton.new()
+	_practice_btn.name = "PracticeHeartButton"
+	_practice_btn.variant = "secondary"
+	_practice_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_practice_btn.text = tr("Practice Heart (+1)")
+	_practice_btn.pressed.connect(_on_practice_heart_pressed)
+	add_content(_practice_btn)
+
 	_toast = ArkToast.new()
 	_toast.visible = false
 	add_child(_toast)
@@ -72,10 +81,28 @@ func _refresh_ui(_h: int = 0, _m: int = 0, _s: int = 0) -> void:
 		_timer_lbl.text = tr("Your hearts are full. Ready to sail!")
 		_refill_btn.disabled = true
 		_refill_btn.text = tr("Full")
+		if _practice_btn != null:
+			_practice_btn.visible = false
 	else:
 		_timer_lbl.text = "%s: %s" % [tr("Next heart in"), timer_str]
 		_refill_btn.disabled = coins < cost
 		_refill_btn.text = "%s · %d" % [tr("Refill All"), cost]
+		if _practice_btn != null:
+			_practice_btn.visible = true
+			_practice_btn.disabled = false
+			_practice_btn.text = tr("Practice Heart (+1)")
+
+
+func _on_practice_heart_pressed() -> void:
+	var hs := get_node_or_null("/root/HeartsService")
+	if hs != null and not bool(hs.call("is_full")):
+		hs.call("grant_free_heart")
+		var afx := get_node_or_null("/root/AudioFx")
+		if afx != null:
+			afx.call("play_sfx", "coin")
+		_refresh_ui()
+		_toast.realm = realm
+		_toast.show_toast(tr("+1 Practice Heart ready!"), 2.0)
 
 
 func _on_refill_pressed() -> void:

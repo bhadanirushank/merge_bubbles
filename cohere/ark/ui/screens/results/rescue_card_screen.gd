@@ -389,6 +389,17 @@ func _refresh_view(animate: bool) -> void:
 	var ut: Variant = _summary.get("unlocked_theme", {})
 	if ut is Dictionary and not (ut as Dictionary).is_empty():
 		unlock_msgs.append(tr("Backdrop unlocked: %s") % str((ut as Dictionary).get("name", "")))
+	var jf: Variant = _summary.get("joined_friend", {})
+	if jf is Dictionary and bool((jf as Dictionary).get("joined", false)):
+		unlock_msgs.append(tr("%s joined your Ark!") % str((jf as Dictionary).get("name", "")))
+	var rk: Variant = _summary.get("rank_up", {})
+	if rk is Dictionary and bool((rk as Dictionary).get("ranked_up", false)):
+		unlock_msgs.append(tr("Voyage Rank up: %s!") % str((rk as Dictionary).get("new_rank", "")))
+	var achs: Variant = _summary.get("unlocked_achievements", [])
+	if achs is Array:
+		for ac_v in (achs as Array):
+			if ac_v is Dictionary:
+				unlock_msgs.append(tr("Achievement: %s") % str((ac_v as Dictionary).get("title", "")))
 	_unlock_panel.visible = not unlock_msgs.is_empty()
 	_unlock_lbl.text = "\n".join(unlock_msgs)
 

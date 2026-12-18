@@ -650,23 +650,27 @@ func apply_session_snapshot(snap: Dictionary) -> void:
 	var boosters: Dictionary = snap.get("boosters", {}) if snap.get("boosters") is Dictionary else {}
 	var unlocked: Dictionary = snap.get("unlocked_boosters", {}) if snap.get("unlocked_boosters") is Dictionary else {}
 	var fw_pre: Dictionary = snap.get("fair_winds_pre_equipped", {}) if snap.get("fair_winds_pre_equipped") is Dictionary else {}
+	var comp_free_lantern := bool(snap.get("free_lantern_available", false))
 	for kind: String in BOOSTER_ORDER:
 		var is_unl := bool(unlocked.get(kind, false))
 		var has_wind := bool(fw_pre.get(kind, false))
+		var has_comp_free := (kind == "lightbulb") and comp_free_lantern and (not has_wind)
+		var has_free := has_wind or has_comp_free
 		var ch := int(boosters.get(kind, 0))
 		var cnt_lbl: Label = _booster_count_lbls.get(kind) as Label
 		var lock_ic: TextureRect = _booster_locks.get(kind) as TextureRect
 		var wind_tag: Label = _booster_wind_badges.get(kind) as Label
 		var btn: ArkButton = _booster_btns.get(kind) as ArkButton
 		if lock_ic != null:
-			lock_ic.visible = (not is_unl) and (not has_wind)
+			lock_ic.visible = (not is_unl) and (not has_free)
 		if wind_tag != null:
-			wind_tag.visible = has_wind
+			wind_tag.visible = has_free
+			wind_tag.text = tr("Wind") if has_wind else (tr("Free") if has_comp_free else tr("Wind"))
 		if cnt_lbl != null:
-			cnt_lbl.visible = is_unl and (not has_wind)
+			cnt_lbl.visible = is_unl and (not has_free)
 			cnt_lbl.text = str(ch) if ch > 0 else "+"
 		if btn != null:
-			btn.disabled = (not is_unl) and (not has_wind)
+			btn.disabled = (not is_unl) and (not has_free)
 
 	var ni_v: Variant = snap.get("name_it_offer", {})
 	if ni_v is Dictionary:

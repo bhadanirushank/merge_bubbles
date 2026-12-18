@@ -12,6 +12,7 @@ const OUT_OF_MOVES_SHEET_SCENE := "res://ark/ui/screens/results/out_of_moves_she
 const LEVEL_FAILED_SHEET_SCENE := "res://ark/ui/screens/results/level_failed_sheet.tscn"
 const RESCUE_CARD_SCREEN_SCENE := "res://ark/ui/screens/results/rescue_card_screen.tscn"
 const HEARTS_SHEET_SCENE := "res://ark/ui/screens/shell/hearts_sheet.tscn"
+const SUPPLIES_SHEET_SCENE := "res://ark/ui/screens/ark/supplies_sheet.tscn"
 
 signal screen_changed(screen_name: String)
 
@@ -626,6 +627,8 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 		_board_controller.configure_bounds(_ark_hud.get_board_play_rect())
 		_board_controller.start_level(index)
 		if _level_session != null:
+			if clear_saved_attempt:
+				_level_session.apply_companion_start_perks()
 			_level_session.sync_from_board(_board_controller.board)
 		_board_controller.configure_bounds(_ark_hud.get_board_play_rect())
 	else:
@@ -733,14 +736,24 @@ func _on_booster_pressed(kind: String) -> void:
 		_board_controller.cancel_hammer_targeting(true)
 	var disp_name: String = str(LevelSession.BOOSTER_DISPLAY_NAMES.get(kind, kind.capitalize())) if _ark_ui_active else kind.capitalize()
 	var using_wind: bool = _ark_ui_active and _level_session != null and _level_session.has_fair_winds_booster(kind)
-	if not using_wind and not bool(_gm.call("is_booster_unlocked", kind)):
+	var using_companion: bool = _ark_ui_active and _level_session != null and kind == "lightbulb" and _level_session.has_free_companion_lantern()
+	if not using_wind and not using_companion and not bool(_gm.call("is_booster_unlocked", kind)):
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
 		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else (8 if kind == "compass" else 9))
 		_modals.show_toast("%s unlocks after Level %d!" % [disp_name, req - 1])
 		return
 
-	var has_charge: bool = using_wind or int(_gm.call("get_booster_charges", kind)) > 0
+	var has_charge: bool = using_wind or using_companion or int(_gm.call("get_booster_charges", kind)) > 0
+	if _ark_ui_active and not has_charge:
+		var router_sup := get_node_or_null("/root/SceneRouter")
+		if router_sup != null:
+			router_sup.call("open_sheet", SUPPLIES_SHEET_SCENE, {
+				"realm": _level_session.realm if _level_session != null else "ocean",
+				"focus_booster": kind,
+				"instant": DisplayServer.get_name() == "headless",
+			})
+			return
 	var booster_cost: int = EconomyService.get_booster_price()
 	if not has_charge and int(_gm.call("get_coins")) < booster_cost:
 		_modals.show_shop_modal()
@@ -773,6 +786,8 @@ func _on_booster_pressed(kind: String) -> void:
 
 	if using_wind and _level_session != null:
 		_level_session.consume_fair_winds_booster(kind)
+	elif using_companion and _level_session != null:
+		_level_session.consume_free_companion_lantern()
 	elif has_charge:
 		_gm.call("consume_booster", kind)
 	else:
@@ -1129,6 +1144,9 @@ func _on_level_won(coin_reward: int) -> void:
 		return
 
 	if _ark_ui_active and _level_session != null:
+		var join_res: Dictionary = {}
+		var rank_res: Dictionary = {}
+		var ach_res: Array[Dictionary] = []
 		if _gm != null:
 			var st_win_v: Variant = _gm.get("state")
 			if st_win_v is Dictionary:
@@ -1136,11 +1154,25 @@ func _on_level_won(coin_reward: int) -> void:
 				var next_fw := FairWindsSystem.record_win(st_win, lvl_num)
 				_level_session.fair_winds_streak = next_fw
 				ComboSystem.record_combo_stats(st_win, _level_session.combo_system.best_multiplier, _level_session.combo_bonus_coins)
-				_gm.call("flush_save")
+				join_res = RosterService.try_welcome_territory_friend(st_win, lvl_num)
+				rank_res = VoyageRankService.update_rank(st_win)
 		var summary := _level_session.compute_win_summary(win_res, win_metrics)
 		var total_c := int(summary.get("total_coins", coin_reward))
 		if _gm != null:
 			_gm.call("add_coins", total_c)
+			var st_ach_v: Variant = _gm.get("state")
+			if st_ach_v is Dictionary:
+				ach_res = AchievementsService.evaluate(st_ach_v as Dictionary, {
+					"type": "level_won",
+					"level_num": lvl_num,
+					"stars": int(win_metrics.get("stars", 3)),
+					"combo": _level_session.combo_system.best_multiplier,
+					"name_it_hits": _level_session.name_it_hits,
+				})
+				_gm.call("flush_save")
+		summary["joined_friend"] = join_res
+		summary["rank_up"] = rank_res
+		summary["unlocked_achievements"] = ach_res
 		_level_session.notify_level_won(summary)
 		_level_active = false
 		_modals.close_all()

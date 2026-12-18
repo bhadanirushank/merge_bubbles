@@ -77,6 +77,8 @@ var _juice_wired: bool = false
 var _active_name_it_title: String = ""
 var _active_name_it_choices: Array[String] = []
 var _active_name_it_token: int = 0
+var _companion_perk_meta: Dictionary = {"free_lantern_used": false}
+var _applied_companion_start: Dictionary = {}
 
 
 func bind(bc: BoardController, gm: Node) -> void:
@@ -155,6 +157,8 @@ func start_session(lvl_idx: int, restored_meta: Dictionary = {}) -> void:
 	_last_moves = -1
 	_active_name_it_title = ""
 	_active_name_it_choices.clear()
+	_companion_perk_meta = {"free_lantern_used": false}
+	_applied_companion_start.clear()
 
 	_ensure_juice_signals()
 	combo_system.reset()
@@ -302,6 +306,8 @@ func get_snapshot() -> Dictionary:
 		"special_bubble_meta": SpecialBubbleSystem.get_special_meta(special_bubble_kind),
 		"fair_winds_streak": fair_winds_streak,
 		"fair_winds_pre_equipped": fair_winds_pre_equipped.duplicate(),
+		"companion": _active_companion_dict(),
+		"free_lantern_available": has_free_companion_lantern(),
 		"name_it_offer": {
 			"token": _active_name_it_token,
 			"title": _active_name_it_title,
@@ -397,14 +403,7 @@ func _active_companion_dict() -> Dictionary:
 	var st_var: Variant = _gm.get("state")
 	if not (st_var is Dictionary):
 		return {}
-	var st := st_var as Dictionary
-	var comp_id := str(st.get("companion", ""))
-	if comp_id == "":
-		return {}
-	var comp_meta: Variant = st.get("companion_perk", {})
-	if comp_meta is Dictionary and not (comp_meta as Dictionary).is_empty():
-		return comp_meta as Dictionary
-	return {"id": comp_id}
+	return CompanionService.get_active_companion_meta(st_var as Dictionary)
 
 
 func compute_win_summary(win_res: Dictionary, win_metrics: Dictionary) -> Dictionary:
@@ -503,6 +502,7 @@ func export_session_meta() -> Dictionary:
 		"name_it_hits": name_it_hits,
 		"completed_categories": completed_categories.duplicate(),
 		"fair_winds_pre_equipped": fair_winds_pre_equipped.duplicate(),
+		"companion_perk_meta": _companion_perk_meta.duplicate(),
 	}
 
 
@@ -522,6 +522,8 @@ func restore_session_meta(meta: Dictionary) -> void:
 			completed_categories.append(str(c))
 	if meta.get("fair_winds_pre_equipped") is Dictionary:
 		fair_winds_pre_equipped = (meta["fair_winds_pre_equipped"] as Dictionary).duplicate()
+	if meta.get("companion_perk_meta") is Dictionary:
+		_companion_perk_meta = (meta["companion_perk_meta"] as Dictionary).duplicate()
 
 
 func _ensure_juice_signals() -> void:
@@ -567,6 +569,46 @@ func consume_fair_winds_booster(kind: String) -> bool:
 	fair_winds_pre_equipped.erase(kind)
 	state_updated.emit(get_snapshot())
 	return true
+
+
+func apply_companion_start_perks() -> Dictionary:
+	if _gm == null or _bc == null or _bc.board.is_empty():
+		return {}
+	var st_var: Variant = _gm.get("state")
+	if not (st_var is Dictionary):
+		return {}
+	var res := CompanionService.apply_start_perks(st_var as Dictionary, _bc.board)
+	_applied_companion_start = res
+	if bool(res.get("applied", false)):
+		var touched: Array[int] = []
+		if int(res.get("revealed_id", -1)) >= 0:
+			touched.append(int(res["revealed_id"]))
+		if int(res.get("cracked_id", -1)) >= 0:
+			touched.append(int(res["cracked_id"]))
+		_bc.sync_external_board_mutation(_bc.board, touched)
+		sync_from_board(_bc.board)
+	return res
+
+
+func has_free_companion_lantern() -> bool:
+	if _gm == null:
+		return false
+	var st_var: Variant = _gm.get("state")
+	if not (st_var is Dictionary):
+		return false
+	return CompanionService.can_use_free_lantern(st_var as Dictionary, _companion_perk_meta)
+
+
+func consume_free_companion_lantern() -> bool:
+	if _gm == null:
+		return false
+	var st_var: Variant = _gm.get("state")
+	if not (st_var is Dictionary):
+		return false
+	var ok := CompanionService.consume_free_lantern(st_var as Dictionary, _companion_perk_meta)
+	if ok:
+		state_updated.emit(get_snapshot())
+	return ok
 
 
 func use_special_bubble() -> Dictionary:
@@ -640,6 +682,8 @@ func submit_name_it_choice(chosen_title: String) -> bool:
 	var correct := (chosen_title.strip_edges() == _active_name_it_title)
 	_active_name_it_title = ""
 	_active_name_it_choices.clear()
+	_companion_perk_meta = {"free_lantern_used": false}
+	_applied_companion_start.clear()
 	if correct:
 		name_it_hits += 1
 		if DisplayServer.get_name() != "headless":

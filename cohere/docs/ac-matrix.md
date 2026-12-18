@@ -47,4 +47,9 @@
 | AC-8.3 | Phase 8 | PASS | `tests/unit/test_rebalance.gd` (`passed=8 failed=0`) + `tools/rebalance_moves.gd`: enforces `+8/+4/+2/+1` buffers, `[min+1, original+6]` clamps, stores `original_moves` per level for lossless restore (`--restore`), and preserves all words/sets |
 | AC-8.4 | Phase 8 | PASS | `tests/scene/test_name_it.gd` (`passed=5 failed=0`) + `docs/captures/phase-8/name_it_gameplay_*.png`: `NameItSystem` & `ArkGameplayHUD` `NameItRow` (`MOUSE_FILTER_IGNORE`) display 3 unique same-realm choices on category complete for `L6+` (`3 s` auto-hide), grant `+15` coins on correct tap, and stay off for `L1..5` |
 | AC-8.5 | Phase 8 | PASS | `tests/unit/test_name_it_toggle.gd` (`passed=4 failed=0`): `SettingsSheet` `NameItToggleButton` defaults `true`, persists `settings.name_it_enabled = false` via `SaveService`, and prevents `NameItRow` from appearing |
-| AC-9.1 … AC-13.5 | Phase 9–13 | TODO | |
+| AC-9.1 | Phase 9 | PASS | `tests/unit/test_roster_join.gd` (`6/6`), `docs/captures/phase-9/roster_sheet_*.png` |
+| AC-9.2 | Phase 9 | PASS | `tests/unit/test_companion_perks.gd` (`9/9`), `tests/scene/test_results_card.gd` (`10/10`) |
+| AC-9.3 | Phase 9 | PASS | `tests/unit/test_supplies.gd` (`5/5`), `docs/captures/phase-9/supplies_sheet_*.png` |
+| AC-9.4 | Phase 9 | PASS | `tests/unit/test_daily_wheel.gd` (`7/7`), `docs/captures/phase-9/daily_wheel_sheet_*.png` |
+| AC-9.5 | Phase 9 | PASS | `tests/unit/test_achievements.gd` (`6/6`), persisted in `save.achievements` |
+| AC-10.1 … AC-13.5 | Phase 10–13 | TODO | |

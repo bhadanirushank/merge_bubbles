@@ -131,20 +131,21 @@ func run_suite(_tree: SceneTree) -> Dictionary:
 	var meta_coins: Dictionary = CompanionScript.call("get_active_companion_meta", st)
 	var rew_coins := EconomyService.level_reward(3, "medium", 0, 0, 0, meta_coins)
 	var rew_base := EconomyService.level_reward(3, "medium", 0, 0, 0, {})
-	if int(rew_coins.get("companion_coins", 0)) > 0 and int(rew_coins["total"]) > int(rew_base["total"]):
+	if int(rew_coins.get("companion_bonus", 0)) > 0 and int(rew_coins["total"]) > int(rew_base["total"]):
 		p += 1
 	else:
 		f += 1
 		errs.append("coin_bonus_pct companion should increase level coin reward")
 
-	# 6. treasure_tide_cap: +10 Treasure Tide cap
+	# 6. treasure_tide_cap: +10 Treasure Tide cap (60 -> 70 coins)
 	CompanionScript.call("set_companion", st, str(f_tide.get("mascot_id", "")))
 	var meta_tide: Dictionary = CompanionScript.call("get_active_companion_meta", st)
 	var rew_tide := EconomyService.level_reward(3, "medium", 26, 0, 0, meta_tide)
-	if int(rew_tide.get("treasure_tide", 0)) == 26 and int(rew_tide.get("treasure_tide_cap", 20)) == 30:
+	var rew_tide_base := EconomyService.level_reward(3, "medium", 26, 0, 0, {})
+	if int(rew_tide.get("treasure_tide", 0)) == 70 and int(rew_tide_base.get("treasure_tide", 0)) == 60:
 		p += 1
 	else:
 		f += 1
-		errs.append("treasure_tide_cap companion should raise leftover cap from 20 to 30, got %s" % str(rew_tide))
+		errs.append("treasure_tide_cap companion should raise leftover cap from 60 to 70, got %s" % str(rew_tide))
 
 	return {"passed": p, "failed": f, "errors": errs}

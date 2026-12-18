@@ -95,6 +95,7 @@ static func default_data(now_unix: int = 0) -> Dictionary:
 			"name_it_enabled": true,
 		},
 		"last_daily_spin_unix": 0,
+		"last_daily_spin_date": "",
 		"user_id": BrandConfig.format_player_id(),
 		# Save v2 Ark & progression fields
 		"roster": [],
@@ -331,6 +332,7 @@ static func validate_and_sanitize(raw: Dictionary, now_unix: int = 0) -> Diction
 		}
 
 	out["last_daily_spin_unix"] = maxi(int(raw.get("last_daily_spin_unix", 0)), 0)
+	out["last_daily_spin_date"] = str(raw.get("last_daily_spin_date", ""))
 
 	if raw.get("in_progress_board") is Dictionary:
 		out["in_progress_board"] = (raw["in_progress_board"] as Dictionary).duplicate(true)

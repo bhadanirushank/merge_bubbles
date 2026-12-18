@@ -1,0 +1,32 @@
+{
+  "achievements": [
+    {"id": "first_rescue", "title": "First Rescue", "subtitle": "Complete Level 1 and welcome Pip aboard.", "category": "voyage", "reward_coins": 25},
+    {"id": "levels_5", "title": "Setting Sail", "subtitle": "Complete 5 levels on the Voyage.", "category": "voyage", "reward_coins": 30},
+    {"id": "levels_25", "title": "Open Water", "subtitle": "Complete 25 Voyage levels.", "category": "voyage", "reward_coins": 50},
+    {"id": "levels_100", "title": "Charted Seas", "subtitle": "Complete 100 Voyage levels.", "category": "voyage", "reward_coins": 100},
+    {"id": "levels_500", "title": "Realm Traveler", "subtitle": "Complete 500 Voyage levels.", "category": "voyage", "reward_coins": 200},
+    {"id": "levels_1000", "title": "Thousand League Ark", "subtitle": "Complete 1,000 Voyage levels.", "category": "voyage", "reward_coins": 350},
+    {"id": "levels_2350", "title": "Eternal Sanctuary", "subtitle": "Complete all 2,350 Voyage levels.", "category": "voyage", "reward_coins": 1000},
+    {"id": "stars_60", "title": "Rank: Sailor", "subtitle": "Earn 60 Voyage stars.", "category": "rank", "reward_coins": 40},
+    {"id": "stars_250", "title": "Rank: Navigator", "subtitle": "Earn 250 Voyage stars.", "category": "rank", "reward_coins": 80},
+    {"id": "stars_700", "title": "Rank: First Mate", "subtitle": "Earn 700 Voyage stars.", "category": "rank", "reward_coins": 150},
+    {"id": "stars_1500", "title": "Rank: Captain", "subtitle": "Earn 1,500 Voyage stars.", "category": "rank", "reward_coins": 250},
+    {"id": "stars_3000", "title": "Rank: Admiral", "subtitle": "Earn 3,000 Voyage stars.", "category": "rank", "reward_coins": 400},
+    {"id": "stars_5000", "title": "Rank: Ark Keeper", "subtitle": "Earn 5,000 Voyage stars.", "category": "rank", "reward_coins": 600},
+    {"id": "friends_3", "title": "Growing Crew", "subtitle": "Welcome 3 animal friends onto the Ark.", "category": "ark", "reward_coins": 40},
+    {"id": "friends_10", "title": "Cozy Deck", "subtitle": "Welcome 10 animal friends onto the Ark.", "category": "ark", "reward_coins": 100},
+    {"id": "friends_20", "title": "Realm Gathering", "subtitle": "Welcome 20 animal friends onto the Ark.", "category": "ark", "reward_coins": 200},
+    {"id": "friends_30", "title": "Full Ark Sanctuary", "subtitle": "Welcome all 30 animal friends aboard.", "category": "ark", "reward_coins": 500},
+    {"id": "companion_switch", "title": "Chosen Companion", "subtitle": "Select a Companion to sail beside you.", "category": "ark", "reward_coins": 20},
+    {"id": "perfect_level", "title": "Clear Breeze", "subtitle": "Earn 3 stars on any level.", "category": "mastery", "reward_coins": 25},
+    {"id": "ripple_combo_2", "title": "Ripple Effect", "subtitle": "Build a x2 Ripple Combo.", "category": "mastery", "reward_coins": 25},
+    {"id": "ripple_combo_4", "title": "Full Tide Resonance", "subtitle": "Reach a maximum x4 Ripple Combo.", "category": "mastery", "reward_coins": 75},
+    {"id": "fair_winds_3", "title": "Tail Wind", "subtitle": "Reach a 3-win Fair Winds streak.", "category": "mastery", "reward_coins": 35},
+    {"id": "fair_winds_7", "title": "Trade Winds", "subtitle": "Reach the maximum 7-win Fair Winds streak.", "category": "mastery", "reward_coins": 100},
+    {"id": "name_it_first", "title": "Keen Mind", "subtitle": "Answer a Name-It bonus prompt correctly.", "category": "mastery", "reward_coins": 30},
+    {"id": "daily_wheel_first", "title": "Spin of the Tides", "subtitle": "Take your Daily Wheel spin.", "category": "habits", "reward_coins": 20},
+    {"id": "supplies_first", "title": "Well Provisioned", "subtitle": "Pick up helper supplies using coins.", "category": "habits", "reward_coins": 20},
+    {"id": "backdrop_change", "title": "Fresh Horizon", "subtitle": "Customize your Ark backdrop.", "category": "habits", "reward_coins": 20},
+    {"id": "coin_hoard_1000", "title": "Gilded Cabin", "subtitle": "Hold 1,000 coins in your treasury.", "category": "habits", "reward_coins": 50}
+  ]
+}

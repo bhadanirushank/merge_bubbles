@@ -82,6 +82,9 @@ func _run() -> void:
 	if out_raw.find("phase-8") >= 0:
 		await _run_phase_8_difficulty_name_it(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-9") >= 0:
+		await _run_phase_9_ark(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -759,4 +762,80 @@ func _run_phase_8_difficulty_name_it(out_dir: String, size_tag: String, w: int, 
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE8_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_9_ark(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["selected_theme"] = "ocean_coral_lagoon"
+	st["unlocked_themes"] = ["ocean_coral_lagoon", "fire_ember_valley", "ice_frost_valley", "heaven_cloud_garden"]
+	st["current_level_index"] = 28
+	st["highest_unlocked_index"] = 28
+	st["coins"] = 1850
+	st["hearts"] = 4
+	st["roster"] = [
+		"mascot_ocean_octopus",
+		"mascot_fire_dragon",
+		"mascot_ice_penguin",
+		"mascot_heaven_bunny",
+		"mascot_ocean_turtle",
+		"mascot_fire_magma_turtle",
+	]
+	st["companion"] = "mascot_ocean_octopus"
+	st["companion_perk"] = RosterService.get_friend("mascot_ocean_octopus")
+	for i in range(1, 29):
+		st["completed_levels"][str(i)] = true
+		st["level_stars"][str(i)] = 3
+	st["voyage_rank"] = VoyageRankService.update_rank(st).get("new_rank", "Sailor")
+	st["fair_winds"] = {"streak": 4, "best_streak": 4}
+	st["boosters"] = {"link": 2, "lightbulb": 1, "compass": 2, "hammer": 1}
+	st["unlocked_boosters"] = {"link": true, "lightbulb": true, "compass": true, "hammer": true}
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 0}, "none")
+	await _wait_frames(8)
+	var shell: Control = router.call("get_active_screen")
+	if shell != null and shell.has_method("set_debug_safe_insets"):
+		shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "ark_deck_%s.png" % size_tag)
+
+	var roster_sh := router.call("open_sheet", "res://ark/ui/screens/ark/roster_sheet.tscn", {"instant": true, "realm": "ocean"}) as Control
+	await _wait_frames(6)
+	await _snap(out_dir, "roster_sheet_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	var sup_sh := router.call("open_sheet", "res://ark/ui/screens/ark/supplies_sheet.tscn", {"instant": true, "realm": "ocean"}) as Control
+	await _wait_frames(6)
+	await _snap(out_dir, "supplies_sheet_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	var wheel_sh := router.call("open_sheet", "res://ark/ui/screens/ark/daily_wheel_sheet.tscn", {"instant": true, "realm": "ocean"}) as Control
+	await _wait_frames(6)
+	await _snap(out_dir, "daily_wheel_sheet_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE9_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

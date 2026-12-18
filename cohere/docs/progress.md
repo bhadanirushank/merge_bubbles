@@ -151,3 +151,10 @@
 - TODO_FROM_JJ_SUPPORT_EMAIL
 - TODO_FROM_JJ_TRADEMARK_CHECKED
 - Review `docs/content-review.csv` and `word_cards.json` entries marked `needs_jj_review`
+
+## Phase 9 — plan
+- **Deliverables:**
+  - `ark/data/friends.json` (30 territory friends matching `MapCatalog` & `MascotCatalog`, 6 perk types: `extra_move`, `free_lantern`, `reveal_hidden`, `crack_frozen`, `coin_bonus_pct`, `treasure_tide_cap`) & `ark/data/achievements.json` (>= 25 milestone achievements).
+  - `ark/systems/{roster,companion,rank,achievements,supplies,daily_wheel,backdrops}/`: `roster_service.gd`, `companion_service.gd`, `voyage_rank_service.gd`, `achievements_service.gd`, `supplies_service.gd`, `daily_wheel_service.gd`, `backdrops_service.gd`.
+  - Upgraded `ark_tab.gd` (interactive 8-friend deck stage, companion selector trigger, Set Sail CTA, Daily & Fair Winds cards, secondary Roster / Customize / Supplies / Daily Wheel row), `roster_sheet.{tscn,gd}`, `friend_sheet.{tscn,gd}`, `supplies_sheet.{tscn,gd}` (coins-only `×1`/`×3` at `250`/`750`), `backdrops_sheet.{tscn,gd}`, `daily_wheel_sheet.{tscn,gd}` (free 1/local-day + countdown + odds table), `hearts_sheet.gd` (300-coin refill + Practice Heart), plus `level_session.gd` & `main.gd` Companion perk / roster join / rank-up / achievement toast wiring.
+- **Verification:** `test_roster_join.gd`, `test_companion_perks.gd`, `test_supplies.gd`, `test_daily_wheel.gd`, `test_achievements.gd`; `bash scripts/capture.sh 9`; `bash scripts/verify.sh full`.

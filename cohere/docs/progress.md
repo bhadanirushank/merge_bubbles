@@ -195,3 +195,10 @@
   - `ark/services/notification_service.gd` (Autoload `NotificationService` in `project.godot`): max 1/day local calendar schedule planner (`MAX_PER_DAY = 1`), L10 / first Daily Rescue pre-prompt trigger (`ArkShell`), honest `"Available on iPhone and iPad"` non-iOS fallback.
   - `ark/services/accessibility.gd` (`sync_from_platform()`), `scripts/game/bubble_entity.gd` (`ColorblindPatternBadge` rendered on states & merged stacks when `colorblind_patterns` is enabled), `ark/ui/screens/settings/settings_sheet.gd` (Notifications section), and `ark/data/localization_ark.json` + `Localization.ensure_registered()` covering all 9 locales.
 - **Verification:** `bash scripts/verify.sh full` -> `RUN_TESTS_SUMMARY files=54 passed=672 failed=0`, 0 engine errors, 0 forbidden strings, 0 placeholders. Inspected `phase-11` captures (`l10n_de_easyread_*` & `l10n_ja_settings_*`).
+
+## Phase 12 — plan
+- **Deliverables:**
+  - Dedicated iPad layout (`>= 700px`): `VoyageTab` side-by-side two-pane layout (`VoyageTwoPane` = Realms column left + Territory grid/strip right) & `JournalTab` 2-column Word Cards grid (`GridContainer` `columns = 2` on `>= 700px`, `1` on mobile), preserving `TabBar` & `RescueCardScreen` `<= 560pt` centered widths.
+  - Contrast & accessibility verification across `ArkTokens` & realm palettes (`test_contrast_tokens.gd`), zero orphan leaks across `ArkShell` tabs & `BoardController` (`test_leaks.gd`), and CPU frame budget profiling vs Phase 0 `docs/baseline.md` (`test_frame_budget.gd` + `docs/perf-report.md`).
+  - Phase 12 visual captures at 130% Easy-Read & simulated safe-area insets across `375x667`, `390x844`, `430x932`, and `1024x1366` iPad two-pane.
+- **Verification:** `test_frame_budget.gd`, `test_leaks.gd`, `test_contrast_tokens.gd`, `test_ipad_layout.gd`; `bash scripts/capture.sh 12`; `bash scripts/verify.sh full`.

@@ -27,6 +27,8 @@ signal hammer_targeting_changed(active: bool)
 signal hammer_target_confirmed(bubble_id: int)
 signal hammer_target_rejected(reason: String)
 signal hammer_strike_finished(bubble_id: int)
+signal merge_succeeded(keep_id: int, drop_id: int)
+signal merge_rejected(reason: String)
 signal level_failed
 signal level_won(coin_reward: int)
 
@@ -1475,6 +1477,7 @@ func _attempt_merge(keep_id: int, drop_id: int) -> void:
 		if hm != null:
 			hm.call("pulse_error")
 		_handle_events(events)
+		merge_rejected.emit(ev0_type)
 		board_changed.emit(board)
 		_check_low_moves_audio()
 		return
@@ -1563,6 +1566,7 @@ func _commit_valid_merge(keep_id: int, drop_id: int, res: Dictionary) -> void:
 		hm.call("pulse_merge")
 
 	tutorial_step_advanced.emit("merged")
+	merge_succeeded.emit(keep_id, drop_id)
 	_handle_events(events)
 	board_changed.emit(board)
 	_check_low_moves_audio()

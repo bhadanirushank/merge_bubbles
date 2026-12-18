@@ -89,6 +89,7 @@ var _booster_selected_kind: String = ""
 var _tex_streak_on: Texture2D
 var _tex_streak_off: Texture2D
 var _board_controller: BoardController
+var tutorial_forward_target: Control = null
 
 
 func _ready() -> void:
@@ -501,6 +502,9 @@ func update_economy() -> void:
 
 
 func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> void:
+	if tutorial_forward_target != null and is_instance_valid(tutorial_forward_target) and tutorial_forward_target.has_method("set_tutorial_banner"):
+		tutorial_forward_target.call("set_tutorial_banner", show_banner, heading, body)
+		return
 	if _tutorial_card == null:
 		return
 	var key := "%s|%s|%s" % [str(show_banner), heading, body]
@@ -541,6 +545,9 @@ func set_tutorial_banner(show_banner: bool, heading: String, body: String) -> vo
 
 
 func set_focus_dim(active: bool, immediate: bool = false) -> void:
+	if tutorial_forward_target != null and is_instance_valid(tutorial_forward_target) and tutorial_forward_target.has_method("set_focus_dim"):
+		tutorial_forward_target.call("set_focus_dim", active, immediate)
+		return
 	var target_mod := Color(0.42, 0.44, 0.56, 1.0) if active else Color.WHITE
 	if _tut_dim_tween != null and _tut_dim_tween.is_valid():
 		_tut_dim_tween.kill()

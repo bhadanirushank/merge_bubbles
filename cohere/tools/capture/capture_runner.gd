@@ -73,6 +73,9 @@ func _run() -> void:
 	if out_raw.find("phase-5") >= 0:
 		await _run_phase_5_voyage(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-6") >= 0:
+		await _run_phase_6_gameplay(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -449,4 +452,129 @@ func _run_phase_5_voyage(out_dir: String, size_tag: String, w: int, h: int) -> v
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE5_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_6_gameplay(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["selected_theme"] = "fire_ember_valley"
+	st["unlocked_themes"] = ["ocean_coral_lagoon", "fire_ember_valley"]
+	st["current_level_index"] = 14 # Level 15 (Fire Kingdom Animal Rescue)
+	st["highest_unlocked_index"] = 14
+	st["coins"] = 2450
+	st["hearts"] = 5
+	st["boosters"] = {"link": 3, "lightbulb": 2, "compass": 2, "hammer": 1}
+	st["unlocked_boosters"] = {"link": true, "lightbulb": true, "compass": true, "hammer": true}
+	st["fair_winds"] = {"streak": 4, "best_streak": 4}
+	st["roster"] = ["mascot_ocean_octopus", "mascot_fire_dragon"]
+	st["companion"] = "mascot_ocean_octopus"
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	# 1. Live Gameplay HUD + Board (Level 15 Fire Kingdom Animal Rescue)
+	var win := root.get_window()
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(540, 960)
+	router.call("replace", "res://scenes/main.tscn", {"embedded_router": true, "level_index": 14, "return_tab": 1, "ark_ui": true}, "none")
+	await _wait_frames(38)
+	var main_scr: Node = router.call("get_active_screen")
+	var ark_hud: Control = main_scr.call("get_ark_hud") if (main_scr != null and main_scr.has_method("get_ark_hud")) else null
+	if ark_hud != null:
+		ark_hud.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+		ark_hud.call("show_mechanic_callout", "rescue_intro")
+	await _wait_frames(10)
+	await _snap(out_dir, "gameplay_hud_%s.png" % size_tag)
+
+	# 2. Pause Sheet open over gameplay
+	if ark_hud != null:
+		var callout := ark_hud.find_child("MechanicCallout", true, false) as Control
+		if callout != null:
+			callout.visible = false
+	if main_scr != null:
+		main_scr.call("_open_pause_sheet", true)
+	await _wait_frames(8)
+	var sheets_p: Array = router.get("_sheets") if router.get("_sheets") is Array else []
+	if not sheets_p.is_empty():
+		var ps: Control = sheets_p[sheets_p.size() - 1]
+		if ps != null and ps.has_method("set_debug_safe_insets"):
+			ps.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "pause_sheet_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	# 3. Out of Moves Sheet open
+	var oom: Control = router.call("open_sheet", "res://ark/ui/screens/results/out_of_moves_sheet.tscn", {
+		"instant": true,
+		"realm": "fire",
+		"level_num": 15,
+		"groups_remaining": 2,
+		"continue_price": 300,
+		"can_buy_continue": true,
+		"can_afford_continue": true,
+		"coins": 2450,
+		"second_wind_available": true,
+	})
+	if oom != null and oom.has_method("set_debug_safe_insets"):
+		oom.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(8)
+	await _snap(out_dir, "out_of_moves_%s.png" % size_tag)
+
+	# 4. Rescue Card Results Screen
+	router.call("close_all_sheets", true)
+	if win != null:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var breakdown := EconomyService.level_reward(3, "medium", 7, 0, 0, {})
+	router.call("replace", "res://ark/ui/screens/results/rescue_card_screen.tscn", {
+		"animate": false,
+		"return_tab": 1,
+		"summary": {
+			"level_index": 14,
+			"level_num": 15,
+			"realm": "fire",
+			"territory_name": "Ember Valley",
+			"tier": "medium",
+			"stars": 3,
+			"rescue_active": true,
+			"rescue_bonus_coins": 25,
+			"mascot_id": "mascot_fire_dragon",
+			"mascot_name": "Ember",
+			"coin_breakdown": breakdown,
+			"total_coins": int(breakdown["total"]) + 25,
+			"fair_winds_streak": 5,
+			"unlocked_booster": {},
+			"unlocked_theme": {},
+		},
+	}, "none")
+	await _wait_frames(8)
+	var rc: Control = router.call("get_active_screen")
+	if rc != null:
+		if rc.has_method("set_viewport_size_override"):
+			rc.call("set_viewport_size_override", Vector2(w, h))
+		if rc.has_method("set_debug_safe_insets"):
+			rc.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(8)
+	await _snap(out_dir, "rescue_card_%s.png" % size_tag)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE6_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

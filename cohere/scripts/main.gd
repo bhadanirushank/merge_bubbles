@@ -6,6 +6,12 @@ extends Node2D
 const StarRatingScript := preload("res://scripts/core/star_rating.gd")
 const RESCUE_POD_SCENE := "res://ark/ui/screens/onboarding/rescue_pod_overlay.tscn"
 const FIRST_RESCUE_CARD_SCENE := "res://ark/ui/screens/onboarding/first_rescue_card.tscn"
+const ARK_HUD_SCENE := "res://ark/ui/screens/gameplay/ark_gameplay_hud.tscn"
+const PAUSE_SHEET_SCENE := "res://ark/ui/screens/gameplay/pause_sheet.tscn"
+const OUT_OF_MOVES_SHEET_SCENE := "res://ark/ui/screens/results/out_of_moves_sheet.tscn"
+const LEVEL_FAILED_SHEET_SCENE := "res://ark/ui/screens/results/level_failed_sheet.tscn"
+const RESCUE_CARD_SCREEN_SCENE := "res://ark/ui/screens/results/rescue_card_screen.tscn"
+const HEARTS_SHEET_SCENE := "res://ark/ui/screens/shell/hearts_sheet.tscn"
 
 signal screen_changed(screen_name: String)
 
@@ -42,10 +48,15 @@ var _quit_busy := false
 var _launched_from_map := false
 var _last_completed_for_map := -1
 var _embedded_router := false
+var _ark_ui_active := false
 var _router_return_tab := 0
 var _router_level_index := -1
 var _onboarding_mode := false
 var _rescue_pod_overlay: Control = null
+var _ark_hud: ArkGameplayHUD = null
+var _level_session: LevelSession = null
+var _router_sheet_connected := false
+var _active_pause_sheet: Control = null
 
 
 func _ready() -> void:
@@ -67,16 +78,43 @@ func _ready() -> void:
 
 func on_enter(params: Dictionary) -> void:
 	_embedded_router = bool(params.get("embedded_router", true))
+	_ark_ui_active = bool(params.get("ark_ui", _embedded_router))
 	_router_return_tab = int(params.get("return_tab", 0))
 	_router_level_index = int(params.get("level_index", 0))
 	_onboarding_mode = bool(params.get("onboarding_mode", false))
-	call_deferred("start_level", _router_level_index)
+	if _ark_ui_active:
+		_ensure_ark_gameplay_ui()
+	call_deferred("_enter_router_level", bool(params.get("resume_saved", false)))
+
+
+func _enter_router_level(resume_saved: bool) -> void:
+	if resume_saved and resume_saved_attempt(_router_level_index):
+		return
+	start_level(_router_level_index)
 
 
 func on_exit() -> void:
+	if _router_sheet_connected:
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null and router.is_connected("sheet_changed", Callable(self, "_on_router_sheet_changed")):
+			router.disconnect("sheet_changed", Callable(self, "_on_router_sheet_changed"))
+		_router_sheet_connected = false
+	if _level_session != null:
+		_level_session.unbind()
 	if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 		if str(_board_controller.board.get("status", "")) == "playing":
-			_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+			var snap := _board_controller.export_board_snapshot()
+			if _level_session != null:
+				snap["ark_session_meta"] = _level_session.export_session_meta()
+			_gm.call("save_in_progress_board", snap)
+
+
+func get_level_session() -> LevelSession:
+	return _level_session
+
+
+func get_ark_hud() -> ArkGameplayHUD:
+	return _ark_hud
 
 
 func on_resume() -> void:
@@ -236,16 +274,79 @@ func _connect_signals() -> void:
 		_gm.connect("boosters_changed", Callable(self, "_on_economy_changed"))
 
 
+func _exit_tree() -> void:
+	if _router_sheet_connected:
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null and router.is_connected("sheet_changed", Callable(self, "_on_router_sheet_changed")):
+			router.disconnect("sheet_changed", Callable(self, "_on_router_sheet_changed"))
+		_router_sheet_connected = false
+	if _level_session != null:
+		_level_session.unbind()
+
+
+func _ensure_ark_gameplay_ui() -> void:
+	if _ark_hud == null or not is_instance_valid(_ark_hud):
+		if ResourceLoader.exists(ARK_HUD_SCENE):
+			var packed := load(ARK_HUD_SCENE) as PackedScene
+			if packed != null:
+				_ark_hud = packed.instantiate() as ArkGameplayHUD
+				_ui_layer.add_child(_ark_hud)
+				_ark_hud.pause_pressed.connect(func() -> void: _open_pause_sheet(false))
+				_ark_hud.booster_pressed.connect(_on_booster_pressed)
+				_ark_hud.hammer_cancel_pressed.connect(func() -> void:
+					if _board_controller != null:
+						_board_controller.cancel_hammer_targeting(true)
+						if _am != null:
+							_am.call("play_ui", "click")
+				)
+	if _level_session == null:
+		_level_session = LevelSession.new()
+		_level_session.bind(_board_controller, _gm)
+		if _ark_hud != null:
+			_level_session.state_updated.connect(_ark_hud.apply_session_snapshot)
+	if _game_hud != null and _ark_hud != null:
+		_game_hud.tutorial_forward_target = _ark_hud
+	if not _router_sheet_connected:
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null and router.has_signal("sheet_changed"):
+			router.connect("sheet_changed", Callable(self, "_on_router_sheet_changed"))
+			_router_sheet_connected = true
+
+
+func _on_router_sheet_changed(open_count: int) -> void:
+	if not _ark_ui_active:
+		return
+	var blocked := open_count > 0 or (_level_session != null and _level_session.is_paused)
+	if _board_controller != null:
+		_board_controller.lock_input(blocked or current_screen != "game")
+	if _tutorial_controller != null:
+		_tutorial_controller.set_modal_blocked(blocked or current_screen != "game")
+	if _ark_hud != null:
+		_ark_hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if blocked else Control.FOCUS_BEHAVIOR_INHERITED
+		_ark_hud.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if blocked else Control.MOUSE_BEHAVIOR_INHERITED
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if _level_active and not _win_flow_busy and _gm != null and _board_controller != null and not _board_controller.board.is_empty():
 			if str(_board_controller.board.get("status", "")) == "playing":
-				_gm.call("save_in_progress_board", _board_controller.export_board_snapshot())
+				var snap := _board_controller.export_board_snapshot()
+				if _level_session != null:
+					snap["ark_session_meta"] = _level_session.export_session_meta()
+				_gm.call("save_in_progress_board", snap)
+				if _ark_ui_active and what != NOTIFICATION_WM_CLOSE_REQUEST:
+					_open_pause_sheet(true)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _modals != null and _modals.get_open_count() > 0:
 			_modals.close_top()
 		elif current_screen == "game" and _board_controller != null and _board_controller.is_hammer_targeting():
 			_board_controller.cancel_hammer_targeting(true)
+		elif _ark_ui_active and current_screen == "game":
+			var router := get_node_or_null("/root/SceneRouter")
+			if router != null and int(router.call("get_sheet_count")) > 0:
+				router.call("close_sheet")
+			else:
+				_open_pause_sheet(false)
 		elif current_screen == "kingdom_trail":
 			show_home()
 		elif current_screen == "game":
@@ -260,7 +361,10 @@ func _on_viewport_resized() -> void:
 		_home_view.apply_safe_area(get_viewport())
 	if _kingdom_trail_view != null:
 		_kingdom_trail_view.apply_safe_area(get_viewport())
-	if _game_hud != null:
+	if _ark_ui_active and _ark_hud != null:
+		_ark_hud.apply_safe_area(get_viewport())
+		_board_controller.configure_bounds(_ark_hud.get_board_play_rect())
+	elif _game_hud != null:
 		_game_hud.apply_safe_area(get_viewport())
 		_board_controller.configure_bounds(_game_hud.get_board_play_rect())
 
@@ -481,7 +585,12 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	_home_view.visible = false
 	if _kingdom_trail_view != null:
 		_kingdom_trail_view.visible = false
-	_game_hud.visible = true
+	_game_hud.visible = not _ark_ui_active
+	if _ark_ui_active:
+		_ensure_ark_gameplay_ui()
+		if _ark_hud != null:
+			_ark_hud.visible = true
+			_ark_hud.set_suppress_rescue_pod(_onboarding_mode and index == 0)
 	_board_layer.visible = true
 	if _star_mat != null:
 		_star_mat.set_shader_parameter("scene_dim", 0.24)
@@ -500,12 +609,22 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 		if WordObjectProfile.get_active_theme_id() != expected_tid or WordObjectProfile.get_active_profile_id() != expected_pid or BubbleEntity.active_profile_id != expected_pid or audio_mismatch:
 			_apply_theme(expected_tid)
 
-	_game_hud.apply_safe_area(get_viewport())
-	var lvl_pre: Dictionary = LevelRepository.get_level(index)
-	_game_hud._update_rescue_objective({"rescue": lvl_pre.get("rescue", {})})
-	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
-	_board_controller.start_level(index)
-	_board_controller.configure_bounds(_game_hud.get_board_play_rect())
+	if _ark_ui_active and _ark_hud != null:
+		_ark_hud.apply_safe_area(get_viewport())
+		if _level_session != null:
+			_level_session.start_session(index)
+		_board_controller.configure_bounds(_ark_hud.get_board_play_rect())
+		_board_controller.start_level(index)
+		if _level_session != null:
+			_level_session.sync_from_board(_board_controller.board)
+		_board_controller.configure_bounds(_ark_hud.get_board_play_rect())
+	else:
+		_game_hud.apply_safe_area(get_viewport())
+		var lvl_pre: Dictionary = LevelRepository.get_level(index)
+		_game_hud._update_rescue_objective({"rescue": lvl_pre.get("rescue", {})})
+		_board_controller.configure_bounds(_game_hud.get_board_play_rect())
+		_board_controller.start_level(index)
+		_board_controller.configure_bounds(_game_hud.get_board_play_rect())
 	_board_controller.lock_input(false)
 	_game_hud.update_economy()
 	var is_onb_l1 := _onboarding_mode and index == 0
@@ -521,7 +640,10 @@ func start_level(index: int, clear_saved_attempt: bool = true) -> void:
 	if tut_tag in ["subcategories", "frozen", "locked", "hidden", "scrambled"]:
 		if _gm != null and not bool(_gm.call("is_tutorial_seen", tut_tag)):
 			_gm.call("mark_tutorial_seen", tut_tag)
-			_modals.show_mechanic_intro_modal(tut_tag)
+			if _ark_ui_active and _ark_hud != null:
+				_ark_hud.show_mechanic_callout(tut_tag)
+			else:
+				_modals.show_mechanic_intro_modal(tut_tag)
 
 	screen_changed.emit(current_screen)
 	if _curtain != null:
@@ -599,15 +721,16 @@ func _on_booster_pressed(kind: String) -> void:
 		return
 	if _board_controller.is_hammer_targeting():
 		_board_controller.cancel_hammer_targeting(true)
+	var disp_name: String = str(LevelSession.BOOSTER_DISPLAY_NAMES.get(kind, kind.capitalize())) if _ark_ui_active else kind.capitalize()
 	if not bool(_gm.call("is_booster_unlocked", kind)):
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
 		var req := 3 if kind == "link" else (5 if kind == "lightbulb" else (8 if kind == "compass" else 9))
-		_modals.show_toast("%s Booster unlocks after Level %d!" % [kind.capitalize(), req - 1])
+		_modals.show_toast("%s unlocks after Level %d!" % [disp_name, req - 1])
 		return
 
 	var has_charge: bool = int(_gm.call("get_booster_charges", kind)) > 0
-	var booster_cost: int = int(_gm.get("BOOSTER_COIN_COST"))
+	var booster_cost: int = EconomyService.get_booster_price()
 	if not has_charge and int(_gm.call("get_coins")) < booster_cost:
 		_modals.show_shop_modal()
 		return
@@ -619,7 +742,7 @@ func _on_booster_pressed(kind: String) -> void:
 			return
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
-		_modals.show_toast("No eligible single words for Magic Hammer right now!")
+		_modals.show_toast("No eligible single words for %s right now!" % disp_name)
 		return
 
 	var executed := false
@@ -634,7 +757,7 @@ func _on_booster_pressed(kind: String) -> void:
 	if not executed:
 		if _am != null:
 			_am.call("play_ui", "ui_disabled")
-		_modals.show_toast("No matching move available for %s right now!" % kind.capitalize())
+		_modals.show_toast("No matching move available for %s right now!" % disp_name)
 		return
 
 	if has_charge:
@@ -645,6 +768,9 @@ func _on_booster_pressed(kind: String) -> void:
 
 
 func _on_hammer_targeting_changed(active: bool) -> void:
+	if _ark_ui_active and _ark_hud != null:
+		_ark_hud.set_booster_selected("hammer" if active else "")
+		_ark_hud.set_hammer_targeting(active)
 	if _game_hud != null:
 		_game_hud.set_booster_selected("hammer" if active else "")
 		_game_hud.set_hammer_targeting(active)
@@ -674,6 +800,11 @@ func resume_saved_attempt(level_index: int) -> bool:
 		return false
 	start_level(level_index, false)
 	if _board_controller.restore_board_snapshot(snap):
+		if _ark_ui_active and _level_session != null:
+			var meta: Variant = snap.get("ark_session_meta", {})
+			if meta is Dictionary:
+				_level_session.restore_session_meta(meta as Dictionary)
+			_level_session.sync_from_board(_board_controller.board)
 		if _tutorial_controller != null:
 			_tutorial_controller.start_for_level(_board_controller.board)
 		return true
@@ -690,8 +821,11 @@ func _on_chain_lock_unlocked(_bubble_id: int) -> void:
 	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "chain_lock":
 		if _gm != null:
 			_gm.call("mark_tutorial_seen", "chain_lock")
-		if _tutorial_controller != null and _game_hud != null:
-			_game_hud.set_tutorial_banner(true, "Chain Broken!", "Now merge the unlocked category!")
+		if _tutorial_controller != null:
+			if _ark_ui_active and _ark_hud != null:
+				_ark_hud.set_tutorial_banner(true, tr("Chain Broken!"), tr("Now merge the unlocked category!"))
+			elif _game_hud != null:
+				_game_hud.set_tutorial_banner(true, "Chain Broken!", "Now merge the unlocked category!")
 
 
 func _on_rescue_merge_rejected(remaining: int) -> void:
@@ -705,8 +839,11 @@ func _on_animal_rescued(_target_id: String, _mascot_id: String, mascot_name: Str
 	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "rescue_intro":
 		if _gm != null:
 			_gm.call("mark_tutorial_seen", "rescue_intro")
-		if _tutorial_controller != null and _game_hud != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
-			_game_hud.set_tutorial_banner(true, "Animal Rescued!", "Complete the remaining category to finish!")
+		if _tutorial_controller != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
+			if _ark_ui_active and _ark_hud != null:
+				_ark_hud.set_tutorial_banner(true, tr("Animal Rescued!"), tr("Complete the remaining category to finish!"))
+			elif _game_hud != null:
+				_game_hud.set_tutorial_banner(true, "Animal Rescued!", "Complete the remaining category to finish!")
 
 
 func _on_capsule_merge_rejected(remaining: int) -> void:
@@ -720,8 +857,11 @@ func _on_capsule_opened(_capsule_id: String, word_count: int) -> void:
 	if _board_controller != null and str(_board_controller.board.get("tutorial_id", "")) == "capsule_intro":
 		if _gm != null:
 			_gm.call("mark_tutorial_seen", "capsule_intro")
-		if _tutorial_controller != null and _game_hud != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
-			_game_hud.set_tutorial_banner(true, "Capsule Opened!", "Match the released hidden words to complete the level!")
+		if _tutorial_controller != null and int(_board_controller.board.get("cleared", 0)) < int(_board_controller.board.get("goal", 1)):
+			if _ark_ui_active and _ark_hud != null:
+				_ark_hud.set_tutorial_banner(true, tr("Capsule Opened!"), tr("Match the released hidden words to complete the level!"))
+			elif _game_hud != null:
+				_game_hud.set_tutorial_banner(true, "Capsule Opened!", "Match the released hidden words to complete the level!")
 
 
 func _on_board_changed(b: Dictionary) -> void:
@@ -753,8 +893,98 @@ func _sync_onboarding_rescue_pod(active: bool, board: Dictionary) -> void:
 
 func _on_streak_reward(bonus: int) -> void:
 	var start_pos := Vector2(get_viewport().get_visible_rect().size.x - 76.0, 96.0)
-	var end_pos := _game_hud.get_moves_anchor()
+	var end_pos: Vector2 = _ark_hud.get_moves_anchor() if (_ark_ui_active and _ark_hud != null) else _game_hud.get_moves_anchor()
 	_fx_overlay.spawn_streak_fly(start_pos, end_pos, bonus)
+
+
+func _reset_fair_winds_on_loss_or_quit() -> void:
+	if _gm == null:
+		return
+	var st_var: Variant = _gm.get("state")
+	if st_var is Dictionary:
+		var st := st_var as Dictionary
+		if st.get("fair_winds") is Dictionary:
+			(st["fair_winds"] as Dictionary)["streak"] = 0
+		_gm.call("flush_save")
+
+
+func _open_pause_sheet(from_background: bool) -> void:
+	if not _ark_ui_active or not _level_active or _win_flow_busy:
+		return
+	var router := get_node_or_null("/root/SceneRouter")
+	if router == null:
+		return
+	if _active_pause_sheet != null and is_instance_valid(_active_pause_sheet):
+		return
+	if _level_session != null:
+		_level_session.pause()
+	var realm_s := _level_session.realm if _level_session != null else "ocean"
+	var lvl_n := _level_session.level_num if _level_session != null else (_board_controller.level_index + 1)
+	var sheet := router.call("open_sheet", PAUSE_SHEET_SCENE, {
+		"instant": from_background or DisplayServer.get_name() == "headless",
+		"realm": realm_s,
+		"level_num": lvl_n,
+	}) as Control
+	_active_pause_sheet = sheet
+	if sheet != null:
+		var resume_cb := func() -> void:
+			_active_pause_sheet = null
+			if _level_session != null and _level_session.is_paused:
+				_level_session.resume()
+		sheet.connect("resumed", resume_cb)
+		sheet.connect("dismissed", resume_cb)
+		sheet.connect("restart_requested", func() -> void:
+			_active_pause_sheet = null
+			_reset_fair_winds_on_loss_or_quit()
+			if _gm != null:
+				_gm.call("spend_heart")
+			if _gm != null and int(_gm.call("get_hearts")) <= 0:
+				_exit_embedded_router(_router_return_tab)
+				router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": realm_s})
+			else:
+				start_level(_board_controller.level_index)
+		)
+		sheet.connect("leave_requested", func() -> void:
+			_active_pause_sheet = null
+			_reset_fair_winds_on_loss_or_quit()
+			if _gm != null:
+				_gm.call("spend_heart")
+				_gm.call("clear_in_progress_board")
+			_level_active = false
+			_exit_embedded_router(_router_return_tab)
+		)
+
+
+func _open_level_failed_sheet() -> void:
+	var router := get_node_or_null("/root/SceneRouter")
+	if router == null:
+		_exit_embedded_router(_router_return_tab)
+		return
+	var realm_s := _level_session.realm if _level_session != null else "ocean"
+	var lvl_n := _level_session.level_num if _level_session != null else (_board_controller.level_index + 1)
+	var mascot_id := _level_session.territory_mascot_id if _level_session != null else MascotCatalog.DEFAULT_MASCOT_ID
+	if _level_session != null:
+		_level_session.notify_level_lost()
+	var fail_sheet := router.call("open_sheet", LEVEL_FAILED_SHEET_SCENE, {
+		"instant": DisplayServer.get_name() == "headless",
+		"realm": realm_s,
+		"level_num": lvl_n,
+		"mascot_id": mascot_id,
+	}) as Control
+	if fail_sheet != null:
+		fail_sheet.connect("retry_pressed", func() -> void:
+			router.call("close_sheet", true)
+			if _gm != null and int(_gm.call("get_hearts")) <= 0:
+				_exit_embedded_router(_router_return_tab)
+				router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": realm_s})
+			else:
+				start_level(_board_controller.level_index)
+		)
+		fail_sheet.connect("voyage_pressed", func() -> void:
+			router.call("close_sheet", true)
+			_level_active = false
+			_exit_embedded_router(_router_return_tab)
+		)
 
 
 func _on_level_failed() -> void:
@@ -762,6 +992,47 @@ func _on_level_failed() -> void:
 		return
 	if _am != null:
 		_am.call("play_sfx", "fail")
+	if _ark_ui_active and _level_session != null:
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null:
+			var info := _level_session.trigger_out_of_moves()
+			info["instant"] = DisplayServer.get_name() == "headless"
+			var oom_sheet := router.call("open_sheet", OUT_OF_MOVES_SHEET_SCENE, info) as Control
+			if oom_sheet != null:
+				oom_sheet.connect("continue_coins_pressed", func() -> void:
+					var res := _level_session.purchase_continue()
+					if bool(res.get("ok", false)):
+						router.call("close_sheet", true)
+						_board_controller.lock_input(false)
+				)
+				oom_sheet.connect("second_wind_pressed", func() -> void:
+					var res := _level_session.use_second_wind()
+					if bool(res.get("ok", false)):
+						router.call("close_sheet", true)
+						_board_controller.lock_input(false)
+				)
+				oom_sheet.connect("retry_pressed", func() -> void:
+					router.call("close_sheet", true)
+					_reset_fair_winds_on_loss_or_quit()
+					if _gm != null:
+						_gm.call("spend_heart")
+						_gm.call("clear_in_progress_board")
+					if _gm != null and int(_gm.call("get_hearts")) <= 0:
+						_level_active = false
+						_exit_embedded_router(_router_return_tab)
+						router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": _level_session.realm})
+					else:
+						start_level(_board_controller.level_index)
+				)
+				oom_sheet.connect("leave_pressed", func() -> void:
+					router.call("close_sheet", true)
+					_reset_fair_winds_on_loss_or_quit()
+					if _gm != null:
+						_gm.call("spend_heart")
+						_gm.call("clear_in_progress_board")
+					_open_level_failed_sheet()
+				)
+			return
 	_modals.show_out_of_moves_modal(
 		func(extra_moves: int) -> void:
 			_board_controller.revive_with_moves(extra_moves)
@@ -825,6 +1096,24 @@ func _on_level_won(coin_reward: int) -> void:
 				"completed_categories": cat_titles,
 				"coin_reward": int(win_res.get("coin_reward", coin_reward)),
 			}, "tide_wipe", "ocean")
+		return
+
+	if _ark_ui_active and _level_session != null:
+		var summary := _level_session.compute_win_summary(win_res, win_metrics)
+		var total_c := int(summary.get("total_coins", coin_reward))
+		if _gm != null:
+			_gm.call("add_coins", total_c)
+		_level_session.notify_level_won(summary)
+		_level_active = false
+		_modals.close_all()
+		var router2 := get_node_or_null("/root/SceneRouter")
+		if router2 != null:
+			var trans := "none" if DisplayServer.get_name() == "headless" else "tide_wipe"
+			router2.call("replace", RESCUE_CARD_SCREEN_SCENE, {
+				"summary": summary,
+				"return_tab": _router_return_tab,
+				"animate": true,
+			}, trans, str(summary.get("realm", "ocean")))
 		return
 
 	var show_win := func() -> void:

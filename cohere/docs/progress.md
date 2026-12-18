@@ -181,3 +181,10 @@
   - `ark/data/word_cards.json` (`614` authored cards from Levels 1–300 tagged `review_status: needs_jj_review` via `tools/generate_word_cards.gd`), `ark/systems/journal/word_journal_service.gd`, and `ark/ui/screens/journal/word_card_sheet.{tscn,gd}`.
   - Upgraded `ark/ui/screens/daily/daily_tab.gd` (7-day flame track + Shield counter + Play Daily CTA + Weekly Realm Festival 10-stage strip), `ark/ui/screens/journal/journal_tab.gd` (`Word Cards`, `Rescue Log`, `Achievements`, `Stats` segments + live `JournalSearchInput` + card detail sheet), plus `SceneRouter` / `ArkShell` / `main.gd` daily & festival mode routing and Word Card collection.
 - **Verification:** `bash scripts/verify.sh full` -> `RUN_TESTS_SUMMARY files=50 passed=656 failed=0`, 0 engine errors, 0 forbidden symbols, 0 placeholders. Inspected `phase-10` captures (`daily_tab`, `journal_cards`, `word_card_sheet` across `375x667`..`1024x1366`).
+
+## Phase 11 — plan
+- **Deliverables:**
+  - `ios/plugins/word_ark_native/` (`word_ark_native.gdip`, `WordArkNative.h`, `WordArkNative.mm`, `WordArkNativeBridge.swift`, `BUILD.md`) implementing iOS Reduce Motion, VoiceOver, Dynamic Type scale, UIImpactFeedbackGenerator / UINotificationFeedbackGenerator, and UNUserNotificationCenter (Xcode `.xcframework` build documented as BLOCKED on Windows for JJ).
+  - `ark/services/notification_service.gd` (Autoload `NotificationService`): max 1/day local schedule planner, L10 / first Daily Rescue pre-prompt trigger, honest `"Available on iPhone and iPad"` non-iOS fallback.
+  - Updated `ark/services/accessibility.gd` (`sync_from_platform`, `set_system_reduce_motion`), `scripts/game/bubble_entity.gd` (`ColorblindPatternBadge` for states & merged stacks), `ark/ui/screens/settings/settings_sheet.gd` (Notifications section + time selector + status), `ark/data/localization_ark.json` + `scripts/core/localization.gd` covering all 9 locales.
+- **Verification:** `test_notifications.gd`, `test_native_bridge.gd`, `test_localization_9_locales.gd`, `test_a11y_settings.gd`; `bash scripts/capture.sh 11`; `bash scripts/verify.sh full`.

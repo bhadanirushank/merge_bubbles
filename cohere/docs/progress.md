@@ -1,5 +1,18 @@
 # Progress
 
+## Phase 8 — plan
+- **Goal:** Calibrate fair, solver-verified move budgets across all 2,350 levels (`LevelSolverTool`, `RebalanceMovesTool`, `difficulty-report.csv`, `DifficultyTiers` / `DifficultyService`), deliver the non-blocking 3-choice `NameItSystem` bonus row (`+15` coins, off in levels 1–5, persisted toggle in `SettingsSheet`), and verify near-miss group counts in `OutOfMovesSheet`.
+- **Files to add/change:**
+  - `tools/level_solver.gd` (`LevelSolverTool.compute_min_moves` & `compute_rebalanced_entry` over `LevelSolver`)
+  - `tools/rebalance_moves.gd` (`RebalanceMovesTool` migrating `data/levels/levels.json` `moves` in-place with `original_moves` backup + reversible restore + generating `docs/difficulty-report.csv`)
+  - `ark/systems/difficulty/difficulty_tiers.gd` (pure spec §6.6 cycle/markers API integrated with `DifficultyService`)
+  - `ark/systems/name_it/name_it_system.gd` (same-realm category decoy pool, 3-unique-option builder, L1–5 guard, `name_it_enabled` setting check)
+  - Integration points: `ark/systems/level_session/level_session.gd` (`name_it_offered` / `submit_name_it_choice`), `ark/ui/screens/gameplay/ark_gameplay_hud.gd` (non-blocking `NameItRow` 3-chip bar with 3 s auto-hide + sparkle), `ark/core/save/save_service.gd` & `ark/ui/screens/settings/settings_sheet.gd` (`name_it_enabled` default `true` + `NameItToggleButton`), `tools/capture/capture_runner.gd` (`phase-8` captures), `docs/{progress,ac-matrix,decisions,difficulty-report.csv}`
+  - Tests: `tests/lint/test_all_levels_solvable.gd` (AC-8.1), `tests/unit/test_difficulty_tiers.gd` (AC-8.2), `tests/unit/test_rebalance.gd` (AC-8.3), `tests/scene/test_name_it.gd` (AC-8.4), `tests/unit/test_name_it_toggle.gd` (AC-8.5)
+- **Risks & Mitigations:**
+  - Rebalancing `moves` in `levels.json` must preserve every word, category, wave, rescue, capsule, and characterization invariant -> keep `original_moves` backup field inside each level entry and run full `LevelSolver` + `ContentLint` + `test_characterization_core.gd` + `test_level_balance.gd`.
+  - `NameItRow` must never block bubbles or shift board layout -> anchor it as a `MOUSE_FILTER_IGNORE` overlay strip in the upper header/sky zone above bubbles so only the 3 chips capture taps and auto-hide cleanly after 3.0 s.
+
 ## Phase 7 — plan
 - **Goal:** Deliver the Phase 7 juice & progression-feel systems (`ComboSystem` Ripple Combo x2->x4 with 2.5 s window and pitch/haptic escalation, `SpecialBubbleSystem` realm-specific `Pearl Pulse` / `Ember Burst` / `Frost Hold` / `Sky Breeze` spawned after 2 clean consecutive categories, `TreasureTide` floating coin-pop celebration on Rescue Card with tap-to-skip and Reduce Motion instant fallback, and `FairWindsSystem` 3/5/7 first-attempt streak pre-equipped free helpers + wind badges across Ark, Level Preview, and Toolbelt) while keeping locked gameplay physics/rules 100% intact.
 - **Files to add/change:**

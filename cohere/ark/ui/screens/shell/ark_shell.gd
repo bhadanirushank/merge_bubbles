@@ -6,6 +6,7 @@ extends Control
 const SETTINGS_SHEET_SCENE := "res://ark/ui/screens/settings/settings_sheet.tscn"
 const HEARTS_SHEET_SCENE := "res://ark/ui/screens/shell/hearts_sheet.tscn"
 const RETURNING_SHEET_SCENE := "res://ark/ui/screens/onboarding/returning_sheet.tscn"
+const NotifCls := preload("res://ark/services/notification_service.gd")
 const ARK_TAB_SCENE := "res://ark/ui/screens/ark/ark_tab.tscn"
 const VOYAGE_TAB_SCENE := "res://ark/ui/screens/voyage/voyage_tab.tscn"
 const DAILY_TAB_SCENE := "res://ark/ui/screens/daily/daily_tab.tscn"
@@ -408,11 +409,32 @@ func _maybe_open_returning_sheet() -> void:
 	var st_var: Variant = gm.get("state")
 	if not (st_var is Dictionary):
 		return
-	if not OnboardingService.should_show_returning_sheet(st_var as Dictionary):
+	if OnboardingService.should_show_returning_sheet(st_var as Dictionary):
+		var router := get_node_or_null("/root/SceneRouter")
+		if router != null and int(router.call("get_sheet_count")) == 0:
+			router.call("open_sheet", RETURNING_SHEET_SCENE, {"realm": _realm})
 		return
-	var router := get_node_or_null("/root/SceneRouter")
-	if router != null and int(router.call("get_sheet_count")) == 0:
-		router.call("open_sheet", RETURNING_SHEET_SCENE, {"realm": _realm})
+	if NotifCls.should_show_pre_prompt(st_var as Dictionary):
+		NotifCls.mark_pre_prompt_shown(st_var as Dictionary)
+		gm.call("flush_save")
+		var dlg := ArkDialog.new()
+		dlg.realm = _realm
+		add_child(dlg)
+		dlg.open_dialog(
+			tr("Notifications"),
+			"%s\n\n%s" % [tr("Get a gentle reminder when today's Daily Rescue or full hearts are ready."), NotifCls.get_platform_status_text()],
+			tr("Daily Reminder"),
+			tr("Close")
+		)
+		dlg.confirmed.connect(func() -> void:
+			var np: Dictionary = (st_var as Dictionary).get("notification_prefs", {})
+			np["enabled"] = true
+			(st_var as Dictionary)["notification_prefs"] = np
+			NotifCls.request_permission_if_native()
+			gm.call("flush_save")
+			dlg.queue_free()
+		)
+		dlg.cancelled.connect(func() -> void: dlg.queue_free())
 
 
 func _launch_level(level_index: int) -> void:

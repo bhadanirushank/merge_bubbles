@@ -51,6 +51,8 @@ var _lock_icon: Sprite2D
 var _chain_overlay: ChainLockOverlay
 var _tut_ring: Node2D
 var _hammer_ring: _HammerHighlightNode
+var _colorblind_badge: Label
+var _cb_acc_connected: bool = false
 
 var _state_tween: Tween
 var _punch_tween: Tween
@@ -84,6 +86,17 @@ var _elast_pushed_axis := Vector2.ZERO
 
 func _ready() -> void:
 	_ensure_visuals()
+	_connect_cb_acc()
+	refresh_accessibility_patterns()
+
+
+func _connect_cb_acc() -> void:
+	if _cb_acc_connected:
+		return
+	var acc := get_node_or_null("/root/AccessibilityService")
+	if acc != null and acc.has_signal("changed"):
+		acc.connect("changed", Callable(self, "refresh_accessibility_patterns"))
+		_cb_acc_connected = true
 
 
 func setup_from_data(data: Dictionary, spec: Dictionary, base_r: float = 48.0) -> void:
@@ -176,6 +189,11 @@ func set_display_override(text_override: String) -> void:
 
 func _exit_tree() -> void:
 	cancel_active_tweens()
+	if _cb_acc_connected:
+		var acc := get_node_or_null("/root/AccessibilityService")
+		if acc != null and acc.is_connected("changed", Callable(self, "refresh_accessibility_patterns")):
+			acc.disconnect("changed", Callable(self, "refresh_accessibility_patterns"))
+		_cb_acc_connected = false
 	if _chain_overlay != null and is_instance_valid(_chain_overlay):
 		_chain_overlay.cleanup()
 
@@ -604,6 +622,19 @@ func _ensure_visuals() -> void:
 		_hammer_ring.visible = false
 		_hammer_ring.z_index = 9
 		_visual_root.add_child(_hammer_ring)
+
+	if _colorblind_badge == null:
+		_colorblind_badge = Label.new()
+		_colorblind_badge.name = "ColorblindPatternBadge"
+		_colorblind_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_colorblind_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_colorblind_badge.z_index = 12
+		_colorblind_badge.visible = false
+		_colorblind_badge.add_theme_font_size_override("font_size", 13)
+		_colorblind_badge.add_theme_color_override("font_color", Color("#FFF8DC"))
+		_colorblind_badge.add_theme_color_override("font_outline_color", Color(0.02, 0.08, 0.14, 0.92))
+		_colorblind_badge.add_theme_constant_override("outline_size", 3)
+		_visual_root.add_child(_colorblind_badge)
 
 
 func _apply_logical_data(data: Dictionary, spec: Dictionary, base_r: float) -> void:
@@ -1174,6 +1205,39 @@ func _refresh_shader_state() -> void:
 			_mat.set_shader_parameter("fuse_progress", 1.0)
 	if _chain_overlay != null and is_instance_valid(_chain_overlay):
 		_chain_overlay.set_kingdom(active_kingdom_id)
+	refresh_accessibility_patterns()
+
+
+func refresh_accessibility_patterns() -> void:
+	if _colorblind_badge == null or not is_inside_tree():
+		return
+	var acc := get_node_or_null("/root/AccessibilityService")
+	var cb_on: bool = acc != null and bool(acc.get("colorblind_patterns"))
+	if not cb_on:
+		_colorblind_badge.visible = false
+		return
+	var glyph := ""
+	if frozen_layers > 0:
+		glyph = "❄"
+	elif is_locked or chain_lock_count > 0:
+		glyph = "◆"
+	elif is_hidden:
+		glyph = "▲"
+	elif is_scrambled:
+		glyph = "✦"
+	elif form == "category_pop" or form == "subcat_transform":
+		glyph = "★"
+	elif form == "stack" and words.size() >= required_size - 1:
+		glyph = "●●"
+	elif form == "stack" and words.size() >= 2:
+		glyph = "●"
+	if glyph == "":
+		_colorblind_badge.visible = false
+		return
+	_colorblind_badge.text = glyph
+	_colorblind_badge.position = Vector2(radius * 0.35 - 12.0, -radius * 0.72)
+	_colorblind_badge.size = Vector2(28, 22)
+	_colorblind_badge.visible = true
 
 
 func _scramble_word(word: String, seed_id: int) -> String:

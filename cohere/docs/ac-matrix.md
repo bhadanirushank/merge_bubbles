@@ -56,4 +56,8 @@
 | AC-10.2 | Phase 10 | PASS | `tests/unit/test_daily_rescue.gd` (`8/8`, shields + clock guard) |
 | AC-10.3 | Phase 10 | PASS | `tests/unit/test_festival.gd` (`5/5`), `docs/captures/phase-10/daily_tab_*.png` |
 | AC-10.4 | Phase 10 | PASS | `tests/unit/test_word_journal.gd` (`5/5`), `tests/scene/test_journal_search.gd` (`4/4`) |
-| AC-11.1 … AC-13.5 | Phase 11–13 | TODO | |
+| AC-11.1 | Phase 11 | PARTIAL (BLOCKED on Windows) | `tests/unit/test_native_bridge.gd` (`4/4`): iOS plugin source (`ios/plugins/word_ark_native/`) + `BUILD.md`; `.xcframework` build requires macOS Xcode (`BLOCKED` for JJ). |
+| AC-11.2 | Phase 11 | PASS | `tests/unit/test_notifications.gd` (`7/7`, max 1/day, L10/Daily pre-prompt, honest non-iOS fallback) |
+| AC-11.3 | Phase 11 | PASS | `tests/lint/test_localization_9_locales.gd` (`2/2`), `docs/captures/phase-11/l10n_*.png` |
+| AC-11.4 | Phase 11 | PASS | `tests/scene/test_a11y_settings.gd` (`3/3`, Settings Notifications + Easy-Read + `BubbleEntity` colorblind badges) |
+| AC-12.1 … AC-13.5 | Phase 12–13 | TODO | |

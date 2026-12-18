@@ -1,5 +1,7 @@
 extends ArkBottomSheet
 
+const NotifCls := preload("res://ark/services/notification_service.gd")
+
 ## Full Phase 3 Settings sheet (spec §5.9, excluding Phase 11 Notifications).
 ## Persists Audio, Haptics, Language, and Accessibility toggles via SaveService
 ## and presents offline bundled Legal/Support/About notices when URLs are unset.
@@ -13,6 +15,10 @@ var _easy_read_btn: ArkButton
 var _colorblind_btn: ArkButton
 var _scale_chips: Dictionary = {}
 var _rm_chips: Dictionary = {}
+var _notif_daily_btn: ArkButton
+var _notif_time_btn: ArkButton
+var _notif_hearts_btn: ArkButton
+var _notif_status_lbl: Label
 var _player_id_btn: ArkButton
 var _toast: ArkToast
 var _dialog: ArkDialog
@@ -187,6 +193,54 @@ func _build_settings_rows() -> void:
 		rm_row.add_child(chip)
 		_rm_chips[mode_id] = chip
 	add_content(rm_row)
+
+	add_content(_section_label(tr("Notifications")))
+	_notif_daily_btn = _make_toggle_row("NotificationsDailyToggle", tr("Daily Reminder"), func() -> void:
+		var gm := get_node_or_null("/root/GameManager")
+		if gm != null and gm.get("state") is Dictionary:
+			var st := gm.get("state") as Dictionary
+			if not (st.get("notification_prefs") is Dictionary):
+				st["notification_prefs"] = {"enabled": false, "daily_time": "19:00", "hearts_full": true, "prompt_shown": true}
+			var np: Dictionary = st["notification_prefs"]
+			np["enabled"] = not bool(np.get("enabled", false))
+			if bool(np["enabled"]):
+				NotifCls.request_permission_if_native()
+			gm.call("flush_save")
+			var ns := get_node_or_null("/root/NotificationService")
+			if ns != null and ns.has_method("sync_schedule_from_game_manager"):
+				ns.call("sync_schedule_from_game_manager")
+			_refresh_controls()
+	)
+	_notif_time_btn = _make_toggle_row("NotificationsTimeButton", tr("Reminder Time"), func() -> void:
+		var gm := get_node_or_null("/root/GameManager")
+		if gm != null and gm.get("state") is Dictionary:
+			var st := gm.get("state") as Dictionary
+			if not (st.get("notification_prefs") is Dictionary):
+				st["notification_prefs"] = {"enabled": false, "daily_time": "19:00", "hearts_full": true, "prompt_shown": true}
+			var np: Dictionary = st["notification_prefs"]
+			var cur_t := str(np.get("daily_time", "19:00"))
+			var idx := NotifCls.ALLOWED_TIMES.find(cur_t)
+			var next_idx := (idx + 1) % NotifCls.ALLOWED_TIMES.size()
+			np["daily_time"] = NotifCls.ALLOWED_TIMES[next_idx]
+			gm.call("flush_save")
+			_refresh_controls()
+	)
+	_notif_hearts_btn = _make_toggle_row("NotificationsHeartsToggle", tr("Hearts Full"), func() -> void:
+		var gm := get_node_or_null("/root/GameManager")
+		if gm != null and gm.get("state") is Dictionary:
+			var st := gm.get("state") as Dictionary
+			if not (st.get("notification_prefs") is Dictionary):
+				st["notification_prefs"] = {"enabled": false, "daily_time": "19:00", "hearts_full": true, "prompt_shown": true}
+			var np: Dictionary = st["notification_prefs"]
+			np["hearts_full"] = not bool(np.get("hearts_full", true))
+			gm.call("flush_save")
+			_refresh_controls()
+	)
+	_notif_status_lbl = Label.new()
+	_notif_status_lbl.name = "NotificationsStatusLabel"
+	_notif_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notif_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_content(_notif_status_lbl)
 
 	add_content(_section_label(tr("Support & Legal")))
 	var legal_row := HBoxContainer.new()
@@ -398,4 +452,17 @@ func _refresh_controls() -> void:
 			(_scale_chips[k] as ArkChip).set_selected(int(k) == sc)
 		for rk in _rm_chips.keys():
 			(_rm_chips[rk] as ArkChip).set_selected(str(rk) == rm)
+	if _notif_daily_btn != null and gm != null and gm.get("state") is Dictionary:
+		var np: Dictionary = (gm.get("state") as Dictionary).get("notification_prefs", {})
+		_notif_daily_btn.text = tr("On") if bool(np.get("enabled", false)) else tr("Off")
+		if _notif_time_btn != null:
+			_notif_time_btn.text = str(np.get("daily_time", "19:00"))
+		if _notif_hearts_btn != null:
+			_notif_hearts_btn.text = tr("On") if bool(np.get("hearts_full", true)) else tr("Off")
+		if _notif_status_lbl != null:
+			_notif_status_lbl.text = NotifCls.get_platform_status_text()
+			if acc != null:
+				_notif_status_lbl.add_theme_font_override("font", acc.call("get_body_font", false))
+				_notif_status_lbl.add_theme_font_size_override("font_size", int(acc.call("scaled_font_size", ArkTokens.FONT_CAPTION)))
+			_notif_status_lbl.add_theme_color_override("font_color", ArkTokens.TEXT_MUTED)
 	_syncing = false

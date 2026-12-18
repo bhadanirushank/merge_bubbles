@@ -31,6 +31,7 @@ HapticsService="*res://ark/services/haptics.gd"
 AudioFx="*res://ark/services/audio_fx.gd"
 MotionKit="*res://ark/motion/motion_kit.gd"
 HeartsService="*res://ark/services/hearts_service.gd"
+NotificationService="*res://ark/services/notification_service.gd"
 SceneRouter="*res://ark/core/router/scene_router.gd"
 
 [display]

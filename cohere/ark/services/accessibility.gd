@@ -26,6 +26,20 @@ var _fallback_fonts: Array[Font] = []
 
 func _ready() -> void:
 	load_from_game_manager()
+	sync_from_platform()
+
+
+func sync_from_platform() -> void:
+	if Engine.has_singleton("WordArkNative"):
+		var nat := Engine.get_singleton("WordArkNative")
+		if nat.has_method("isReduceMotionEnabled"):
+			system_reduce_motion = bool(nat.call("isReduceMotionEnabled"))
+		if nat.has_method("getPreferredContentSizeScale"):
+			var pref_scale := float(nat.call("getPreferredContentSizeScale"))
+			if pref_scale >= 1.25:
+				text_scale = 130
+			elif pref_scale >= 1.12:
+				text_scale = 115
 
 
 func load_from_game_manager() -> void:

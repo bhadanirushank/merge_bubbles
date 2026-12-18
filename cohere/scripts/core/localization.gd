@@ -333,6 +333,12 @@ static func ensure_registered() -> void:
 	if _registered:
 		return
 	_registered = true
+	var ark_map: Dictionary = {}
+	if FileAccess.file_exists("res://ark/data/localization_ark.json"):
+		var raw_ark := FileAccess.get_file_as_string("res://ark/data/localization_ark.json")
+		var parsed: Variant = JSON.parse_string(raw_ark)
+		if parsed is Dictionary:
+			ark_map = parsed as Dictionary
 	for entry in LANGUAGE_ENTRIES:
 		var loc: String = str(entry["locale"])
 		var dict: Dictionary = TRANSLATIONS.get(loc, {})
@@ -340,6 +346,10 @@ static func ensure_registered() -> void:
 		tr_obj.locale = loc
 		for k in dict.keys():
 			tr_obj.add_message(str(k), str(dict[k]))
+		var ark_dict: Variant = ark_map.get(loc, {})
+		if ark_dict is Dictionary:
+			for ak in (ark_dict as Dictionary).keys():
+				tr_obj.add_message(str(ak), str((ark_dict as Dictionary)[ak]))
 		TranslationServer.add_translation(tr_obj)
 
 

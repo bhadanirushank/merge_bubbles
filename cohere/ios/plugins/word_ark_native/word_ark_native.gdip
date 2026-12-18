@@ -1,0 +1,15 @@
+[config]
+name="WordArkNative"
+binary="word_ark_native.xcframework"
+initialization="word_ark_native_init"
+deinitialization="word_ark_native_deinit"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["UIKit.framework", "UserNotifications.framework"]
+capabilities=[]
+files=[]
+linker_flags=[]
+
+[plist]

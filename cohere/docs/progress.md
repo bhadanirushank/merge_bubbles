@@ -188,3 +188,10 @@
   - `ark/services/notification_service.gd` (Autoload `NotificationService`): max 1/day local schedule planner, L10 / first Daily Rescue pre-prompt trigger, honest `"Available on iPhone and iPad"` non-iOS fallback.
   - Updated `ark/services/accessibility.gd` (`sync_from_platform`, `set_system_reduce_motion`), `scripts/game/bubble_entity.gd` (`ColorblindPatternBadge` for states & merged stacks), `ark/ui/screens/settings/settings_sheet.gd` (Notifications section + time selector + status), `ark/data/localization_ark.json` + `scripts/core/localization.gd` covering all 9 locales.
 - **Verification:** `test_notifications.gd`, `test_native_bridge.gd`, `test_localization_9_locales.gd`, `test_a11y_settings.gd`; `bash scripts/capture.sh 11`; `bash scripts/verify.sh full`.
+
+## Phase 11 — DONE (Xcode `.xcframework` binary compilation BLOCKED on Windows -> JJ macOS)
+- **Delivered:**
+  - `ios/plugins/word_ark_native/` (`word_ark_native.gdip`, `WordArkNative.h`, `WordArkNative.mm`, `WordArkNativeBridge.swift`, `BUILD.md`): native Reduce Motion, VoiceOver, Dynamic Type scale, UIImpact/Notification Haptics, and `UNUserNotificationCenter` wrapper.
+  - `ark/services/notification_service.gd` (Autoload `NotificationService` in `project.godot`): max 1/day local calendar schedule planner (`MAX_PER_DAY = 1`), L10 / first Daily Rescue pre-prompt trigger (`ArkShell`), honest `"Available on iPhone and iPad"` non-iOS fallback.
+  - `ark/services/accessibility.gd` (`sync_from_platform()`), `scripts/game/bubble_entity.gd` (`ColorblindPatternBadge` rendered on states & merged stacks when `colorblind_patterns` is enabled), `ark/ui/screens/settings/settings_sheet.gd` (Notifications section), and `ark/data/localization_ark.json` + `Localization.ensure_registered()` covering all 9 locales.
+- **Verification:** `bash scripts/verify.sh full` -> `RUN_TESTS_SUMMARY files=54 passed=672 failed=0`, 0 engine errors, 0 forbidden strings, 0 placeholders. Inspected `phase-11` captures (`l10n_de_easyread_*` & `l10n_ja_settings_*`).

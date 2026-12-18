@@ -88,6 +88,9 @@ func _run() -> void:
 	if out_raw.find("phase-10") >= 0:
 		await _run_phase_10_daily_journal(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-11") >= 0:
+		await _run_phase_11_a11y_l10n(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -907,4 +910,62 @@ func _run_phase_10_daily_journal(out_dir: String, size_tag: String, w: int, h: i
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE10_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_11_a11y_l10n(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	Localization.ensure_registered()
+	OnboardingService.register_translations()
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var acc := root.get_node_or_null("/root/AccessibilityService")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["notification_prefs"]["prompt_shown"] = true
+	st["selected_theme"] = "ocean_coral_lagoon"
+	st["current_level_index"] = 8
+	st["highest_unlocked_index"] = 8
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	# 1. German (de) + Easy-Read + 130% scale on ArkShell
+	Localization.apply_language("Deutsch")
+	if acc != null:
+		acc.call("set_easy_read", true)
+		acc.call("set_text_scale", 130)
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 0}, "none")
+	await _wait_frames(8)
+	var shell_de: Control = router.call("get_active_screen")
+	if shell_de != null and shell_de.has_method("set_debug_safe_insets"):
+		shell_de.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "l10n_de_easyread_%s.png" % size_tag)
+
+	# 2. Japanese (ja) SettingsSheet with Notifications & A11y controls
+	Localization.apply_language("日本語")
+	router.call("open_sheet", "res://ark/ui/screens/settings/settings_sheet.tscn", {"instant": true, "realm": "ocean"})
+	await _wait_frames(6)
+	await _snap(out_dir, "l10n_ja_settings_%s.png" % size_tag)
+	router.call("close_all_sheets", true)
+	await _wait_frames(4)
+
+	# Reset defaults before exit
+	Localization.apply_language("English")
+	if acc != null:
+		acc.call("set_easy_read", false)
+		acc.call("set_text_scale", 100)
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE11_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

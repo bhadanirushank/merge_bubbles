@@ -126,7 +126,9 @@ func _build_ui() -> void:
 		_tabs.append(tab)
 		if tab.has_signal("switch_tab_requested"):
 			tab.connect("switch_tab_requested", Callable(self, "_on_tab_switch_requested"))
-		if tab.has_signal("launch_level_requested"):
+		if tab.has_signal("launch_special_requested"):
+			tab.connect("launch_special_requested", Callable(self, "_launch_special_level"))
+		elif tab.has_signal("launch_level_requested"):
 			tab.connect("launch_level_requested", Callable(self, "_launch_level"))
 
 	# Bottom TabBar (max 560pt centered on iPad)
@@ -414,14 +416,19 @@ func _maybe_open_returning_sheet() -> void:
 
 
 func _launch_level(level_index: int) -> void:
+	_launch_special_level(level_index, {})
+
+
+func _launch_special_level(level_index: int, extra_params: Dictionary) -> void:
 	var hs := get_node_or_null("/root/HeartsService")
-	var is_daily := (_active_tab == 2)
+	var play_mode := str(extra_params.get("play_mode", "campaign"))
+	var is_daily := (play_mode == "daily") or (_active_tab == 2 and play_mode == "campaign")
 	if not is_daily and hs != null and int(hs.call("get_hearts")) <= 0:
 		_on_hearts_pressed()
 		return
 	var router := get_node_or_null("/root/SceneRouter")
 	if router != null:
-		router.call("launch_gameplay_level", level_index, _active_tab)
+		router.call("launch_gameplay_level", level_index, _active_tab, extra_params)
 
 
 func _notification(what: int) -> void:

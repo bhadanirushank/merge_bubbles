@@ -58,6 +58,8 @@ var _ark_hud: ArkGameplayHUD = null
 var _level_session: LevelSession = null
 var _router_sheet_connected := false
 var _active_pause_sheet: Control = null
+var _play_mode: String = "campaign"
+var _play_params: Dictionary = {}
 
 
 func _ready() -> void:
@@ -83,6 +85,8 @@ func on_enter(params: Dictionary) -> void:
 	_router_return_tab = int(params.get("return_tab", 0))
 	_router_level_index = int(params.get("level_index", 0))
 	_onboarding_mode = bool(params.get("onboarding_mode", false))
+	_play_mode = str(params.get("play_mode", "campaign"))
+	_play_params = params.duplicate(true)
 	if _ark_ui_active:
 		_ensure_ark_gameplay_ui()
 	call_deferred("_enter_router_level", bool(params.get("resume_saved", false)))
@@ -981,9 +985,9 @@ func _open_pause_sheet(from_background: bool) -> void:
 		sheet.connect("restart_requested", func() -> void:
 			_active_pause_sheet = null
 			_reset_fair_winds_on_loss_or_quit()
-			if _gm != null:
+			if _gm != null and _play_mode != "daily":
 				_gm.call("spend_heart")
-			if _gm != null and int(_gm.call("get_hearts")) <= 0:
+			if _gm != null and _play_mode != "daily" and int(_gm.call("get_hearts")) <= 0:
 				_exit_embedded_router(_router_return_tab)
 				router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": realm_s})
 			else:
@@ -993,7 +997,8 @@ func _open_pause_sheet(from_background: bool) -> void:
 			_active_pause_sheet = null
 			_reset_fair_winds_on_loss_or_quit()
 			if _gm != null:
-				_gm.call("spend_heart")
+				if _play_mode != "daily":
+					_gm.call("spend_heart")
 				_gm.call("clear_in_progress_board")
 			_level_active = false
 			_exit_embedded_router(_router_return_tab)
@@ -1060,9 +1065,10 @@ func _on_level_failed() -> void:
 					router.call("close_sheet", true)
 					_reset_fair_winds_on_loss_or_quit()
 					if _gm != null:
-						_gm.call("spend_heart")
+						if _play_mode != "daily":
+							_gm.call("spend_heart")
 						_gm.call("clear_in_progress_board")
-					if _gm != null and int(_gm.call("get_hearts")) <= 0:
+					if _gm != null and _play_mode != "daily" and int(_gm.call("get_hearts")) <= 0:
 						_level_active = false
 						_exit_embedded_router(_router_return_tab)
 						router.call("open_sheet", HEARTS_SHEET_SCENE, {"realm": _level_session.realm})
@@ -1073,7 +1079,8 @@ func _on_level_failed() -> void:
 					router.call("close_sheet", true)
 					_reset_fair_winds_on_loss_or_quit()
 					if _gm != null:
-						_gm.call("spend_heart")
+						if _play_mode != "daily":
+							_gm.call("spend_heart")
 						_gm.call("clear_in_progress_board")
 					_open_level_failed_sheet()
 				)
@@ -1122,7 +1129,17 @@ func _on_level_won(coin_reward: int) -> void:
 	_last_completed_for_map = lvl_num
 	_launched_from_map = false
 	var win_metrics: Dictionary = StarRatingScript.evaluate_board_win(_board_controller.board)
-	var win_res: Dictionary = _gm.call("complete_level", lvl_idx, coin_reward, win_metrics) if _gm != null else {"coin_reward": coin_reward, "unlocked_booster": {}, "completed_count": lvl_num, "stars": int(win_metrics["stars"]), "moves_remaining": int(win_metrics["moves_remaining"])}
+	var win_res: Dictionary = {}
+	if _play_mode == "campaign" and _gm != null:
+		win_res = _gm.call("complete_level", lvl_idx, coin_reward, win_metrics)
+	else:
+		win_res = {
+			"coin_reward": coin_reward,
+			"unlocked_booster": {},
+			"completed_count": int(_gm.call("get_completed_count")) if _gm != null else lvl_num,
+			"stars": int(win_metrics["stars"]),
+			"moves_remaining": int(win_metrics["moves_remaining"]),
+		}
 
 	if _embedded_router and _onboarding_mode and lvl_idx == 0:
 		_sync_onboarding_rescue_pod(false, {})
@@ -1147,16 +1164,42 @@ func _on_level_won(coin_reward: int) -> void:
 		var join_res: Dictionary = {}
 		var rank_res: Dictionary = {}
 		var ach_res: Array[Dictionary] = []
+		var daily_res: Dictionary = {}
+		var fest_res: Dictionary = {}
 		if _gm != null:
 			var st_win_v: Variant = _gm.get("state")
 			if st_win_v is Dictionary:
 				var st_win := st_win_v as Dictionary
+				var sets_v: Variant = _board_controller.board.get("sets", [])
+				if sets_v is Array:
+					for s_entry in (sets_v as Array):
+						if s_entry is Dictionary:
+							var sd := s_entry as Dictionary
+							WordJournalService.record_discovered_card(st_win, str(sd.get("title", "")), Array(sd.get("words", [])), _level_session.realm, lvl_num)
 				var next_fw := FairWindsSystem.record_win(st_win, lvl_num)
 				_level_session.fair_winds_streak = next_fw
 				ComboSystem.record_combo_stats(st_win, _level_session.combo_system.best_multiplier, _level_session.combo_bonus_coins)
-				join_res = RosterService.try_welcome_territory_friend(st_win, lvl_num)
+				if _play_mode == "campaign":
+					join_res = RosterService.try_welcome_territory_friend(st_win, lvl_num)
+				elif _play_mode == "daily":
+					daily_res = DailyRescueService.record_completion(st_win, str(_play_params.get("daily_date", "")))
 				rank_res = VoyageRankService.update_rank(st_win)
 		var summary := _level_session.compute_win_summary(win_res, win_metrics)
+		if _play_mode == "daily" and bool(daily_res.get("ok", false)):
+			var d_coins := int(daily_res.get("reward_coins", 100))
+			summary["total_coins"] = maxi(d_coins, int(summary.get("total_coins", d_coins)))
+			summary["daily_res"] = daily_res
+		elif _play_mode == "festival" and _gm != null and _gm.get("state") is Dictionary:
+			fest_res = FestivalService.record_stage_completion(
+				_gm.get("state") as Dictionary,
+				int(_play_params.get("festival_year", 2026)),
+				int(_play_params.get("festival_week", 1)),
+				int(_play_params.get("festival_stage", 0)),
+				int(summary.get("total_coins", coin_reward))
+			)
+			if bool(fest_res.get("ok", false)):
+				summary["total_coins"] = int(fest_res.get("reward_coins", summary.get("total_coins", coin_reward)))
+				summary["festival_res"] = fest_res
 		var total_c := int(summary.get("total_coins", coin_reward))
 		if _gm != null:
 			_gm.call("add_coins", total_c)

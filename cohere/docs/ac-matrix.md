@@ -52,4 +52,8 @@
 | AC-9.3 | Phase 9 | PASS | `tests/unit/test_supplies.gd` (`5/5`), `docs/captures/phase-9/supplies_sheet_*.png` |
 | AC-9.4 | Phase 9 | PASS | `tests/unit/test_daily_wheel.gd` (`7/7`), `docs/captures/phase-9/daily_wheel_sheet_*.png` |
 | AC-9.5 | Phase 9 | PASS | `tests/unit/test_achievements.gd` (`6/6`), persisted in `save.achievements` |
-| AC-10.1 … AC-13.5 | Phase 10–13 | TODO | |
+| AC-10.1 | Phase 10 | PASS | `tests/unit/test_daily_rescue.gd` (`8/8`), `docs/captures/phase-10/daily_tab_*.png` |
+| AC-10.2 | Phase 10 | PASS | `tests/unit/test_daily_rescue.gd` (`8/8`, shields + clock guard) |
+| AC-10.3 | Phase 10 | PASS | `tests/unit/test_festival.gd` (`5/5`), `docs/captures/phase-10/daily_tab_*.png` |
+| AC-10.4 | Phase 10 | PASS | `tests/unit/test_word_journal.gd` (`5/5`), `tests/scene/test_journal_search.gd` (`4/4`) |
+| AC-11.1 … AC-13.5 | Phase 11–13 | TODO | |

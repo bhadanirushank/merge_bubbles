@@ -85,6 +85,9 @@ func _run() -> void:
 	if out_raw.find("phase-9") >= 0:
 		await _run_phase_9_ark(out_dir, size_tag, w, h)
 		return
+	if out_raw.find("phase-10") >= 0:
+		await _run_phase_10_daily_journal(out_dir, size_tag, w, h)
+		return
 
 	var sm := root.get_node_or_null("/root/SaveManager")
 	var gm := root.get_node_or_null("/root/GameManager")
@@ -838,4 +841,70 @@ func _run_phase_9_ark(out_dir: String, size_tag: String, w: int, h: int) -> void
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	print("CAPTURE_RUNNER_PHASE9_OK size=%s out=%s" % [size_tag, out_dir])
+	quit(0)
+
+
+func _run_phase_10_daily_journal(out_dir: String, size_tag: String, w: int, h: int) -> void:
+	OnboardingService.register_translations()
+	Localization.apply_language("en")
+	var sm := root.get_node_or_null("/root/SaveManager")
+	var gm := root.get_node_or_null("/root/GameManager")
+	var router := root.get_node_or_null("/root/SceneRouter")
+	if sm != null:
+		sm.set("save_path", SAVE_PATH)
+
+	var st: Dictionary = SaveService.default_data(int(Time.get_unix_time_from_system()))
+	st["onboarding_done"] = true
+	st["returning_sheet_seen"] = true
+	st["selected_theme"] = "ocean_coral_lagoon"
+	st["unlocked_themes"] = ["ocean_coral_lagoon", "fire_ember_valley"]
+	for i in range(1, 15):
+		st["completed_levels"][str(i)] = true
+		st["level_stars"][str(i)] = 3
+	st["current_level_index"] = 14
+	st["highest_unlocked_index"] = 14
+	st["coins"] = 2150
+	st["daily"] = {"last_date": "2026-12-17", "streak": 4, "shields": 1}
+	FestivalService.record_stage_completion(st, FestivalService.current_iso_year_week()["year"], FestivalService.current_iso_year_week()["week"], 0, 60)
+	FestivalService.record_stage_completion(st, FestivalService.current_iso_year_week()["year"], FestivalService.current_iso_year_week()["week"], 1, 60)
+	var sample_cards := WordJournalService.get_authored_catalog()
+	for ci in mini(4, sample_cards.size()):
+		var sc: Dictionary = sample_cards[ci]
+		WordJournalService.record_discovered_card(st, str(sc["title"]), sc["words"] as Array, str(sc["realm"]), int(sc["level_num"]))
+	if gm != null:
+		gm.set("state", st)
+		gm.call("emit_all")
+
+	var top_in := 24 if w >= 900 else (59 if w >= 430 else 47)
+	var bot_in := 20 if w >= 900 else 34
+
+	router.call("replace", "res://ark/ui/screens/shell/ark_shell.tscn", {"tab": 2}, "none")
+	await _wait_frames(8)
+	var shell: Control = router.call("get_active_screen")
+	if shell != null and shell.has_method("set_debug_safe_insets"):
+		shell.call("set_debug_safe_insets", top_in, bot_in, 0, 0)
+	await _wait_frames(6)
+	await _snap(out_dir, "daily_tab_%s.png" % size_tag)
+
+	if shell != null and shell.has_method("select_tab"):
+		shell.call("select_tab", 3, false)
+	await _wait_frames(6)
+	await _snap(out_dir, "journal_cards_%s.png" % size_tag)
+
+	if not sample_cards.is_empty():
+		router.call("open_sheet", "res://ark/ui/screens/journal/word_card_sheet.tscn", {
+			"card": sample_cards[0],
+			"realm": str(sample_cards[0].get("realm", "ocean")),
+			"instant": true,
+		})
+		await _wait_frames(6)
+		await _snap(out_dir, "word_card_sheet_%s.png" % size_tag)
+		router.call("close_all_sheets", true)
+		await _wait_frames(4)
+
+	router.call("reset_router")
+	await _wait_frames(6)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	print("CAPTURE_RUNNER_PHASE10_OK size=%s out=%s" % [size_tag, out_dir])
 	quit(0)

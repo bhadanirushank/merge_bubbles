@@ -345,12 +345,15 @@ func _set_screen_input_blocked(blocked: bool) -> void:
 		ctrl.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if blocked else Control.FOCUS_BEHAVIOR_INHERITED
 
 
-func launch_gameplay_level(level_index: int, return_tab: int = 0) -> void:
-	push("res://scenes/main.tscn", {
+func launch_gameplay_level(level_index: int, return_tab: int = 0, extra_params: Dictionary = {}) -> void:
+	var params := {
 		"embedded_router": true,
 		"level_index": level_index,
 		"return_tab": return_tab,
-	}, "tide_wipe")
+	}
+	for k in extra_params.keys():
+		params[k] = extra_params[k]
+	push("res://scenes/main.tscn", params, "tide_wipe")
 
 
 func reset_router() -> void:
